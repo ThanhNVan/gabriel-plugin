@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..'));   // optional folder: setup --full-project checks a docs home
 let JSDOM, createDOMPurify;
 try { ({ JSDOM } = require('jsdom')); createDOMPurify = require('dompurify'); require.resolve('mermaid'); }
 catch { console.log('mermaid check skipped (dev packages missing: run npm install)'); process.exit(0); }

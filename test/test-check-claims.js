@@ -66,6 +66,88 @@ try {
   assert.strictEqual(r.status, 1, r.stdout + r.stderr);
   assert.deepStrictEqual(r.stdout.trim().split('\n'), ['s.md:5: path not found: hosts/none.js', 'check-claims: 1 hits']);
 
+  // C# method names pass only when declarations define them.
+  const csharp = path.join(ROOT, 'csharp');
+  write(path.join(csharp, 'Svc', 'OrderService.cs'), ['public class OrderService {', '  public async Task<int> PlaceOrder(int id) { return id; }', '  public void Use() { x.CancelOrder(1); }', '}']);
+  const csharpGood = path.join(ROOT, 'csharp-good');
+  write(path.join(csharpGood, 'guide.md'), ['`PlaceOrder()` and `OrderService()`']);
+  r = check([csharpGood, '--code', csharp]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const csharpBad = path.join(ROOT, 'csharp-bad');
+  write(path.join(csharpBad, 'guide.md'), ['`CancelOrder()` and `MissingThing()`']);
+  r = check([csharpBad, '--code', csharp]);
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.deepStrictEqual(r.stdout.trim().split('\n'), [
+    'guide.md:1: function not found: CancelOrder()',
+    'guide.md:1: function not found: MissingThing()',
+    'check-claims: 2 hits',
+  ]);
+
+  // Java and PHP declarations count, while made-up names fail.
+  const mixed = path.join(ROOT, 'mixed');
+  write(path.join(mixed, 'src', 'Worker.java'), ['class Worker {', '  public int runTask() { return 1; }', '}']);
+  write(path.join(mixed, 'src', 'worker.php'), ['<?php', 'class Worker { public function saveTask() {} }']);
+  const mixedGood = path.join(ROOT, 'mixed-good');
+  write(path.join(mixedGood, 'guide.md'), ['`runTask()` and `saveTask()`']);
+  r = check([mixedGood, '--code', mixed]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const mixedBad = path.join(ROOT, 'mixed-bad');
+  write(path.join(mixedBad, 'guide.md'), ['`inventedTask()`']);
+  r = check([mixedBad, '--code', mixed]);
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /function not found: inventedTask\(\)/);
+
+  // React default exports and Python async defs count as definitions.
+  const forms = path.join(ROOT, 'forms');
+  write(path.join(forms, 'web', 'Cart.tsx'), ['export default function Cart() {}']);
+  write(path.join(forms, 'svc', 'fetch.py'), ['async def fetch_rows():', '    pass']);
+  const formsDocs = path.join(ROOT, 'forms-docs');
+  write(path.join(formsDocs, 'guide.md'), ['`Cart()` and `fetch_rows()`']);
+  r = check([formsDocs, '--code', forms]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+
+  // A non-git repo still indexes files through the fallback walk.
+  const noGit = path.join(ROOT, 'no-git');
+  write(path.join(noGit, 'src', 'only.py'), ['def fallback_name():', '    pass']);
+  const noGitDocs = path.join(ROOT, 'no-git-docs');
+  write(path.join(noGitDocs, 'guide.md'), ['`fallback_name()`']);
+  r = check([noGitDocs, '--code', noGit]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+
+  // Unsupported common source types are reported without changing success.
+  const rust = path.join(ROOT, 'rust');
+  write(path.join(rust, 'src', 'main.rs'), ['fn main() {}']);
+  const rustDocs = path.join(ROOT, 'rust-docs');
+  write(path.join(rustDocs, 'guide.md'), ['No checked claims.']);
+  r = check([rustDocs, '--code', rust]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.deepStrictEqual(r.stdout.trim().split('\n'), ['unchecked: .rs (1 files)', 'check-claims: 0 hits']);
+
+  // In a git repo, a new file not yet committed (and not ignored) still counts; an ignored file does not.
+  const gitRepo = path.join(ROOT, 'git-repo');
+  write(path.join(gitRepo, 'src', 'tracked.js'), ['function trackedFn() {}']);
+  write(path.join(gitRepo, 'src', 'fresh.js'), ['function freshFn() {}']);
+  write(path.join(gitRepo, 'out', 'gen.js'), ['function ignoredFn() {}']);
+  write(path.join(gitRepo, '.gitignore'), ['out/']);
+  const git = (...a) => require('node:child_process').spawnSync('git', a, { cwd: gitRepo, encoding: 'utf8' });
+  if (git('init', '-q').status === 0) {
+    git('add', 'src/tracked.js', '.gitignore');
+    const gitDocs = path.join(ROOT, 'git-docs');
+    write(path.join(gitDocs, 'guide.md'), ['`trackedFn()` and `freshFn()`.']);
+    r = check([gitDocs, '--code', gitRepo]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    write(path.join(gitDocs, 'guide.md'), ['`ignoredFn()`']);
+    assert.match(check([gitDocs, '--code', gitRepo]).stdout, /function not found: ignoredFn\(\)/);
+  }
+  const ignoredOnly = path.join(ROOT, 'ignored-only');
+  write(path.join(ignoredOnly, 'ignored', 'found.js'), ['function fallbackIgnored() {}']);
+  const initIgnored = require('node:child_process').spawnSync('git', ['init', '-q'], { cwd: ignoredOnly });
+  if (initIgnored.status === 0) {
+    write(path.join(ignoredOnly, '.git', 'info', 'exclude'), ['ignored/']);
+    const { listRepoFiles } = require('../src/repo-files.js');
+    assert.ok(listRepoFiles(ignoredOnly).some((file) => file.endsWith(path.join('ignored', 'found.js'))));
+  }
+
   console.log('ALL PASSED');
 } finally {
   fs.rmSync(ROOT, { recursive: true, force: true });

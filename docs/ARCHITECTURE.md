@@ -52,6 +52,7 @@ The hook never blocks a prompt. Any error prints nothing. The hook timeout is 60
 - **Already in context.** Nodes from the host's always-loaded file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`) and files it imports are loaded every session. gabriel never injects them again.
 - **Matching.** Words count with an inverse-frequency weight. Synonyms from `src/thesaurus.json` count half. A node passes if it has 2+ matching words with a total of 2.5 or more, or one strong term: 8+ characters, a dash or dot, and weight 3 or more. Code: `src/rules.js` `wordScores()`.
 - **Meaning.** A small local model scores each node against the prompt. A meaning score needs to reach 0.3 unless words already matched.
+- **Always lines.** Bullets under a `## Always` heading in a rule file go out on every prompt, first, matched or not. They do not count in the 6. An `Always` line already in context is not sent. `defaults/preferences.md` has one: the ASD-STE100 writing rule. Code: `src/rules.js` `rank()`.
 - **Output.** Up to 6 rules. The block stays under 2400 characters. Each rule line is cut at 320 characters.
 - **Storage.** `graph.json` in the data folder for Claude Code, and `graph.<host>.json` for the other hosts. It is rebuilt when a source file changes.
 

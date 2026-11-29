@@ -37,6 +37,7 @@ Run `node eval/eval-map.js --project <name>`. It runs every case and prints a su
 - `--chain <seeds>,<max>,<stem>` (for example `--chain 4,3,3`) tries the "two links away" step with these values. Without it, the project's `chain` setting is used (see [ADDING-DOCS](ADDING-DOCS.md), section 10).
 - `--half tune|check` runs only the cases with that `half` field. A case with no `half` runs in both. Tune settings on one half, then judge on the other.
 - `--code-k <n>`, `--code-gap <g>`, `--code-sim <s>` try other values for the class names added by meaning: at most `n`, within `g` of the best, scoring at least `s`. Without them, the map's own values are used.
+- `--code-vec` turns on code meaning seeds ([R41](../repo-docs/business/02-business-rules.md#r41-code-meaning-seeds-opt-in)) for the run. `--no-code-vec` turns them off, even when the project has `codeVec` on. `--code-vec-floor <n>`, `--code-vec-span <n>`, `--code-vec-max <n>`, `--code-q-weight <n>` try other values.
 - `--report` writes `notes/EVAL-MK.md` in the project's private folder.
 - `--why` says why each miss missed. For each DOC or FAIL it prints `why <id> <class>`, then the counts. The classes:
   - `section-rank`: the right doc and section are in the candidates, but the map did not show them.

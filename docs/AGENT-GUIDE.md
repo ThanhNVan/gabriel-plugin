@@ -24,7 +24,7 @@ In Claude Code, the user types the skill: every skill except `map` is set so the
 
 | Skill | Run when | Careful | Done when |
 |---|---|---|---|
-| `/gabriel:setup` | After install or a plugin update. `--onboard` repeats the first-run steps. | Ask before each optional step (tools, graph, docs, stack docs). Leave nothing in the code repo. When onboarding wrote docs: register the set without asking, then run `docs-checked <name>`. | Setup prints its summary. `mk-status all` shows each set `ok`. |
+| `/gabriel:setup` | After install or a plugin update. `--onboard` repeats the first-run steps. `--full-project` runs `skills/setup/full-project.md` instead. | Ask before each optional step (tools, graph, docs, stack docs). Leave nothing in the code repo. When onboarding wrote docs: register the set without asking, then run `docs-checked <name>`. | Setup prints its summary. `mk-status all` shows each set `ok`. |
 | `/gabriel:add-docs <name> <folder>` | A new folder of docs. | No `--code` given: ask once for the code repo. `--code` needs `<repo>/graphify-out/graph.json`; if it is missing, offer `/graphify <repo>` first and wait. `--relink` changes only the graph (or repo) of a set. | It prints `added <name>`, or the error to fix. |
 | `/gabriel:update` | Doc files were added, changed or removed. | `--dry-run` first when unsure. It never writes `eval-cases.json` and never touches the code graph: for code changes, point to `refresh-docs`. | The summary line, with no `failed`. |
 | `/gabriel:refresh-docs <name>` | The code changed. | Show both folders and get a yes before step 1. Change only the docs the user picks. Use the scripts, not whole-file reads. Ask the 3 retrain choices. Run `docs-checked <name>` last. | Its report table, with `key ideas kept: N/N`. |
@@ -52,6 +52,22 @@ The skill (`skills/setup/SKILL.md`) has the full text. Follow this list in order
 
 Save each step's key in `onboarding.json` (`done`, the folder, or `skipped`) right after it, so a stopped run can resume. End with the finish checklist below and tell the user: after code changes, run `/gabriel:refresh-docs <name>`.
 
+## `/gabriel:setup --full-project`
+
+One run for one code repo: graph, full docs set, 7 project skills. The skill file `skills/setup/full-project.md` has the full text. Rule: [R42](../repo-docs/business/02-business-rules.md#r42-full-project-preset).
+
+| # | Do | Check |
+|---|---|---|
+| 1 | Preflight: check tools, ask all inputs in one round, check targets, show the output list. Write nothing. `--dry-run` stops here. | The user says yes to the list. |
+| 2 | Open the manifest, run graphify, move `graphify-out/` to `<home>`. | `graph.json` and `GRAPH_REPORT.md` are in the manifest as `generated`. |
+| 2b | Optional: build graph passes for the missing links, from [GRAPH-ENHANCEMENT](GRAPH-ENHANCEMENT.md). Scripts go in `<home>/tools/graph-passes/`. | Each pass adds links on its scorecard; `graph-stats: 0 hits`. |
+| 3 | `project-coverage.js build <graph.json> --repo <code> --home <home> --manifest` | Read the `coverage <ext>:` and `unsupported:` lines; ask about an unsupported language. |
+| 4 | Write each doc from its guide in `templates/full-project/guides/`. | `check-docs`, `check-claims`, `test-mermaid.js <docs>` (`ALL PASSED`). At the end: `project-coverage.js check` prints `coverage-check: 0 hits`, and the three checks pass on the whole set. |
+| 5 | Register with add-docs, then `docs-checked <name>`. | `check-public.js --root <home>`: 0 hits. |
+| 6 | Eval with `eval-map.js --project <name> --min 0.7`. | Exit 0. |
+| 7 | `make-project-skills.js <name> --home <home> --repo <code>` | 7 skills written, or collision lines and nothing written. |
+| 8 | Report, with the undo line: `make-project-skills.js --undo <home>`. | The user knows to restart Claude Code. |
+
 **Save tokens in setup:** run graphify once (later runs use `graphify update`); let the scripts check the graph and the docs; write only the doc kinds the user picked; send downloads to Haiku.
 
 ## Known errors and fixes
@@ -78,8 +94,10 @@ Run these instead of reading whole files. Read only the lines they flag. Each pr
 | Check | Command | Clean result |
 |---|---|---|
 | Graph counts, commit, dangling links, excluded folders | `node "<plugin folder>/tools/graph-stats.js" <graph.json> --repo <code folder>` | `graph-stats: 0 hits` |
-| Doc layout (size, code blocks, line numbers, links) | `node "<plugin folder>/tools/check-docs.js" <docs folder> --code <code folder>` | `check-docs: 0 hits` |
+| Doc layout (size, code blocks, line numbers, links, anchors; `warn` lines for writing and repeats) | `node "<plugin folder>/tools/check-docs.js" <docs folder> --code <code folder>` | `check-docs: 0 hits` |
 | Every backticked path, `name()`, constant and `--flag` exists | `node "<plugin folder>/tools/check-claims.js" <docs folder> --code <code folder>` | `check-claims: 0 hits` |
+| Every graph node and source file has a catalog row (full-project docs) | `node "<plugin folder>/tools/project-coverage.js" check --repo <code folder> --home <docs home>` | `coverage-check: 0 hits` |
+| Mermaid diagrams parse | `node "<plugin folder>/test/test-mermaid.js" <docs folder>` | `ALL PASSED` (a skip line is not a pass) |
 | No key idea lost in a rewrite | `node "<plugin folder>/tools/key-ideas.js" <copy before> <docs folder>` | `key-ideas: 0 lost` |
 
 ## When you edit docs

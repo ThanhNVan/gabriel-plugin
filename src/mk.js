@@ -15,8 +15,18 @@ const { extSet, isDocName, extractText } = require('./extract.js');
 const repo = require('./repo.js');
 
 const DB_VERSION = 7;     // 2 = stable node keys + learning tables; 3 = plural stems (ies -> y) and heading words ('#word') in the word index; 6 = class-name text has folders; 7 = handler table
+const READ_WAIT_MS = 1500;
+// R01, findings #8: wait briefly for a map writer without blocking the prompt.
+function openRead(file, deadline) {
+  const wait = deadline ? Math.max(0, Math.min(deadline - Date.now(), READ_WAIT_MS)) : READ_WAIT_MS;
+  const db = new (sqlite())(file, { readOnly: true, timeout: wait });
+  db.exec('PRAGMA busy_timeout = ' + wait);
+  return db;
+}
 const DECAY = 0.55, ROUNDS = 3, FRONTIER = 300, HUB = 600;     // spreading: damping per step, steps, neurons kept per step, a neuron with more links only receives
 const SEED_DOCS = 30, SEED_CODE = 30, SEED_HUB = 800;          // seeds kept per layer; code nodes with more links than SEED_HUB are never seeds
+// codeVec seeds: best of 9 settings on the tune half (2026-11-28): exact 17->19/33, chain 22->24/35, scenario 20->22/51
+const CODE_VEC_FLOOR = 0.4, CODE_VEC_SPAN = 0.1, CODE_VEC_MAX = 6, CODE_Q_WEIGHT = 0.9;   // CODE_Q_WEIGHT: weight of a code question's meaning (dqc index) vs the class-name row; 0.9 best of 0/0.8/0.9/1.0/1.2 on the tune half (2026-11-29)
 const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.js
 const SIM_FLOOR = 0.2, SIM_SPAN = 0.35, SIM_GATE = 0.3;         // meaning score of a doc chunk, same calibration as brain.js
 const HEAD_GATE = 0.52;   // a question this close in meaning to a section title passes the gate on its own
@@ -470,6 +480,7 @@ function openMain(home) {
   }
   const db = new (sqlite())(file);
   db.exec('PRAGMA busy_timeout = 8000');
+  try { db.exec('PRAGMA journal_mode = WAL'); } catch { /* another connection holds the file: stays in its current mode, next build retries */ }   // WAL: readers keep the old rows while a build commits (findings #8)
   db.exec(`CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY, kind TEXT, label TEXT, file TEXT, loc TEXT, section TEXT, text TEXT, comm INTEGER, deg INTEGER, nkw INTEGER, key TEXT, project TEXT);
     CREATE TABLE IF NOT EXISTS learn(ka TEXT, kb TEXT, w REAL, n INTEGER, t INTEGER, PRIMARY KEY(ka, kb));
     CREATE TABLE IF NOT EXISTS last(session TEXT PRIMARY KEY, t INTEGER, seeds TEXT, done TEXT);
@@ -602,7 +613,7 @@ function touched(home, session, file, opts = {}) {
 }
 
 function learnShow(home, limit = 15, now = Date.now()) {
-  const db = new (sqlite())(dbFile(home), { readOnly: true });
+  const db = openRead(dbFile(home));
   try {
     const rows = db.prepare('SELECT l.ka, l.kb, l.w, l.n, l.t, a.label AS la, a.section AS sa, a.file AS fa, b.label AS lb, b.file AS fb FROM learn l LEFT JOIN nodes a ON a.key = l.ka LEFT JOIN nodes b ON b.key = l.kb').all()
       .map((r) => ({ ...r, eff: effective(r.w, r.t, now) })).filter((r) => r.eff >= LEARN_PRUNE).sort((x, y) => y.eff - x.eff);
@@ -626,7 +637,7 @@ function learnReset(home, project) {
 // The distinct code files of one doc set, as the map stores them (graph paths). An empty Set when there is no map.
 function codeFiles(home = homeDir(), project = defaultProject()) {
   try {
-    const db = new (sqlite())(dbFile(home), { readOnly: true });
+    const db = openRead(dbFile(home));
     try { return new Set(db.prepare("SELECT DISTINCT file FROM nodes WHERE project = ? AND kind = 'code' AND file != ''").all(project).map((r) => r.file)); }
     finally { db.close(); }
   } catch { return new Set(); }
@@ -636,7 +647,7 @@ function codeFiles(home = homeDir(), project = defaultProject()) {
 function status(home = homeDir(), project = defaultProject()) {
   const root = docsRoot(project), P = getProject(project) || {}, out = { stale: stale(home, project), root };
   try {
-    const db = new (sqlite())(dbFile(home), { readOnly: true });
+    const db = openRead(dbFile(home));
     try {
       const m = Object.fromEntries(db.prepare('SELECT k, v FROM meta WHERE project = ?').all(project).map((r) => [r.k, r.v]));
       Object.assign(out, { mapCommit: m.commit, built: Number(m.built), nCode: Number(m.nCode), nDoc: Number(m.nDoc), learned: db.prepare('SELECT COUNT(*) AS c FROM learn WHERE ka IN (SELECT key FROM nodes WHERE project = ?)').get(project).c });
@@ -662,7 +673,7 @@ function sources(root, project) {
 const graphOnDisk = (project) => { const P = getProject(project) || {}; return project === defaultProject() && !!P.graph && fs.existsSync(path.resolve(docsRoot(project), P.graph)); };
 function stale(home = homeDir(), project = defaultProject()) { // true when there is no map, or a doc or the graph changed since it was built
   try {
-    const db = new (sqlite())(dbFile(home), { readOnly: true });
+    const db = openRead(dbFile(home));
     try {
       const m = Object.fromEntries(db.prepare('SELECT k, v FROM meta WHERE project = ?').all(project).map((r) => [r.k, r.v]));
       if (!m.root) return graphOnDisk(project);   // this project has no rows yet
@@ -674,7 +685,7 @@ function stale(home = homeDir(), project = defaultProject()) { // true when ther
 // True when the project has a map in mk.db. stale() is false for a new non-default project with no rows (built on request), so --update checks this too.
 function hasMap(home = homeDir(), project = defaultProject()) {
   try {
-    const db = new (sqlite())(dbFile(home), { readOnly: true });
+    const db = openRead(dbFile(home));
     try { return !!db.prepare("SELECT 1 FROM meta WHERE project = ? AND k = 'root'").get(project); } finally { db.close(); }
   } catch { return false; }
 }
@@ -869,6 +880,40 @@ function vecSims(S) {
   return (S.vecSims = out);
 }
 
+// The code node of a class label: the lowest-deg one with a file (seedCodeByMeaning and addNamedCode).
+const codeByLabel = (db) => db.prepare("SELECT id FROM nodes WHERE kind = 'code' AND label = ? AND file != '' AND project = ? ORDER BY deg ASC LIMIT 1");
+// Opt-in (projects.json "codeVec": true): class-name meaning seeds the spread, after the gate. Not on by default: 2026-11-28 check half gained scenario cases but no exact cases (plan 2026-11-28 T2).
+function seedCodeByMeaning(S) {
+  const { db, project, opts, act } = S;
+  const on = opts.codeVec ?? (getProject(project) || {}).codeVec;
+  if (!on || !opts.pv) return;
+  const floor = opts.codeVecFloor ?? CODE_VEC_FLOOR, span = opts.codeVecSpan ?? CODE_VEC_SPAN, max = opts.codeVecMax ?? CODE_VEC_MAX;
+  const qw = opts.codeQWeight ?? CODE_Q_WEIGHT;
+  // best meaning per label: the class-name row (vecc), and each code question (dqc index) times qw; the higher one wins
+  const sim = new Map();
+  try {
+    for (const [label, s] of vecSims(S)) if (CLASS_NAME.test(label)) sim.set(label, s);
+  } catch { /* a map without class-name numbers */ }
+  let Q = null;
+  try { Q = require('./dq.js').load(S.home, project, 'code'); } catch { Q = null; }   // no code question index: class-name rows only
+  if (Q && Q.dim === opts.pv.length) {
+    for (let i = 0; i < Q.keys.length; i++) {
+      let s = 0; const o = i * Q.dim; for (let j = 0; j < Q.dim; j++) s += Q.vecs[o + j] * opts.pv[j];
+      s *= qw;
+      if (s > (sim.get(Q.keys[i]) ?? -Infinity)) sim.set(Q.keys[i], s);
+    }
+  }
+  const byLabel = codeByLabel(db);
+  const near = [];
+  for (const [label, s] of sim) if (s >= floor && byLabel.get(label, project)) near.push([label, Math.min(1, (s - floor) / span)]);   // labels with no code node cannot take a slot
+  near.sort((a, b) => b[1] - a[1]);
+  const degree = db.prepare('SELECT deg FROM nodes WHERE id = ?');
+  for (const [label, a] of near.slice(0, max)) {
+    const row = byLabel.get(label, project), n = row && degree.get(row.id);
+    if (n && n.deg <= SEED_HUB) act.set(row.id, Math.max(act.get(row.id) || 0, a));
+  }
+}
+
 // search() step 7: code-name pass and class-name meaning.
 function addNamedCode(S) {
   const { db, project, text, opts, N, info } = S;
@@ -903,7 +948,7 @@ function addNamedCode(S) {
         for (const [label, s] of vecSims(S)) if (CLASS_NAME.test(label) && s >= T) near.push([label, s]);
       } catch { /* a map without class-name numbers */ }
       near.sort((a, b) => b[1] - a[1]);
-      const byLabel = db.prepare("SELECT id FROM nodes WHERE kind = 'code' AND label = ? AND file != '' AND project = ? ORDER BY deg ASC LIMIT 1");
+      const byLabel = codeByLabel(db);
       const add = [], K = opts.codeK ?? CODE_K, gap = opts.codeGap ?? 0.05;
       for (const [label, s] of near) {
         if (add.length >= K) break;
@@ -1087,7 +1132,7 @@ function codePool(S) {
     try {
       const near = vecSims(S).slice();   // a copy: the sort below must not reorder the shared list
       near.sort((a, b) => b[1] - a[1]);
-      const byLabel = db.prepare("SELECT id FROM nodes WHERE kind = 'code' AND label = ? AND file != '' AND project = ? ORDER BY deg ASC LIMIT 1");
+      const byLabel = codeByLabel(db);
       let added = 0;
       for (const [label, s] of near) {
         if (added >= POOL_NEAR || pool.length >= POOL) break;
@@ -1112,7 +1157,7 @@ function search(home, text, opts = {}) {
   const project = opts.project || defaultProject();
   const trace = opts.trace && typeof opts.trace === 'object' ? opts.trace : null, giveUp = (reason) => { if (trace) trace.reason = reason; return null; };   // opts.trace (a caller's object) gets why the search gave no map
   if (trace) trace.best = 0;
-  try { db = new (sqlite())(dbFile(home), { readOnly: true }); } catch (e) { debug('search open', e); return giveUp('no-map-file'); }
+  try { db = openRead(dbFile(home), opts.deadline); } catch (e) { debug('search open', e); return giveUp('no-map-file'); }
   try {
     const meta = Object.fromEntries(db.prepare('SELECT k, v FROM meta WHERE project = ?').all(project).map((r) => [r.k, r.v]));
     if (Number(meta.version) !== DB_VERSION) return giveUp('old-version');
@@ -1125,6 +1170,7 @@ function search(home, text, opts = {}) {
     seedByWords(S);
     seedByMeaning(S);
     if (gateAndNormalize(S) !== undefined) return null;   // giveUp() returns null: the search stops here
+    seedCodeByMeaning(S);
     loadLearned(S);
     spread(S);
     pickResults(S);
@@ -1146,9 +1192,9 @@ function search(home, text, opts = {}) {
 // + a bonus for a project named in the prompt (its aliases; a bonus, not a rule: one project's docs may name another) + a small bonus for the working folder (cwdHints). The highest score wins.
 // The owner's eval (private, 487 written questions): 98.6% routed to the right project (the default project 99.1%, the second 88.5%, the third 100%; no priors at all: 88%, the third 13%). The fallback (general docs) is only a fallback: the slowest to search and the least specific.
 const SESSION_STRONG = 1.4;
-function hadMap(home, session, project) {   // did this session already get a map of this project? (remember() writes one `last` row per session)
+function hadMap(home, session, project, opts = {}) {   // did this session already get a map of this project? (remember() writes one `last` row per session)
   if (!session) return false;
-  let db; try { db = new (sqlite())(dbFile(home), { readOnly: true }); } catch { return false; }
+  let db; try { db = openRead(dbFile(home), opts.deadline); } catch { return false; }
   try { const r = db.prepare('SELECT project FROM last WHERE session = ?').get(session); return !!r && (r.project || legacyProject() || defaultProject()) === project; } catch { return false; } finally { try { db.close(); } catch { /* closed */ } }
 }
 // Projects named in the (lower-case) prompt by an alias. When one matched alias sits inside a longer matched one
@@ -1177,7 +1223,7 @@ function searchAll(home, text, opts = {}) {
   // Session gate: off-topic prompts (job tips, questions about this brain) scored 0.68-1.40 here while real unnamed questions have a median of 1.68
   // (2026-11-09 measurement). So a weak, unnamed match outside the repo folder shows a map only when this session already had one for that project.
   // Opt-in per project (projects.json "sessionGate": true). Off by default.
-  const gated = (h) => (getProject(h.r.project) || {}).sessionGate && !named.includes(h.r.project) && !cwd.includes(h.r.project) && h.r.best < (opts.strong ?? SESSION_STRONG) && !hadMap(home, opts.session, h.r.project);   // is this set cut by the session gate?
+  const gated = (h) => (getProject(h.r.project) || {}).sessionGate && !named.includes(h.r.project) && !cwd.includes(h.r.project) && h.r.best < (opts.strong ?? SESSION_STRONG) && !hadMap(home, opts.session, h.r.project, opts);   // is this set cut by the session gate?
   if (pins.length >= 2) { while (hits[0] && gated(hits[0])) { if (outTrace) { outTrace.sessionGate = true; outTrace.gated ??= hits[0].r.project; } hits.shift(); } }   // 2+ pins: drop each gated set from the top, the other pinned sets still show
   else if (pins.length !== 1 && hits[0] && gated(hits[0])) { if (outTrace) { outTrace.sessionGate = true; outTrace.gated ??= hits[0].r.project; } hits.length = 0; }   // one pin: the user chose this set, so the gate does not hide it
   const top = hits[0], also = [];

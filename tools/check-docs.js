@@ -72,9 +72,101 @@ function pathHits(lines, mask, repo) {
 }
 
 function linkHits(file, lines) {
-  return lines.flatMap((text, i) => [...text.matchAll(/\]\(([^)\s]+)\)/g)]
-    .filter((m) => /^[^:]*\.md(#[^#]*)?$/i.test(m[1]) && !fs.existsSync(path.resolve(path.dirname(file), m[1].replace(/#.*$/, ''))))
-    .map((m) => ({ line: i + 1, rule: 'link', detail: `missing ${m[1]}` })));
+  return lines.flatMap((text, i) => [...text.matchAll(/\]\(([^)\s]+)\)/g)].flatMap((m) => {
+    const link = m[1];
+    if (!/^(?:[^:]*\.md)?#[^#]+$/i.test(link) && !/^[^:]*\.md$/i.test(link)) return [];
+    const [name, anchor] = link.split('#');
+    const target = name ? path.resolve(path.dirname(file), name) : file;
+    if (!fs.existsSync(target)) return [{ line: i + 1, rule: 'link', detail: `missing ${link}` }];
+    if (anchor && !headingSlugs(fs.readFileSync(target, 'utf8')).has(anchor)) {
+      return [{ line: i + 1, rule: 'anchor', detail: `missing anchor ${link}` }];
+    }
+    return [];
+  }));
+}
+
+function headingSlugs(text) {
+  const lines = text.split(/\r?\n/);
+  const mask = codeMask(lines);
+  const counts = new Map();
+  const slugs = new Set();
+  lines.forEach((line, i) => {
+    const heading = !mask[i] && line.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);
+    if (!heading) return;
+    const base = heading[1].toLowerCase().replace(/`/g, '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+    let slug = base;
+    let suffix = counts.get(base) || 0;
+    while (slugs.has(slug)) slug = `${base}-${++suffix}`;
+    counts.set(base, suffix);
+    slugs.add(slug);
+  });
+  return slugs;
+}
+
+function paragraphs(lines, mask, rel) {
+  const result = [];
+  let current = null;
+  let comment = false;
+  const flush = () => { if (current) result.push(current); current = null; };
+  lines.forEach((raw, i) => {
+    if (mask[i]) { flush(); return; }
+    let text = '';
+    let rest = raw;
+    while (rest) {
+      const at = rest.indexOf(comment ? '-->' : '<!--');
+      if (at < 0) { if (!comment) text += rest; break; }
+      if (!comment) text += rest.slice(0, at);
+      rest = rest.slice(at + (comment ? 3 : 4));
+      comment = !comment;
+    }
+    if (/^\s*(?:\||#{1,6}(?:\s|$))/.test(text)) { flush(); return; }
+    text = text.replace(/\]\([^)]*\)/g, ']').replace(/`[^`]*`/g, '').trim();
+    if (!text) { flush(); return; }
+    const isolated = /^(?:>\s*|(?:[-+*]|\d+[.)])\s+)/.test(text);
+    if (isolated) { flush(); text = text.replace(/^(?:>\s*|(?:[-+*]|\d+[.)])\s+)/, ''); }
+    if (!current) current = { rel, line: i + 1, parts: [] };
+    current.parts.push({ text, line: i + 1 });
+    if (isolated) flush();
+  });
+  flush();
+  return result;
+}
+
+function writingWarnings(paragraph) {
+  const text = paragraph.parts.map((p) => p.text).join(' ');
+  const starts = [];
+  let offset = 0;
+  for (const part of paragraph.parts) { starts.push({ offset, line: part.line }); offset += part.text.length + 1; }
+  const sentences = [...text.matchAll(/\S[\s\S]*?(?:[.!?](?=\s|$)|$)/g)];
+  const hits = sentences.flatMap((m) => {
+    const line = starts.filter((p) => p.offset <= m.index).at(-1).line;
+    const words = m[0].match(/\b[\w]+\b/g) || [];
+    const found = [...m[0].matchAll(/\b(?:utilize|in order to|basically|leverage|simply)\b/gi)];
+    return [
+      ...(words.length > 25 ? [{ line, rule: 'ste', detail: `long sentence (${words.length} words)` }] : []),
+      ...found.map((word) => ({ line, rule: 'ste', detail: `word "${word[0].toLowerCase()}"` })),
+    ];
+  });
+  if (sentences.length > 6) hits.push({ line: paragraph.line, rule: 'ste', detail: `long paragraph (${sentences.length} sentences)` });
+  return hits;
+}
+
+function repeatWarnings(paragraphs) {
+  const candidates = paragraphs.map((p) => {
+    const words = (p.parts.map((part) => part.text).join(' ').toLowerCase().match(/\w+/g) || []);
+    return { ...p, words, shingles: new Set(words.slice(4).map((_, i) => words.slice(i, i + 5).join(' '))) };
+  }).filter((p) => p.words.length >= 20);
+  const warnings = [];
+  // ponytail: O(n^2) pair scan, fine for a few hundred paragraphs; add MinHash if docs grow past that
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = candidates[j]; const b = candidates[i];
+      const overlap = [...a.shingles].filter((s) => b.shingles.has(s)).length;
+      const score = overlap / (a.shingles.size + b.shingles.size - overlap);
+      if (score >= 0.8) warnings.push({ rel: b.rel, line: b.line, rule: 'repeat', detail: `repeat of ${a.rel}:${a.line} (${score.toFixed(2)})` });
+    }
+  }
+  return warnings;
 }
 
 function walk(dir) {
@@ -96,21 +188,28 @@ function checkFile(docsDir, file, opts) {
 }
 
 function parseArgs(argv) {
-  const opts = { docs: null, code: null, size: true };
+  const opts = { docs: null, code: null, size: true, warn: true };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--code' && argv[i + 1] !== undefined) opts.code = path.resolve(argv[++i]);
     else if (argv[i] === '--no-size') opts.size = false;
+    else if (argv[i] === '--no-warn') opts.warn = false;
     else if (!opts.docs && !argv[i].startsWith('--')) opts.docs = path.resolve(argv[i]);
     else throw new Error(`unknown or incomplete argument: ${argv[i]}`);
   }
-  if (!opts.docs) throw new Error('usage: check-docs.js <docs folder> [--code <repo>] [--no-size]');
+  if (!opts.docs) throw new Error('usage: check-docs.js <docs folder> [--code <repo>] [--no-size] [--no-warn]');
   return opts;
 }
 
 try {
   const opts = parseArgs(process.argv.slice(2));
-  const report = walk(opts.docs).flatMap((f) => checkFile(opts.docs, f, opts));
-  console.log([...report, `check-docs: ${report.length} hits`].join('\n'));
+  const files = walk(opts.docs);
+  const report = files.flatMap((f) => checkFile(opts.docs, f, opts));
+  const prose = opts.warn ? files.flatMap((file) => {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    return paragraphs(lines, codeMask(lines), path.relative(opts.docs, file).split(path.sep).join('/'));
+  }) : [];
+  const warnings = [...prose.flatMap((p) => writingWarnings(p).map((h) => ({ ...h, rel: p.rel }))), ...repeatWarnings(prose)];
+  console.log([...report, ...warnings.map((h) => `warn ${h.rel}:${h.line}: ${h.rule}: ${h.detail}`), `check-docs: ${report.length} hits, ${warnings.length} warnings`].join('\n'));
   process.exitCode = report.length ? 1 : 0;
 } catch (e) {
   console.error(`check-docs: ${e.message}`);

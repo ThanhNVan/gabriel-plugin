@@ -6,7 +6,7 @@ const paths = require('./paths.js');
 const MAX_NODES = 6, MIN_SCORE = 2.5, STALE_DAYS = 30, DECAY = 0.4, MIN_RATIO = 0.35;
 const WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5;                       // word score = idf sum / 12; synonyms count half
 const STOP = new Set('the and for with that this from have has not are was were you your use used using when what how why into out all any can will but its per via then than also only one two new does did they them there here about after before should would could just very more most some such like make made need needs file run line step write each read work first say edit path word user check'.split(' '));
-const GRAPH_VERSION = 3; // bump when the way words are cut changes (STOP, stem, tokens): old graph.json files are then rebuilt
+const GRAPH_VERSION = 4; // bump when the way words are cut changes (STOP, stem, tokens): old graph.json files are then rebuilt
 const SECRET = /\b(key|token|secret|password)\b.*[A-Za-z0-9_-]{24,}/i; // a line that looks like it holds a key is never stored
 
 const homeDir = paths.rulesHome;
@@ -108,7 +108,9 @@ function build(home = homeDir()) {
       const section = s.note ? name.trim() : b.section;
       nodes.push({
         id: `${s.rel}#${nodes.length}`, label: b.text.slice(0, 60), file: s.rel, section, text: b.text, kind,
-        inContext: s.rel === paths.contextFile() || imported.has(s.rel), stale: !!stale, kw: [...new Set([...tokens(b.text), ...spans(b.text)])],
+        inContext: s.rel === paths.contextFile() || imported.has(s.rel), stale: !!stale,
+        kw: [...new Set([...tokens(b.text), ...spans(b.text)])],
+        always: !s.note && /^always\b/i.test(b.section),   // "## Always" lines go out on every prompt
       });
     }
   }
@@ -196,8 +198,9 @@ function rank(g, score) {
   const total = new Map(score);
   for (const [id, s] of score) for (const [nb, w] of adj.get(id) || []) if (!score.has(nb)) total.set(nb, Math.max(total.get(nb) || 0, s * w * DECAY));
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const ranked = [...total].map(([id, s]) => ({ ...byId.get(id), score: s })).filter((n) => !n.inContext).sort((a, b) => b.score - a.score);
-  return ranked.filter((n) => n.score >= ranked[0].score * MIN_RATIO).slice(0, MAX_NODES); // drop weak tail: noise costs tokens
+  const ranked = [...total].map(([id, s]) => ({ ...byId.get(id), score: s })).filter((n) => !n.inContext && !n.always).sort((a, b) => b.score - a.score);
+  const always = g.nodes.filter((n) => n.always && !n.inContext).map((n) => ({ ...n, score: 0 }));
+  return [...always, ...ranked.filter((n) => n.score >= ranked[0].score * MIN_RATIO).slice(0, MAX_NODES)]; // drop weak tail: noise costs tokens
 }
 
 function query(home, text, opts = {}) { // words + synonyms only, no model

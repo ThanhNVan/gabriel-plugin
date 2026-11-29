@@ -63,7 +63,7 @@ async function mapFor(home, text, pv, started, session, cwd = '', scoreFn) {
   try {
     if (Date.now() - started > MK_BUDGET_MS) return '';
     const mk = require('./mk.js');
-    let res = mk.searchAll(home, text, { pv, cwd, session, pins: require('./pin.js').getPins(home, session), pool: true });   // one of the projects in projects.json, or (as a fallback) the general docs
+    let res = mk.searchAll(home, text, { pv, cwd, session, pins: require('./pin.js').getPins(home, session), pool: true, deadline: started + MK_BUDGET_MS - 1500 });   // one of the projects in projects.json, or (as a fallback) the general docs
     const rr = require('./rerank.js');
     const left = () => MK_BUDGET_MS - 1500 - (Date.now() - started);
     const score = scoreFn === undefined ? (left() > 0 ? await withTimeout(rr.getReranker(), left()).catch(() => null) : null) : scoreFn;   // a slow cold load must not stall the hook
@@ -615,12 +615,13 @@ const MODES = {
       process.exitCode = w.some((x) => !/dropped/.test(x)) ? 1 : 0;
     },
   },
-  // embed the section questions in the project's doc-questions.json into dq.<project>.bin (the question index); about a minute
+  // embed the section questions in the project's doc-questions.json into dq.<project>.bin (the question index); --code embeds code-questions.json into dqc.<project>.bin; about a minute
   'build-dq': {
-    args: '[--project <name>]',
+    args: '[--project <name>] [--code]',
     run: async ({ home }) => {
-      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./mk.js').defaultProject();   // node brain.js build-dq [--project <name>]
-      try { const r = await require('./dq.js').embedAll(home, project); console.log(`question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + e.message); process.exitCode = 1; }
+      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./mk.js').defaultProject();   // node brain.js build-dq [--project <name>] [--code]
+      const kind = process.argv.includes('--code') ? 'code' : 'doc';
+      try { const r = await require('./dq.js').embedAll(home, project, kind); console.log(`${kind} question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + e.message); process.exitCode = 1; }
     },
   },
   // build a project's map from its docs folder (projects.json); about a minute

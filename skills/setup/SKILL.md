@@ -2,7 +2,7 @@
 name: setup
 description: "Install or repair gabriel: packages, model, data folder, maps. Run after install or update."
 disable-model-invocation: true
-argument-hint: "[--onboard: rerun first-run steps] [--dry-run: show only] [--skip-model] [--skip-test] [--yes: copy old brain data]"
+argument-hint: "[--onboard: rerun first-run steps] [--full-project: docs + skills for one repo] [--dry-run: show only] [--skip-model] [--skip-test] [--yes: copy old brain data]"
 ---
 
 Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
@@ -13,7 +13,7 @@ Run this command and wait for it to finish:
 node "${CLAUDE_PLUGIN_ROOT}/src/setup.js" $ARGUMENTS
 ```
 
-Leave `--onboard` out of `$ARGUMENTS` here (see below).
+Leave `--onboard` out of `$ARGUMENTS` here (see below). With `--full-project`, run nothing here: go to `full-project.md` first (it runs setup itself when needed).
 
 Flags:
 
@@ -22,6 +22,7 @@ Flags:
 - `--skip-test`: do not run the self-tests.
 - `--yes`: setup copies old data from `~/.claude/brain` (step 6). Add-docs also accepts a very large folder (over 20000 files or 500 MB).
 - `--onboard`: run the first-run steps below even when you already have projects (for example to add stack docs later). Only this skill reads it: never pass it to `setup.js`.
+- `--full-project`: one preset for one code repo: graph, a full docs set, 7 project skills and the default rules. Only this skill reads it: never pass it to `setup.js`. Follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/full-project.md` and skip the rest of this file. With `--dry-run`, run only its step 1 and write nothing.
 - `--tune`: installs the optional Python packages for the tune run (see `docs/TUNING.md`). It only does this step: it finds Python 3.10 or newer, makes the venv in the data folder, installs torch (CPU) and the tune packages, and prints the install size. A normal setup never does this. Works with `--dry-run`.
 
 Report the summary lines the command prints. Keep them as they are.
@@ -91,6 +92,7 @@ Only after a graph was made in step 2. Ask (multi-select): "Write docs for <code
 - Business docs (what the product does, rules, terms)
 - Architecture (parts, layers, how they connect)
 - Workflows with Mermaid diagrams
+- Decision records (one `technical/decisions/ADR-NNN-<name>.md` for each costly-to-reverse choice the code shows; mark a reason with no source **[unverified]**)
 
 For the picked ones, use the `engineering:documentation` skill when it is installed; otherwise write them yourself. Read `<home>/graphify-out/GRAPH_REPORT.md` and query the graph; never read `graph.json` whole. Confirm each claim in the code. Write to `<home>/docs/` in the layout and lean rules of `${CLAUDE_PLUGIN_ROOT}/docs/DOC-LAYOUT.md`: read it first. Business and workflow picks go in `docs/business/`, technical and architecture picks in `docs/technical/`, plus the index `docs/README.md`. Make only the files that have real content, in short plain words. Do not over-detail: no per-method docs, no copied code, no line numbers, no empty or "planned" sections.
 
@@ -103,7 +105,7 @@ Add Mermaid diagrams to every doc, not only the workflow one: a picture is read 
 
 Keep each diagram to one screen (about 15 nodes). Split a bigger one. Put a one-line caption above it, and real file or class names on its nodes so gabriel can map them. Check each block renders (balanced brackets, no unquoted special characters in labels).
 
-Check the docs: `node "${CLAUDE_PLUGIN_ROOT}/tools/check-docs.js" <home>/docs --code <code folder>`. Fix every hit and run it again until it prints `check-docs: 0 hits`. Then `node "${CLAUDE_PLUGIN_ROOT}/tools/check-claims.js" <home>/docs --code <code folder>` until `check-claims: 0 hits` (every backticked name must exist in the code).
+Check the docs: `node "${CLAUDE_PLUGIN_ROOT}/tools/check-docs.js" <home>/docs --code <code folder>`. Fix every hit and run it again until it prints `check-docs: 0 hits`. Then fix the `warn` lines (long sentence, long paragraph, banned word, repeat): split long text, and replace a repeat with a link to the doc that owns the fact. Keep every fact and name. Then `node "${CLAUDE_PLUGIN_ROOT}/tools/check-claims.js" <home>/docs --code <code folder>` until `check-claims: 0 hits` (every backticked name must exist in the code).
 
 Register the project now, without asking (write every folder as a full path, so it works from any working folder): `/gabriel:add-docs <name> <home>/docs --code <home> --repo <code folder>`. `--code` is the folder that holds `graphify-out`. `--repo` is the real code, which add-docs checks against the graph. Then run `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" mk-status all`. The `<name>` line must say `ok` and show `repo <path>`. If add-docs prints `repo refused: ...`, show that line and stop. Then record that the new docs match the code, so the drift warning starts from here: `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" docs-checked <name>`.
 

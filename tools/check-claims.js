@@ -2,10 +2,9 @@
 // Claim checker: backticked paths, function names, constants and flags in docs must exist in the code. Prints file:line per hit.
 const fs = require('node:fs');
 const path = require('node:path');
+const { CODE_EXTS, UNCHECKED_EXTS, listRepoFiles } = require('../src/repo-files.js');
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out']);
-const CODE_DIRS = ['src', 'tools', 'eval', 'test'];
-const CODE_EXT = /\.(js|py)$/;
 const PATH_EXT = /\.[A-Za-z]{1,5}$/;
 const FUNC = /^([A-Za-z_][\w.]*)\(\)$/;
 const CONST = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
@@ -25,12 +24,52 @@ function readText(file) {
   try { return fs.readFileSync(file, 'utf8'); } catch { return ''; }
 }
 
-// One text index of the code (words) and one with the skill files too (flags).
+// Extract names declared in the supported source languages.
+function definedNames(file, text) {
+  const ext = path.extname(file).toLowerCase();
+  const names = new Set();
+  const add = (pattern) => { for (const m of text.matchAll(pattern)) names.add(m[1]); };
+  if (['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue'].includes(ext)) {
+    add(/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm);
+    add(/^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\(|function\b)/gm);
+    add(/^\s*(?:async\s+)?(?:static\s+)?(?:get\s+|set\s+)?(?:public\s+|private\s+|protected\s+)?([A-Za-z_$][\w$]*)\s*\([^\n]*\)\s*\{/gm);
+    add(/\bclass\s+([A-Za-z_$][\w$]*)\b/g);
+    add(/^\s*([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?(?:\(|function\b)/gm);
+    add(/\bexports\.([A-Za-z_$][\w$]*)\s*=/g);
+  } else if (ext === '.py') {
+    add(/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/gm); add(/^\s*class\s+([A-Za-z_]\w*)\b/gm);
+  } else if (['.cs', '.java', '.kt'].includes(ext)) {
+    add(/^\s*(?:(?:public|private|protected|internal|static|final|abstract|async|override|virtual|synchronized|native|strictfp|open|suspend|inline|operator|tailrec|external|fun|void|\w+(?:<[^>]+>)?(?:\[\])?)\s+)+([A-Za-z_]\w*)\s*\([^\n]*\)\s*(?:\{|=>|$)/gm);
+    add(/\b(?:class|interface|record|enum|struct)\s+([A-Za-z_]\w*)\b/g);
+    add(/^\s*fun\s+([A-Za-z_]\w*)\s*\(/gm);
+  } else if (ext === '.php') {
+    add(/\b(?:public\s+|private\s+|protected\s+|static\s+|abstract\s+|final\s+)*function\s+([A-Za-z_]\w*)\s*\(/g);
+    add(/\b(?:class|interface|trait)\s+([A-Za-z_]\w*)\b/g);
+  } else if (ext === '.go') {
+    add(/^\s*func\s+(?:\([^\n)]*\)\s*)?([A-Za-z_]\w*)\s*\(/gm);
+  } else if (ext === '.rb') {
+    add(/^\s*def\s+(?:self\.)?([A-Za-z_]\w*)\b/gm); add(/\bclass\s+([A-Za-z_]\w*)\b/g);
+  } else if (ext === '.sql') {
+    add(/^\s*create\s+(?:or\s+replace\s+)?(?:procedure|function|view|table)\s+(?:[\w$]+\.)?([\w$]+)/gim);
+  }
+  return names;
+}
+
+// Build code text and declared names from tracked files, or the fallback walk.
 function buildIndex(repo) {
-  const code = CODE_DIRS.flatMap((d) => walk(path.join(repo, d), (n) => CODE_EXT.test(n))).map(readText).join('\n');
+  const repoFiles = listRepoFiles(repo);
+  const sourceFiles = repoFiles.filter((f) => CODE_EXTS.has(path.extname(f).toLowerCase()));
+  const texts = sourceFiles.map((file) => ({ file, text: readText(file) }));
+  const code = texts.map((x) => x.text).join('\n');
+  const definitions = new Set(texts.flatMap((x) => [...definedNames(x.file, x.text)]));
   const skills = walk(path.join(repo, 'skills'), (n) => n === 'SKILL.md').map(readText).join('\n');
   const files = walkAll(repo).map((f) => '/' + path.relative(repo, f).split(path.sep).join('/'));
-  return { code, flags: code + '\n' + skills, files };
+  const counts = new Map();
+  for (const f of repoFiles) {
+    const ext = path.extname(f).toLowerCase();
+    if (UNCHECKED_EXTS.has(ext)) counts.set(ext, (counts.get(ext) || 0) + 1);
+  }
+  return { code, definitions, flags: code + '\n' + skills, files, unchecked: [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([ext, n]) => `unchecked: ${ext} (${n} files)`) };
 }
 
 // Every file in the repo (graphify-out included, so graph report paths count), for short-path matches.
@@ -66,7 +105,7 @@ function judge(span, file, repo, index) {
     return ok ? null : { kind: 'path', span };
   }
   const fn = span.match(FUNC);
-  if (fn) return found(index.code, fn[1].split('.').pop(), '[A-Za-z0-9_]') ? null : { kind: 'function', span };
+  if (fn) return index.definitions.has(fn[1].split('.').pop()) ? null : { kind: 'function', span };
   if (CONST.test(span) && span.length >= 4) return found(index.code, span, '[A-Za-z0-9_]') ? null : { kind: 'constant', span };
   if (FLAG.test(span)) return found(index.flags, span, '[\\w-]') ? null : { kind: 'flag', span };
   return null;
@@ -108,7 +147,7 @@ try {
   const opts = parseArgs(process.argv.slice(2));
   const index = { ...buildIndex(opts.code), ignore: opts.ignore };
   const report = walk(opts.docs, (n) => n.endsWith('.md')).flatMap((f) => checkFile(opts.docs, f, opts.code, index));
-  console.log([...report, `check-claims: ${report.length} hits`].join('\n'));
+  console.log([...report, ...index.unchecked, `check-claims: ${report.length} hits`].join('\n'));
   process.exitCode = report.length ? 1 : 0;
 } catch (e) {
   console.error(`check-claims: ${e.message}`);

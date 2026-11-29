@@ -65,6 +65,39 @@ try {
   assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /check-docs: 0 hits/);
 
+  const anchors = path.join(ROOT, 'anchors');
+  write(path.join(anchors, 'target.md'), ['# Two -- spaces', '', '## Repeat', '## Repeat', '', '```', '# Hidden', '```']);
+  write(path.join(anchors, 'links.md'), ['# Local', '', '[good](target.md#two----spaces) [duplicate](target.md#repeat-1)',
+    '[local](#local) [wrong](target.md#hidden)']);
+  r = check([anchors, '--no-warn']);
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stdout, /links\.md:4: anchor: missing anchor target\.md#hidden/);
+  assert.doesNotMatch(r.stdout, /missing anchor target\.md#(?:two----spaces|repeat-1)/);
+  assert.doesNotMatch(r.stdout, /missing anchor #local/);
+
+  const warnings = path.join(ROOT, 'warnings');
+  const repeated = 'These twenty words describe the same process with enough detail to make the repeated paragraph clear and easy to find in both files today.';
+  write(path.join(warnings, 'a.md'), ['# Warnings', '', repeated, '',
+    'One. Two. Three. Four. Five. Six. Seven.', '',
+    'We utilize tools in order to basically leverage simply better results.', '',
+    'This sentence has more than twenty five words because it includes several extra words to show that the checker can count a long sentence in prose correctly today.', '',
+    '<!-- utilize -->', '| utilize |', '```', 'utilize', '```']);
+  write(path.join(warnings, 'b.md'), ['# Other', '', repeated.replace('today.', 'again.')]);
+  r = check([warnings]);
+  assert.strictEqual(r.status, 0, 'warnings do not change the exit code');
+  assert.match(r.stdout, /warn a\.md:5: ste: long paragraph \(7 sentences\)/);
+  assert.match(r.stdout, /warn a\.md:9: ste: long sentence \(\d+ words\)/);
+  for (const word of ['utilize', 'in order to', 'basically', 'leverage', 'simply']) {
+    assert.match(r.stdout, new RegExp(`warn a\\.md:7: ste: word "${word}"`));
+  }
+  assert.match(r.stdout, /warn b\.md:3: repeat: repeat of a\.md:3 \(0\.\d{2}\)/);
+  r = check([warnings, '--no-warn']);
+  assert.strictEqual(r.status, 0);
+  assert.doesNotMatch(r.stdout, /warn /);
+  assert.match(r.stdout, /check-docs: 0 hits, 0 warnings\s*$/);
+  r = check([path.join(ROOT, 'ok')]);
+  assert.match(r.stdout, /check-docs: 0 hits, 0 warnings\s*$/);
+
   console.log('ALL PASSED');
 } finally {
   fs.rmSync(ROOT, { recursive: true, force: true });

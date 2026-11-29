@@ -50,6 +50,18 @@ In Claude Code, run:
 
 On a first install, `/gabriel:setup` warns that the full setup is big, then offers four optional steps, each asked first: install helper skills (graphify, superpowers, ponytail), graph a project, write its docs, and download docs for your stack. Run `/gabriel:setup --onboard` to offer them again later.
 
+### Full project in one run
+
+`/gabriel:setup --full-project` sets up one code repo in one run, in any language (PHP, Java, React, C#, Python and more):
+
+- **Graph** of the code (graphify), kept out of the code repo. Optional graph passes add the links graphify misses, such as events to handlers and frontend calls to backend routes ([GRAPH-ENHANCEMENT](docs/GRAPH-ENHANCEMENT.md)).
+- **Full docs set** from 27 guides in `templates/full-project/guides/`: business rules, workflows, state machines, modules, known bugs and more. Each doc is checked against the code.
+- **Code catalog**: every graph node and every source file gets a row, so the docs miss nothing (`tools/project-coverage.js`).
+- **7 project skills** in `~/.claude/skills/<name>-*`: create-plan, execute-task, debug-bug, review-pr, update-docs, close-out-plan, coding-checklist.
+- **Prompt rules**: the hook adds the matching lines of `defaults/preferences.md` (or your own `preferences.md`) to each prompt.
+
+It asks all questions once, shows what it will write, and resumes after a stop. Add `--dry-run` to see the list only. Undo: `node <plugin>/tools/make-project-skills.js --undo <docs home>` deletes only the files it made and you did not edit. Rule: [R42](repo-docs/business/02-business-rules.md#r42-full-project-preset).
+
 Installed from a local folder? Claude Code runs a copy in `~/.claude/plugins/cache/`. After you change the folder, run `claude plugin update gabriel@gabriel` and restart Claude Code.
 
 `add-docs` points gabriel at a folder of doc files and builds its map. Gabriel reads Markdown, text, reStructuredText, AsciiDoc, Org, HTML, Word, PowerPoint, OpenDocument, Excel, CSV, TSV and PDF (PDFs need the optional `pdfjs-dist` package, which `npm ci --omit=dev` installs). JSON (`.json`), JSON Lines (`.jsonl`, `.ndjson`) and YAML (`.yaml`, `.yml`) are opt-in: list them in `"extensions"` in `projects.json`. See [docs/ADDING-DOCS.md](docs/ADDING-DOCS.md). You can also copy folders into `~/.gabriel/docs/<name>/` (older installs: `~/.claude/gabriel-data/docs/<name>/`) and run `/gabriel:setup` again, but only while there is no `projects.json`. Each folder is one doc set.

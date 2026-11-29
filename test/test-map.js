@@ -574,6 +574,35 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const k2n = k2.code.map((c) => c.n.label).filter((l) => makers.includes(l)).length;
       assert.strictEqual(k2n, 1, 'default gap 0.05: only the name within 0.05 of the best (Beta is 0.1 below) is added, got ' + k2n + ' ' + k2.code.map((c) => c.n.label));
 
+      // Code meaning can seed the spread only after the normal gate succeeds.
+      const baseOpts = { project: 'beta', pv: pv9, codeSim: 2, learn: false };
+      const normal = mk.search(f1.h, q9, baseOpts), off = mk.search(f1.h, q9, { ...baseOpts, codeVec: false });
+      const on = mk.search(f1.h, q9, { ...baseOpts, codeVec: true });
+      assert.ok(normal && off && on, 'the word match passes the gate');
+      assert.strictEqual(JSON.stringify([normal.docs, normal.code]), JSON.stringify([off.docs, off.code]), 'codeVec defaults to off');
+      assert.ok(!off.code.some((c) => c.n.label === 'AlphaWidgetMaker'), 'the class is absent without meaning seeds');
+      assert.ok(on.code.some((c) => c.n.label === 'AlphaWidgetMaker'), 'meaning seeds add the class');
+      assert.strictEqual(on.best, off.best, 'meaning seeds do not change the gate score');
+      assert.strictEqual(mk.search(f1.h, 'quux zephyr unrelated', { ...baseOpts, codeVec: true }), null, 'code meaning alone does not pass the gate');
+      // Code question index (dqc.<project>.bin, kind 'code'): a question vector equal to the prompt adds a class the words do not find.
+      {
+        const dq = require('../src/dq.js');
+        const fq = fixtureHome('codeq', [...nodes9, n9('r0', 'RetryPolicyHandler', 'Services/Widgets/RetryPolicyHandler.cs')], []);
+        await mk.build(fq.h, { root: fq.r, project: 'beta', noEmbed: true });
+        const qdir = require('../src/rules.js').dataDir(fq.h);
+        fs.mkdirSync(qdir, { recursive: true });
+        fs.writeFileSync(path.join(qdir, 'dqc.beta.bin'), Buffer.from(Float32Array.from(pv9).buffer));
+        fs.writeFileSync(path.join(qdir, 'dqc.beta.idx.json'), JSON.stringify({ keys: ['RetryPolicyHandler'], dim: 4, model: require('../src/projects.js').embedModel() }));
+        assert.ok(dq.load(fq.h, 'beta', 'code') && !dq.load(fq.h, 'beta'), 'the code index is separate from the doc index');
+        const qOff = mk.search(fq.h, q9, { ...baseOpts, codeVec: false }), qOn = mk.search(fq.h, q9, { ...baseOpts, codeVec: true });
+        const qZero = mk.search(fq.h, q9, { ...baseOpts, codeVec: true, codeQWeight: 0 });
+        assert.ok(qOff && qOn && qZero, 'the word match passes the gate with the code index');
+        assert.ok(!qOff.code.some((c) => c.n.label === 'RetryPolicyHandler'), 'the question-only class is absent with codeVec off');
+        assert.ok(qOn.code.some((c) => c.n.label === 'RetryPolicyHandler'), 'a matching code question adds its class');
+        assert.strictEqual(qOn.best, qOff.best, 'code questions do not change the gate score');
+        assert.ok(!qZero.code.some((c) => c.n.label === 'RetryPolicyHandler'), 'codeQWeight 0 drops the question meaning');
+      }
+
       // 2: every score under CODE_SIM (0.55): the code list is the same as with the threshold raised above every score
       const f2 = fixtureHome('weak', nodes9, []);
       await mk.build(f2.h, { root: f2.r, project: 'beta', noEmbed: true });

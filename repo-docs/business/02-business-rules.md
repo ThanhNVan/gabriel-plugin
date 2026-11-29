@@ -7,7 +7,7 @@ Each rule says what must hold, then where it is enforced. Workflows and states l
 ### R01 Hook never blocks a prompt
 Any error in the prompt hook prints nothing.
 - Where: `src/brain.js` `hook()` (catch-all) and `touchedHook()`.
-- Time limits: the hook timeout is 60 s (`hooks/hooks.json`). The map search is skipped after 11 s (`mapFor`, `MK_BUDGET_MS`). The meaning step gives up after 9 s (`EMBED_TIMEOUT`).
+- Time limits: the hook timeout is 60 s (`hooks/hooks.json`). The map search is skipped after 11 s (`mapFor`, `MK_BUDGET_MS`). The meaning step gives up after 9 s (`EMBED_TIMEOUT`). A map read waits at most 1.5 s for a map writer, and all reads of one prompt share one deadline, 1.5 s before the map budget ends (`openRead()`, `READ_WAIT_MS` in `src/mk.js`; `deadline` in `mapFor`). After that, the search gives no map.
 
 ### R02 Short and slash prompts get no context
 A harness or subagent message (`history.js` `isAutomated()`, for example `<agent-message`) gets nothing: no note, no hint, no history. A prompt that starts with `/` or has fewer than 4 words gets no rules, map or history. It may still get the setup hint or a tip. A pin command is checked before those two ([R35](#r35-session-pin)).
@@ -262,3 +262,23 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - `gabriel use manual` and `gabriel use auto` set the mode for one session. The session's choice beats `projects.json`. It is a file `seen/<sid>.mode`, removed 7 days after it was set.
 - Pin commands still work in manual mode.
 - Where: `src/brain.js` `askedQuestion()`, `isManual()`, `hook()`, `contextText()`; `src/pin.js` `parsePin()`, `getMode()`, `setMode()`; `src/projects.js` `loadConfig()`.
+
+### R41 Code meaning seeds (opt-in)
+- A doc set with `"codeVec": true` in `projects.json` gives the spread extra code seeds: the class names closest in meaning to the prompt (table `vecc`). Default: off (`src/projects.js` `DEFAULTS`).
+- These seeds join only after the gate. They never open a map, change the gate score (`best`), routing or the session gate, and they are not learned.
+- A class name counts at a meaning score of `CODE_VEC_FLOOR` (0.4) or more, at most `CODE_VEC_MAX` (6) names. A node with more than `SEED_HUB` links is skipped.
+- Test (2026-11-28, Makillez unless named), check half, off -> on: scenario 20/50 -> 23/50, AIPO scenario 7/26 -> 8/26, exact 19/35 and chain 23/38 unchanged, quiet unchanged. It stays off because the keep bar (+3 exact cases) was not met. Tune half: exact 17/33 -> 19/33, but one exact line was lost (EX-18).
+- Code questions: when the set also has a code question index (`node src/brain.js build-dq --project <name> --code`, from `code-questions.json`), a class also scores by its best question, times `CODE_Q_WEIGHT` (0.9). Test (2026-11-29, Makillez, 1038 classes with questions), check half, weight 0 -> 0.9: exact 19/35 -> 20/35, scenario 23/50 -> 25/50, main 343/447 -> 345/447, chain and quiet unchanged.
+- Other values: `node eval/eval-map.js --code-vec|--no-code-vec [--code-vec-floor <n>] [--code-vec-span <n>] [--code-vec-max <n>] [--code-q-weight <n>]`.
+- Where: `src/mk.js` `seedCodeByMeaning()`, `codeByLabel()`, `vecSims()`; `src/dq.js` (kind `code`); `src/projects.js`; `eval/eval-map.js`.
+
+### R42 Full-project preset
+- `/gabriel:setup --full-project` makes, for one code repo: the graph, a full docs set from the guides in `templates/full-project/guides/`, and 7 project skills. The steps are in `skills/setup/full-project.md`.
+- It asks every input in one round and shows the output list before it writes. After that it asks only about installs, downloads, and a language graphify cannot read. With `--dry-run` it runs only the preflight and writes nothing.
+- It never overwrites a file it does not own. The docs home manifest (`.gabriel-manifest.json`, `src/manifest.js`) records each created file with its SHA-256. A file the manifest owns, unchanged, passes as a resume. A `generated` file (graph output, `coverage.json`, catalog parts and catalog `README.md`) passes without a hash check, and undo deletes it.
+- Every graph node and every tracked source file gets a stable id and a code catalog row (`tools/project-coverage.js build`). A source file with no node is `file-only`, never left out. Source types are the lists in `src/repo-files.js`. A large part splits into `<part>~2.md`, `<part>~3.md`, so it never clashes with a folder name. `tools/project-coverage.js check` must print `coverage-check: 0 hits`; an item with no catalog row is a hit.
+- Graph passes (optional, asked in the first round): scripts in `<home>/tools/graph-passes/` add the links graphify misses (events, interface calls, HTTP routes, tables). The method is in `docs/GRAPH-ENHANCEMENT.md`. A pass stays only when its scorecard shows new links; unbuilt ideas go under "Next" in `<home>/docs/technical/graph-passes.md`.
+- Docs: each doc gets the three checks (`check-docs`, `check-claims`, `test-mermaid.js`) when written. A link to a doc not written yet waits for the final check on the whole set. `test-mermaid.js` must print `ALL PASSED`; a skip line is not a pass.
+- Skills: `tools/make-project-skills.js` fills `templates/full-project/skills/<kind>/SKILL.md` into `~/.claude/skills/<name>-<kind>/`. A collision writes nothing. `--force` keeps the old file as `SKILL.md.bak` (then `.bak2`, `.bak3`), never overwriting a backup. `--undo` deletes only owned, unedited files and keeps the add-docs registration.
+- Rules: no extra step. The hook sends the matching lines of the user's `preferences.md`, or of `defaults/preferences.md`.
+- Where: `skills/setup/full-project.md`, `src/manifest.js`, `src/repo-files.js`, `tools/project-coverage.js`, `tools/make-project-skills.js`, `tools/check-claims.js`. Tests: `test/test-full-project.js`, `test/test-coverage.js`, `test/test-check-claims.js`.

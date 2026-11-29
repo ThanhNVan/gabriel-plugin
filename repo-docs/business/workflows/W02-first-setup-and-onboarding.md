@@ -2,7 +2,7 @@
 
 ## Trigger
 
-The user runs `/gabriel:setup` after installing the plugin. The skill `skills/setup/SKILL.md` runs `node src/setup.js`. It also runs the optional onboarding when no doc set exists yet (or when the user passes `--onboard`).
+The user runs `/gabriel:setup` after installing the plugin. The skill `skills/setup/SKILL.md` runs `node src/setup.js`. It also runs the optional onboarding when no doc set exists yet (or when the user passes `--onboard`). With `--full-project`, the skill follows `skills/setup/full-project.md` instead ([R42](../02-business-rules.md#r42-full-project-preset)).
 
 ## Steps
 
