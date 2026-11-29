@@ -39,7 +39,8 @@ function trackedFiles(repo, exclude) {
 function partFor(item) {
   if (item.kind === 'concept') return 'concepts';
   if (!item.file) return 'concepts';
-  return item.file.includes('/') ? item.file.split('/')[0] : 'root';
+  const part = item.file.includes('/') ? item.file.split('/')[0] : 'root';
+  return part.toLowerCase() === 'readme' ? `${part}-folder` : part; // README.md is the catalog index
 }
 
 // Escape a Markdown table cell.

@@ -14,7 +14,8 @@ A harness or subagent message (`history.js` `isAutomated()`, for example `<agent
 - Where: `src/brain.js` `hook()` and `contextText()`; `src/history.js` `isAutomated()`.
 
 ### R03 Rules block: at most 6 rules and 2400 characters
-- At most 6 rules per prompt. Rules under 35% of the best score are dropped (`MAX_NODES`, `MIN_RATIO`, `rank()`).
+- At most 6 matched rules per prompt. Rules under 35% of the best score are dropped (`MAX_NODES`, `MIN_RATIO`, `rank()`).
+- Lines under a `## Always` heading come first on every prompt and do not count in the 6. They do count in the 2400 characters, so many long Always lines push matched rules out. Keep them few.
 - Each rule is cut at 320 characters (`NODE_CHARS`). The block stops at 2400 characters (`MAX_CHARS`, `format()`).
 - Codex caps the full block at 9000 characters (`src/hosts/codex.js` `maxChars`, `capText()`).
 - Where: `src/rules.js` `rank()`; `src/brain.js` `format()`, `capText()`.

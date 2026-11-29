@@ -100,6 +100,11 @@ try {
   write(clashGraph, JSON.stringify({ nodes: Array.from({ length: 400 }, (_, i) => ({ id: `c${i}`, label: `Big${i}`, file_type: 'code', source_file: 'src/Big.java', source_location: `L${i + 1}` })) }));
   assert.equal(run(['build', clashGraph, '--repo', clashRepo, '--home', clashHome]).status, 0);
   assert.match(run(['check', '--repo', clashRepo, '--home', clashHome]).stdout, /coverage-check: 0 hits/);
+  // A top folder named README never overwrites the catalog index.
+  write(path.join(clashRepo, 'README', 'Doc.java'), 'class Doc {}');
+  assert.equal(run(['build', clashGraph, '--repo', clashRepo, '--home', clashHome]).status, 0);
+  assert.match(run(['check', '--repo', clashRepo, '--home', clashHome]).stdout, /coverage-check: 0 hits/);
+  assert.match(fs.readFileSync(path.join(clashHome, 'docs', 'technical', 'catalog', 'README.md'), 'utf8'), /^# Code catalog\n/);
   fs.rmSync(path.join(repo, 'web', 'Cart.tsx'));
   assert.match(run(['check', '--repo', repo, '--home', home]).stdout, /deleted:/);
   write(path.join(repo, 'src', 'New.java'), 'class New {}');

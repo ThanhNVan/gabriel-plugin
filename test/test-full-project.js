@@ -96,9 +96,13 @@ try {
   assert.match(preset, /## 2b\. Graph passes/);
   assert.match(preset, /docs\/GRAPH-ENHANCEMENT\.md/);
   assert.match(fs.readFileSync(path.join(fullProject, 'skills/update-docs/SKILL.md'), 'utf8'), /graph-passes/);
+  // Plugin paths are quoted, so a folder with spaces still works.
+  for (const kind of fs.readdirSync(path.join(fullProject, 'skills'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(fullProject, 'skills', kind, 'SKILL.md'), 'utf8'), /node \$\{CLAUDE_PLUGIN_ROOT\}/, `${kind}: unquoted plugin path`);
+  }
   // Shipped commands match the project-coverage CLI.
   const updateDocs = fs.readFileSync(path.join(fullProject, 'skills/update-docs/SKILL.md'), 'utf8');
-  assert.match(updateDocs, /project-coverage\.js build "\{\{docsHome\}\}\/graphify-out\/graph\.json" --repo "\{\{repo\}\}" --home "\{\{docsHome\}\}"/);
+  assert.match(updateDocs, /project-coverage\.js" build "\{\{docsHome\}\}\/graphify-out\/graph\.json" --repo "\{\{repo\}\}" --home "\{\{docsHome\}\}"/);
   assert.doesNotMatch(fs.readFileSync(path.join(fullProject, 'guides/technical/catalog.md'), 'utf8'), /check <graph\.json>/);
   console.log('ALL PASSED');
 } finally {

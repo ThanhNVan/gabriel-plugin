@@ -71,7 +71,7 @@ The AST graph misses links that need a compiler or a convention: events to handl
 6. Add each script to the manifest as `owned`. Write `technical/graph-passes.md`: one row for each pass with its link families, counts and command.
 7. Report suggestions you did not build: link families with a gap, and improvements found while you read the code. Put them in `technical/graph-passes.md` under "Next".
 
-Step 6 (eval) runs once with the passes and shows the score. A pass that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/mk.js` names it (section 6).
+Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/mk.js` names it (section 6).
 
 ## 3. Coverage: everything in the graph
 
@@ -111,6 +111,7 @@ Run the register commands of `SKILL.md` step 3 (`/gabriel:add-docs <name> <home>
 2. Rewrite each question in plain words, as a user would ask it. Add cross-doc questions and at least 3 unrelated ones (`"none": true`). Keep at least 30 cases.
 3. Save the file as `eval-cases.json` next to the suggested file.
 4. Run `node "<plugin>/eval/eval-map.js" --project <name> --min 0.7`. Exit 0 is the bar. It checks retrieval only.
+5. Only when step 2b built passes: copy `graph.json` aside, copy `graph.before-passes.json` over it, run `node "<plugin>/src/brain.js" build-mk <name>` and the same eval. Then put the pass graph back and run `build-mk <name>` again. Report both scores. If the score without passes is higher, tell the user and ask which graph to keep.
 
 ## 7. Skills
 

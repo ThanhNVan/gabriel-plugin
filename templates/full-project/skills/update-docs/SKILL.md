@@ -15,10 +15,10 @@ description: "Use after a code change to update the graph and affected docs for 
 ## Refresh and check
 
 1. Run `graphify update` from `{{docsHome}}`. Use the setup guide's copy route for graph output. Never copy graph output into `{{repo}}`. When `{{docsHome}}/tools/graph-passes/update` exists, run it instead: it runs `graphify update` and then each graph pass. Check that each pass still adds its links (`{{docsHome}}/docs/technical/graph-passes.md`).
-2. Rebuild the catalog with `node ${CLAUDE_PLUGIN_ROOT}/tools/project-coverage.js build "{{docsHome}}/graphify-out/graph.json" --repo "{{repo}}" --home "{{docsHome}}"`. Then run `node ${CLAUDE_PLUGIN_ROOT}/tools/project-coverage.js check --repo "{{repo}}" --home "{{docsHome}}"`. It must print `coverage-check: 0 hits`.
+2. Rebuild the catalog with `node "${CLAUDE_PLUGIN_ROOT}/tools/project-coverage.js" build "{{docsHome}}/graphify-out/graph.json" --repo "{{repo}}" --home "{{docsHome}}"`. Then run `node "${CLAUDE_PLUGIN_ROOT}/tools/project-coverage.js" check --repo "{{repo}}" --home "{{docsHome}}"`. It must print `coverage-check: 0 hits`.
 3. Update only the docs that own changed facts. Add confirmed unfixed bugs to `{{docsHome}}/docs/technical/known-bugs.md`.
 4. Run `check-docs` and `check-claims`. Fix each failure and verify every cited path and line.
-5. Run `node ${CLAUDE_PLUGIN_ROOT}/src/brain.js docs-checked {{name}}`.
+5. Run `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" docs-checked {{name}}`.
 6. Review status and the full diff. Report graph, catalog, doc checks, and any check you could not run.
 
 ## Writing
