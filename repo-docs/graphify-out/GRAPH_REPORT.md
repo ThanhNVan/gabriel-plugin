@@ -1,24 +1,24 @@
 # Graph Report - gabriel-plugin  (2026-11-29)
 
 ## Corpus Check
-- 194 files · ~181,615 words
+- 195 files · ~183,724 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 2106 nodes · 3561 edges · 146 communities (129 shown, 17 thin omitted)
+- 2121 nodes · 3573 edges · 139 communities (122 shown, 17 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 225 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2ad4a9a2`
+- Built from commit: `25580487`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Embedding Tuning
 - mk.js
-- export-pairs.js
+- hostSetup
 - Host Setup and Install
 - eval-map.js
 - retrain.js
@@ -46,7 +46,7 @@
 - test-hosts.js
 - check-public.js
 - pin.js
-- build
+- getProject
 - test-history.js
 - check-docs.js
 - brain.js
@@ -54,21 +54,19 @@
 - test-hook-fresh.js
 - Map build
 - measure-hook.js
-- getProject
 - test-tips.js
 - test-check-public.js
 - test-map.js
 - test-tune-pairs.js
 - retrain skill
 - How a prompt is handled
-- check-claims.js
 - test-projects.js
 - why skill
 - R35 Session pin
 - gabriel 0.3.0 release notes
 - Exact Chain Eval Progress
 - key-ideas.js
-- Tune Keep Tests
+- ref_node_assert
 - export-onnx.js
 - run-all.js
 - test-embed-model.js
@@ -86,7 +84,7 @@
 - Graph Stats Script
 - Guide: Actors and audiences
 - Guide: Value stream
-- Exact Lines and Dedupe Rules
+- R36 Exact code lines
 - Data Migration
 - R33 A code graph must exist and match the docs
 - ONNX Model Export
@@ -109,12 +107,10 @@
 - Rerank Tuning Tests
 - Real Pairs Tuning Data
 - test-key-ideas.js
-- AGENT GUIDE: read this before you run a gabriel step
 - Eval results: Makillez
 - test-check-claims.js
 - test-graph-stats.js
 - test-train-py.js
-- real-pairs.js
 - Map Build CLI
 - Guide: State machines
 - Guide: Business events
@@ -127,7 +123,6 @@
 - Guide: Open questions
 - Guide: Workflow page template
 - manifest.js
-- test-tune-rerank-pairs.js
 - Guide: Shared documentation conventions
 - Guide: Documentation index
 - Guide: Architecture
@@ -147,9 +142,7 @@
 - ref_fs
 - Setup preset: `--full-project`
 - test-full-project.js
-- code-pairs.js
-- test-coverage.js
-- repo-files.js
+- ref_node_path
 - make-project-skills.js
 - Plan a change
 - Execute a change
@@ -166,22 +159,22 @@
 4. `addDocs()` - 24 edges
 5. `loadProjects()` - 23 edges
 6. `update()` - 22 edges
-7. `dbFile()` - 21 edges
-8. `main()` - 21 edges
-9. `dataDir()` - 21 edges
-10. `run()` - 20 edges
+7. `main()` - 21 edges
+8. `dbFile()` - 21 edges
+9. `run()` - 20 edges
+10. `extractText()` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `2. Graph` --references--> `add()`  [INFERRED]
   skills/setup/full-project.md → src/manifest.js
 - `Rationale: never block a prompt (time limits, fail open)` --rationale_for--> `hook()`  [EXTRACTED]
   repo-docs/technical/01-architecture.md → src/brain.js
-- `build()` --references--> `mk.db (project map store)`  [EXTRACTED]
-  src/mk.js → repo-docs/technical/01-architecture.md
-- `Rationale: rebuild maps in background with locks, old map serves` --rationale_for--> `refreshMapInBackground()`  [EXTRACTED]
-  repo-docs/technical/01-architecture.md → src/brain.js
-- `Rationale: session dedupe (save state only after output is written)` --rationale_for--> `dedupe()`  [EXTRACTED]
-  repo-docs/technical/01-architecture.md → src/brain.js
+- `Rationale: a tuned model wins only on scores` --rationale_for--> `decide()`  [EXTRACTED]
+  repo-docs/technical/01-architecture.md → src/tune/tune.js
+- `W03 Add docs` --references--> `addDocs()`  [EXTRACTED]
+  repo-docs/business/workflows/W03-add-docs.md → src/setup.js
+- `addDocs()` --calls--> `brain.js build-mk mode`  [EXTRACTED]
+  src/setup.js → repo-docs/business/workflows/W03-add-docs.md
 
 ## Import Cycles
 - None detected.
@@ -189,23 +182,23 @@
 ## Hyperedges (group relationships)
 - **Retrain keep rule** — repo_docs_business_02_business_rules_r26_retrain_keep, docs_eval_retrain_keep_rule, skills_retrain_skill_retrain, repo_docs_business_workflows_w06_eval_and_retrain_flow, repo_docs_technical_02_modules_src_retrain_js, changelog_retrain_guard [INFERRED 0.85]
 
-## Communities (146 total, 17 thin omitted)
+## Communities (139 total, 17 thin omitted)
 
 ### Community 0 - "Embedding Tuning"
 Cohesion: 0.06
-Nodes (51): tune-embeddings skill, CASE_FILES, CODE_CASE_FILES, ask(), bar(), BRAIN, capture(), caseFilesOf() (+43 more)
+Nodes (52): tune-embeddings skill, ask(), bar(), BRAIN, capture(), caseFilesOf(), copyIfThere(), countOf() (+44 more)
 
 ### Community 1 - "mk.js"
 Cohesion: 0.08
-Nodes (40): addNamedCode(), addNeighbours(), AUTO_SKIP, camel(), canon(), CHAIN_DEFAULT, CHAIN_ROLES, CHAIN_VERBS (+32 more)
+Nodes (45): addNamedCode(), addNeighbours(), AUTO_SKIP, camel(), canon(), CHAIN_DEFAULT, CHAIN_ROLES, CHAIN_VERBS (+37 more)
 
-### Community 2 - "export-pairs.js"
-Cohesion: 0.20
-Nodes (16): embedText(), commentOf(), descriptions(), docComment(), fileLines(), richText(), caseQuestionSkip(), casesFile() (+8 more)
+### Community 2 - "hostSetup"
+Cohesion: 0.28
+Nodes (8): get(), HOSTS, setHost(), addGabriel(), hostSetup(), isGabriel(), removeGabriel(), subcommand()
 
 ### Community 3 - "Host Setup and Install"
-Cohesion: 0.10
-Nodes (28): update skill, ADD_SKIP, addGabriel(), CODE_EXT, dirBytes(), fetchModel(), findPython(), fs (+20 more)
+Cohesion: 0.09
+Nodes (30): update skill, extSet(), isDocName(), ADD_SKIP, CODE_EXT, codeHintName(), countDocs(), countLine() (+22 more)
 
 ### Community 4 - "eval-map.js"
 Cohesion: 0.13
@@ -217,7 +210,7 @@ Nodes (25): casesFile, force, fs, keepNew(), os, P, path, reason() (+17 more)
 
 ### Community 6 - "Lint and Dependencies"
 Cohesion: 0.06
-Nodes (38): globals, js, dependencies, @huggingface/transformers@4.3.2, description, devDependencies, dompurify@^3.4.17, eslint@^9.17.0 (+30 more)
+Nodes (36): globals, js, description, devDependencies, dompurify@^3.4.17, eslint@^9.17.0, @eslint/js@^9.17.0, globals@^15.14.0 (+28 more)
 
 ### Community 7 - "extract.js"
 Cohesion: 0.08
@@ -252,8 +245,8 @@ Cohesion: 0.15
 Nodes (18): sync(), append(), crypto, embedHistory(), entryId(), forget(), fs, hasUnembedded() (+10 more)
 
 ### Community 15 - "rules.js"
-Cohesion: 0.17
-Nodes (22): contextFile(), pluginRoot(), addPrivateThesaurus(), blocks(), build(), expand(), fresh(), fs (+14 more)
+Cohesion: 0.21
+Nodes (20): searchFull(), addPrivateThesaurus(), blocks(), build(), expand(), fresh(), fs, graphFile() (+12 more)
 
 ### Community 16 - "suggest-cases.js"
 Cohesion: 0.17
@@ -272,12 +265,12 @@ Cohesion: 0.12
 Nodes (15): assert, brain, dims(), fake(), fs, g, h1, h2 (+7 more)
 
 ### Community 20 - "project-coverage.js"
-Cohesion: 0.23
-Nodes (13): moveIntoPlace(), build(), catalogParts(), cell(), check(), DEFAULT_EXCLUDE, fs, headingSlugs() (+5 more)
+Cohesion: 0.09
+Nodes (34): moveIntoPlace(), CODE_EXTS, FALLBACK_SKIP, fs, listRepoFiles(), path, { spawnSync }, UNCHECKED_EXTS (+26 more)
 
 ### Community 21 - "Project Registry Paths"
-Cohesion: 0.19
-Nodes (20): checkName(), dataDir(), docsDir(), modelsDir(), privateDir(), projectsFile(), DEFAULTS, fs (+12 more)
+Cohesion: 0.18
+Nodes (21): checkName(), dataDir(), docsDir(), modelsDir(), privateDir(), projectsFile(), DEFAULTS, fs (+13 more)
 
 ### Community 22 - "Host Setup Tests"
 Cohesion: 0.09
@@ -296,8 +289,8 @@ Cohesion: 0.11
 Nodes (15): brain, BRAINDIR, FILL, FILL_S, FILL_T, fs, history, MAY_HIT (+7 more)
 
 ### Community 26 - "embed.js"
-Cohesion: 0.19
-Nodes (11): vectors.json, refreshInBackground(), crypto, ehash(), embedders, embedNodes(), fs, MODEL() (+3 more)
+Cohesion: 0.18
+Nodes (13): vectors.json, refreshInBackground(), crypto, ehash(), embedders, embedNodes(), embedText(), fs (+5 more)
 
 ### Community 27 - "test-hosts.js"
 Cohesion: 0.13
@@ -311,9 +304,9 @@ Nodes (16): DEFAULT_ROOT, escapeRe(), findWordsFile(), fs, gitLines(), isSkipped
 Cohesion: 0.07
 Nodes (28): distance(), fs, getMode(), getPins(), modeFile(), nearName(), parsePin(), path (+20 more)
 
-### Community 30 - "build"
-Cohesion: 0.21
-Nodes (11): extSet(), isDocName(), build(), chunkDoc(), clean(), listDocs(), roleWords(), slug() (+3 more)
+### Community 30 - "getProject"
+Cohesion: 0.15
+Nodes (19): mk.db (project map store), addExactLines(), build(), chunkDoc(), clean(), codeLabels(), docsRoot(), graphOnDisk() (+11 more)
 
 ### Community 32 - "test-history.js"
 Cohesion: 0.16
@@ -325,7 +318,7 @@ Nodes (15): checkFile(), codeBlockHits(), codeMask(), fenceBlocks(), fs, heading
 
 ### Community 34 - "brain.js"
 Cohesion: 0.12
-Nodes (29): askedQuestion(), buildNote(), capText(), contextArgs(), contextText(), dedupe(), driftNote(), emit() (+21 more)
+Nodes (30): askedQuestion(), buildNote(), capText(), contextArgs(), contextText(), dedupe(), driftNote(), emit() (+22 more)
 
 ### Community 35 - "eval-model.js"
 Cohesion: 0.22
@@ -337,15 +330,11 @@ Nodes (11): assert, brain, cwd, dataDir, env, fs, home, os (+3 more)
 
 ### Community 37 - "Map build"
 Cohesion: 0.17
-Nodes (11): Map build, Question index, Eval case format, Strict and quiet scores, Building a map flow, Graph your code, then write its docs, Quick start (5 minutes), R18 Background builds: one at a time (+3 more)
+Nodes (10): Map build, Question index, Eval case format, Strict and quiet scores, gabriel README, Graph your code, then write its docs, Quick start (5 minutes), R18 Background builds: one at a time (+2 more)
 
 ### Community 38 - "measure-hook.js"
 Cohesion: 0.18
 Nodes (10): assert, fs, GENERIC, owner, ownFile, path, rows, RUN (+2 more)
-
-### Community 39 - "getProject"
-Cohesion: 0.22
-Nodes (12): refreshMapInBackground(), addExactLines(), coreDoc(), docsRoot(), f32(), graphOnDisk(), graphPathOf(), isFallback() (+4 more)
 
 ### Community 40 - "test-tips.js"
 Cohesion: 0.22
@@ -356,24 +345,20 @@ Cohesion: 0.22
 Nodes (12): assert, fs, J(), made, main(), makeTree(), mkTmp(), os (+4 more)
 
 ### Community 42 - "test-map.js"
-Cohesion: 0.11
-Nodes (20): mapFor(), debug(), learnReset(), mapFile(), namedProjects(), openRw(), pairHandlers(), remember() (+12 more)
+Cohesion: 0.13
+Nodes (13): namedProjects(), pairHandlers(), searchAll(), assert, fs, home, links, nodes (+5 more)
 
 ### Community 43 - "test-tune-pairs.js"
 Cohesion: 0.15
 Nodes (10): assert, base, DATA, DOCS, fs, HOME, os, path (+2 more)
 
 ### Community 44 - "retrain skill"
-Cohesion: 0.36
-Nodes (9): Retrain keeps weights only when strict score holds, Skills and commands table, R26 Retrain keeps new weights only when strict score does not fall, Eval and retrain flow, src/retrain.js module, Four refresh steps, refresh-docs skill, retrain skill (+1 more)
+Cohesion: 0.42
+Nodes (8): Retrain keeps weights only when strict score holds, Skills and commands table, R26 Retrain keeps new weights only when strict score does not fall, Eval and retrain flow, src/retrain.js module, Four refresh steps, refresh-docs skill, retrain skill
 
 ### Community 45 - "How a prompt is handled"
 Cohesion: 0.23
 Nodes (11): Fallback gate value (1.7 in ARCHITECTURE), How a prompt is handled, Routing and fallback, The hook runs twice, One prompt flow, Install and first setup flow, R01 Hook never blocks a prompt, Onboarding steps (optional) (+3 more)
-
-### Community 46 - "check-claims.js"
-Cohesion: 0.20
-Nodes (13): buildIndex(), checkFile(), definedNames(), esc(), found(), fs, judge(), path (+5 more)
 
 ### Community 47 - "test-projects.js"
 Cohesion: 0.17
@@ -384,8 +369,8 @@ Cohesion: 0.53
 Nodes (6): Quiet gate (0.65), Session gate (opt-in), Spreading search, No map is shown for a prompt, Next step per why line, why skill
 
 ### Community 49 - "R35 Session pin"
-Cohesion: 0.40
-Nodes (6): projects.json (doc set config), The map shows only one project, Pin one doc set per session, src/pin.js (session pin owner), R35 Session pin, Session pin (glossary term)
+Cohesion: 0.25
+Nodes (9): projects.json (doc set config), Dedupe per session, The map shows only one project, Pin one doc set per session, src/pin.js (session pin owner), R07 An item is not sent twice in one session, R35 Session pin, Session pin (glossary term) (+1 more)
 
 ### Community 50 - "gabriel 0.3.0 release notes"
 Cohesion: 0.18
@@ -395,9 +380,9 @@ Nodes (11): CI workflow test.yml, Lint and test on Windows and Ubuntu, gabriel 0
 Cohesion: 0.20
 Nodes (7): esc(), fs, pairs(), path, present(), SKIP_DIRS, walk()
 
-### Community 53 - "Tune Keep Tests"
-Cohesion: 0.13
-Nodes (12): statusBlock(), assert, built, gone, assert, BASE, DATA, fs (+4 more)
+### Community 53 - "ref_node_assert"
+Cohesion: 0.15
+Nodes (10): statusBlock(), assert, DATA, file, fs, os, path, assert (+2 more)
 
 ### Community 54 - "export-onnx.js"
 Cohesion: 0.20
@@ -413,23 +398,23 @@ Nodes (8): assert, base, embed, { embedModel, DEFAULT_EMBED_MODEL }, fs, os, pat
 
 ### Community 57 - "eval-rules.js"
 Cohesion: 0.25
-Nodes (7): CASES, fs, home, path, PRIVATE_CASES, search(), searchFull()
+Nodes (6): CASES, fs, home, path, PRIVATE_CASES, search()
 
 ### Community 58 - "test-plugin-cache.js"
 Cohesion: 0.07
 Nodes (23): assert, block(), BRAIN, cacheHome, crypto, data, entry(), env (+15 more)
 
 ### Community 59 - "make-corpus.js"
-Cohesion: 0.29
-Nodes (7): clean(), fs, LICENSE, out, path, SKIP_DIR, walk()
+Cohesion: 0.18
+Nodes (9): fs, path, clean(), fs, LICENSE, out, path, SKIP_DIR (+1 more)
 
 ### Community 60 - "test-check-docs.js"
 Cohesion: 0.20
 Nodes (7): assert, CHECK, fs, os, path, ROOT, { spawnSync }
 
 ### Community 61 - "test-paths.js"
-Cohesion: 0.13
-Nodes (11): assert, fs, old, os, p, path, tmpHome, assert (+3 more)
+Cohesion: 0.22
+Nodes (7): assert, fs, old, os, p, path, tmpHome
 
 ### Community 62 - "test-plain-docs.js"
 Cohesion: 0.22
@@ -448,16 +433,16 @@ Cohesion: 0.14
 Nodes (13): Checks, Diagrams, Done when, Evidence, Example line, Find it in the code, For non-developers, Guide: Business domain map (+5 more)
 
 ### Community 66 - "Documentation Set Guide"
-Cohesion: 0.13
-Nodes (21): 02-business-rules.md (cited, not in chunk), W03 Add docs, W07 Refresh docs, Repo docs index, Architecture (01), Doc set (project), Code graph (graphify graph.json), Meaning model (embedding model) (+13 more)
+Cohesion: 0.14
+Nodes (20): 02-business-rules.md (cited, not in chunk), W03 Add docs, W07 Refresh docs, Repo docs index, Architecture (01), Doc set (project), Code graph (graphify graph.json), Meaning model (embedding model) (+12 more)
 
 ### Community 67 - "Learning Map Integration"
 Cohesion: 0.11
-Nodes (26): codeFiles(), dbFile(), effective(), hadMap(), hasMap(), integrate(), learnShow(), legacyProject() (+18 more)
+Nodes (26): codeFiles(), dbFile(), effective(), hadMap(), hasMap(), integrate(), learnReset(), learnShow() (+18 more)
 
 ### Community 68 - "Graph Stats Script"
-Cohesion: 0.09
-Nodes (15): assert, DATA, file, fs, os, path, bin, fs (+7 more)
+Cohesion: 0.13
+Nodes (9): bin, fs, path, r, ROOT, { spawnSync }, fs, path (+1 more)
 
 ### Community 69 - "Guide: Actors and audiences"
 Cohesion: 0.14
@@ -467,64 +452,60 @@ Nodes (13): Checks, Diagrams, Done when, Evidence, Example line, Find it in the 
 Cohesion: 0.14
 Nodes (13): Checks, Diagrams, Done when, Evidence, Example line, Find it in the code, For non-developers, Guide: Value stream (+5 more)
 
-### Community 71 - "Exact Lines and Dedupe Rules"
-Cohesion: 0.40
-Nodes (6): Exact code and doc lines (0.3.0), Dedupe per session, repo refused, R07 An item is not sent twice in one session, R36 Exact code lines, One-prompt flow (W01)
+### Community 71 - "R36 Exact code lines"
+Cohesion: 0.50
+Nodes (5): Exact code and doc lines (0.3.0), repo refused, Building a map flow, R36 Exact code lines, src/mk.js module
 
 ### Community 72 - "Data Migration"
 Cohesion: 0.12
 Nodes (19): crypto, expand(), fs, hashFile(), migrate(), MOVES, path, walk() (+11 more)
 
 ### Community 73 - "R33 A code graph must exist and match the docs"
-Cohesion: 0.50
-Nodes (3): graph not found, R33 A code graph must exist and match the docs, Code graph (glossary term)
+Cohesion: 0.40
+Nodes (4): graph not found, R33 A code graph must exist and match the docs, Code graph (glossary term), status skill
 
 ### Community 74 - "ONNX Model Export"
 Cohesion: 0.06
 Nodes (32): export_rerank(), __init__(), find_transformer_dir(), main(), __init__(), ce_keep(), keep(), ce_margins() (+24 more)
 
 ### Community 75 - "paths.js"
-Cohesion: 0.16
-Nodes (16): isRepoCodeFile(), OPT_IN, SUPPORTED, get(), HOSTS, activeHost(), defaultRuleFiles(), fs (+8 more)
+Cohesion: 0.20
+Nodes (12): isRepoCodeFile(), OPT_IN, SUPPORTED, activeHost(), contextFile(), defaultRuleFiles(), fs, hostAdapter() (+4 more)
 
 ### Community 77 - "Prompt history redaction"
 Cohesion: 0.67
 Nodes (3): Deleting everything, Prompt history redaction, What never leaves the machine
 
 ### Community 79 - "Graph Enhancement Plan"
-Cohesion: 0.13
-Nodes (14): 1. What the AST graph misses, 2. The build order, 3. Rules for every pass, 4.1 Event pass (text scan, no compiler), 4.2 Compiler pass (Roslyn for C#), 4.3 Route bridge and TS pass (frontend to backend), 4.4 Tidy pass, 4. The passes in detail (+6 more)
+Cohesion: 0.08
+Nodes (24): AGENT GUIDE: read this before you run a gabriel step, Before step 1, Finish checklist, `/gabriel:setup --full-project`, `/gabriel:setup`, step by step, Known errors and fixes, Run each skill, Save tokens: let scripts check (+16 more)
 
 ### Community 82 - "rerank-pairs.js"
-Cohesion: 0.18
-Nodes (17): areaOf(), camel(), dirParts(), f32(), folderOf(), folderWords(), fs, mineHard() (+9 more)
+Cohesion: 0.06
+Nodes (54): codeText(), anchorsOf(), areaOf(), codePairs(), PAST, ROLES, seeded(), TEMPLATES (+46 more)
 
 ### Community 93 - "rerank.js"
-Cohesion: 0.21
-Nodes (10): @huggingface/transformers, withTimeout(), fs, getReranker(), path, rerankCode(), rerankers, rerankMap() (+2 more)
+Cohesion: 0.13
+Nodes (18): dependencies, @huggingface/transformers@4.3.2, @huggingface/transformers, mapFor(), withTimeout(), commentOf(), descriptions(), docComment() (+10 more)
 
 ### Community 94 - "Rerank Tuning Tests"
 Cohesion: 0.15
 Nodes (10): assert, env, fs, os, path, py, ROOT, { spawnSync } (+2 more)
 
 ### Community 95 - "Real Pairs Tuning Data"
-Cohesion: 0.17
-Nodes (10): all, assert, pool, r1, r2, r3, r4, r5 (+2 more)
+Cohesion: 0.12
+Nodes (19): getEmbedder(), casesFile(), fs, matchersOf(), normPath(), path, realPairs(), run() (+11 more)
 
 ### Community 96 - "test-key-ideas.js"
 Cohesion: 0.20
 Nodes (7): assert, fs, KEY, os, path, ROOT, { spawnSync }
-
-### Community 97 - "AGENT GUIDE: read this before you run a gabriel step"
-Cohesion: 0.17
-Nodes (10): AGENT GUIDE: read this before you run a gabriel step, Before step 1, Finish checklist, `/gabriel:setup`, step by step, Known errors and fixes, Run each skill, Save tokens: let scripts check, The 7 rules (+2 more)
 
 ### Community 98 - "Eval results: Makillez"
 Cohesion: 0.20
 Nodes (9): Baseline, By area (strict), By question set, Compare, Eval results: Makillez, Model test: CodeRankEmbed and codesage-small-v2, 2026-11-23, Model test: jina-code, 2026-11-23, Notes (+1 more)
 
 ### Community 99 - "test-check-claims.js"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (7): assert, CHECK, fs, os, path, ROOT, { spawnSync }
 
 ### Community 100 - "test-graph-stats.js"
@@ -535,13 +516,9 @@ Nodes (7): assert, fs, os, path, ROOT, { spawnSync }, STATS
 Cohesion: 0.15
 Nodes (12): assert, c, fs, h, lb, mm, path, r (+4 more)
 
-### Community 102 - "real-pairs.js"
-Cohesion: 0.33
-Nodes (9): getEmbedder(), casesFile(), fs, matchersOf(), normPath(), path, realPairs(), run() (+1 more)
-
 ### Community 103 - "Map Build CLI"
-Cohesion: 0.23
-Nodes (13): addDocs(), buildMap(), checkRepoArg(), codeHintName(), countLine(), expandHome(), graphRel(), hasCodeFiles() (+5 more)
+Cohesion: 0.40
+Nodes (10): insidePluginCache(), addDocs(), buildMap(), checkRepoArg(), expandHome(), graphRel(), main(), pluginPathRefusal() (+2 more)
 
 ### Community 104 - "Guide: State machines"
 Cohesion: 0.14
@@ -552,7 +529,7 @@ Cohesion: 0.14
 Nodes (13): Checks, Diagrams, Done when, Evidence, Example line, Find it in the code, For non-developers, Guide: Business events (+5 more)
 
 ### Community 106 - "graphdb.js"
-Cohesion: 0.32
+Cohesion: 0.28
 Nodes (5): dbFile(), fs, lexical(), open(), path
 
 ### Community 107 - "Guide: Business rules"
@@ -584,12 +561,8 @@ Cohesion: 0.14
 Nodes (13): Checks, Diagrams, Done when, Evidence, Example line, Find it in the code, For non-developers, Guide: Workflow page template (+5 more)
 
 ### Community 114 - "manifest.js"
-Cohesion: 0.29
-Nodes (12): add(), cleanParents(), crypto, fileFor(), fs, open(), os, owns() (+4 more)
-
-### Community 115 - "test-tune-rerank-pairs.js"
-Cohesion: 0.19
-Nodes (11): codeText(), assert, c, cpairs, hard, mine, mp, mrows (+3 more)
+Cohesion: 0.24
+Nodes (13): 2. Graph, add(), cleanParents(), crypto, fileFor(), fs, open(), os (+5 more)
 
 ### Community 116 - "Guide: Shared documentation conventions"
 Cohesion: 0.15
@@ -652,60 +625,52 @@ Cohesion: 0.15
 Nodes (12): Checks, Diagrams, Done when, Evidence, Example line, Find it in the code, Guide: Verification log, How to read this page (+4 more)
 
 ### Community 131 - "dataDir"
-Cohesion: 0.27
-Nodes (10): registerNewDocFolders(), cache, cacheKey(), embedAll(), files(), fs, KINDS, load() (+2 more)
+Cohesion: 0.23
+Nodes (12): refreshMapInBackground(), registerNewDocFolders(), cache, cacheKey(), embedAll(), files(), fs, KINDS (+4 more)
 
 ### Community 132 - "ref_fs"
-Cohesion: 0.18
-Nodes (8): fs, path, brainPath, fs, homes, os, path, { spawnSync }
+Cohesion: 0.29
+Nodes (6): brainPath, fs, homes, os, path, { spawnSync }
 
 ### Community 133 - "Setup preset: `--full-project`"
 Cohesion: 0.18
-Nodes (10): 1. Preflight (ask once, write nothing), 2. Graph, 3. Coverage: everything in the graph, 4. Docs, one at a time, 5. Register, 6. Eval, 7. Skills, 8. Report (+2 more)
+Nodes (10): 1. Preflight (ask once, write nothing), 2b. Graph passes: add the missing links (only when step 1 said yes), 3. Coverage: everything in the graph, 4. Docs, one at a time, 5. Register, 6. Eval, 7. Skills, 8. Report (+2 more)
 
 ### Community 134 - "test-full-project.js"
 Cohesion: 0.18
 Nodes (8): assert, base, fs, os, path, root, { spawnSync }, walk()
 
-### Community 135 - "code-pairs.js"
-Cohesion: 0.29
-Nodes (9): anchorsOf(), areaOf(), codePairs(), PAST, ROLES, seeded(), TEMPLATES, VERBS (+1 more)
-
-### Community 136 - "test-coverage.js"
-Cohesion: 0.20
-Nodes (7): assert, fs, os, path, ROOT, { spawnSync }, TOOL
-
-### Community 137 - "repo-files.js"
-Cohesion: 0.25
-Nodes (8): CODE_EXTS, FALLBACK_SKIP, fs, listRepoFiles(), path, { spawnSync }, UNCHECKED_EXTS, walkSource()
+### Community 136 - "ref_node_path"
+Cohesion: 0.09
+Nodes (16): assert, fs, os, path, ROOT, { spawnSync }, TOOL, assert (+8 more)
 
 ### Community 138 - "make-project-skills.js"
 Cohesion: 0.36
 Nodes (7): fill(), fs, main(), os, parse(), path, printUndo()
 
 ### Community 139 - "Plan a change"
-Cohesion: 0.40
-Nodes (4): Ground the plan, If you offer to run the plan, Plan a change, Write the plan
+Cohesion: 0.33
+Nodes (5): Ground the plan, If you offer to run the plan, Plan a change, Write the plan, Writing
 
 ### Community 140 - "Execute a change"
-Cohesion: 0.40
-Nodes (4): Choose the writer, Execute a change, Ground first, Work and verify
+Cohesion: 0.33
+Nodes (5): Choose the writer, Execute a change, Ground first, Work and verify, Writing
 
 ### Community 141 - "Close out a plan"
-Cohesion: 0.50
-Nodes (3): Check each step, Close out a plan, Ground the audit
+Cohesion: 0.40
+Nodes (4): Check each step, Close out a plan, Ground the audit, Writing
 
 ### Community 142 - "Debug a bug"
-Cohesion: 0.50
-Nodes (3): Debug a bug, Fix and check, Trace the behavior
+Cohesion: 0.40
+Nodes (4): Debug a bug, Fix and check, Trace the behavior, Writing
 
 ### Community 143 - "Review a change"
-Cohesion: 0.50
-Nodes (3): Ground the review, Report, Review a change
+Cohesion: 0.40
+Nodes (4): Ground the review, Report, Review a change, Writing
 
 ### Community 144 - "Update project docs"
-Cohesion: 0.50
-Nodes (3): Ground the change, Refresh and check, Update project docs
+Cohesion: 0.40
+Nodes (4): Ground the change, Refresh and check, Update project docs, Writing
 
 ## Ambiguous Edges - Review These
 - `Fallback gate value (1.7 in ARCHITECTURE)` → `One prompt flow`  [AMBIGUOUS]
@@ -715,22 +680,22 @@ Nodes (3): Ground the change, Refresh and check, Update project docs
 
 ## Knowledge Gaps
 - **32 isolated node(s):** `tune-embeddings skill`, `vectors.json`, `update skill`, `The hook runs twice`, `Onboarding steps (optional)` (+27 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1297 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1310 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `add()` connect `manifest.js` to `make-project-skills.js`, `project-coverage.js`, `Setup preset: `--full-project``?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+- **Why does `02-business-rules.md (cited, not in chunk)` connect `Documentation Set Guide` to `Codex and Gemini Adapters`, `Graph Enhancement Plan`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
 - **What connects `tune-embeddings skill`, `vectors.json`, `update skill` to the rest of the system?**
   _32 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Embedding Tuning` be split into smaller, more focused modules?**
-  _Cohesion score 0.06140350877192982 - nodes in this community are weakly interconnected._
-- **Why does `2. Graph` connect `Setup preset: `--full-project`` to `manifest.js`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+  _Cohesion score 0.06077694235588972 - nodes in this community are weakly interconnected._
+- **Why does `gabriel README` connect `Map build` to `Graph Enhancement Plan`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **Should `mk.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.07897793263646923 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07678075855689177 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
