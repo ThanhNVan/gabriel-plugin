@@ -1,4 +1,4 @@
-// Codex CLI. Hooks live in ~/.codex/hooks.json (see docs/HOSTS.md). Output is capped by Codex (about 2,500 tokens), so the block is cut.
+// Codex CLI. Hooks live in ~/.codex/hooks.json (see docs/user/HOSTS.md). Output is capped by Codex (about 2,500 tokens), so the block is cut.
 'use strict';
 const os = require('os'), path = require('path');
 const { readCommon, toolInput, pathsFrom } = require('./common.js');

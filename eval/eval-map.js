@@ -16,7 +16,7 @@
 //   node eval/eval-map.js --code-rank <file>    use this code rank file for this eval run
 //   node eval/eval-map.js --why                 for each DOC or FAIL: its miss class (section-rank, not-in-pool, wrong-doc, code-only-miss, code-rank, code-not-in-pool), then the counts
 //   node eval/eval-map.js --chain 4,5,3         try the "two links away" step as seeds,max,stem (e.g. 4,5,3); default: the project's chain setting in projects.js
-//   --cases <file> overrides the cases file (one project only). No cases file: prints a note and exits 0. See docs/EVAL.md.
+//   --cases <file> overrides the cases file (one project only). No cases file: prints a note and exits 0. See docs/user/EVAL.md.
 //   --half tune|check           only the cases with that "half" (a case with no half runs in both): tune settings on one half, judge on the other
 //   --code-k <n> [--code-gap <g>] [--code-sim <s>]   class names added to the code list by meaning: at most n, within g of the best, scoring at least s (default: mk's own)
 //   --no-code-vec   turn code meaning seeds off, even when the project has codeVec on
@@ -231,11 +231,11 @@ async function main() {
   if (opt('--code-rank')) process.env.GABRIEL_CODE_RANK_FILE = path.resolve(opt('--code-rank'));
   const casesOf = (name) => (!flag('--all') && opt('--cases')) || path.join(paths.privateDir(name), 'eval-cases.json');
   const names = flag('--all') ? mk.projectNames().filter((n) => fs.existsSync(casesOf(n))) : [opt('--project') || mk.defaultProject()];
-  if (flag('--all') && !names.length) console.log('no eval cases in any project: see docs/EVAL.md');
+  if (flag('--all') && !names.length) console.log('no eval cases in any project: see docs/user/EVAL.md');
   const embed = flag('--no-meaning') ? null : await getEmbedder(false);
   let failed = false;
   for (const name of names) {
-    if (!fs.existsSync(casesOf(name))) { console.log(`no eval cases for ${name}: see docs/EVAL.md`); continue; }
+    if (!fs.existsSync(casesOf(name))) { console.log(`no eval cases for ${name}: see docs/user/EVAL.md`); continue; }
     if (flag('--all')) console.log(`== project ${name}`);
     failed = (await evalProject(name, casesOf(name), embed, rankOpt, rr, scorer)) || failed;
   }

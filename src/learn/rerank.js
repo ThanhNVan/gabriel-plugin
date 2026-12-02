@@ -4,8 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const paths = require('../core/paths.js');
 const { rerankModel, getProject } = require('../core/projects.js');
-const mk = require('../map/mk.js');
-const { codeText, richText } = mk;
+const { codeRankFile, loadRankFile, rowScore } = require('../map/rank.js'), { codeText, richText } = require('../map/code-text.js');
 const { withTimeout } = require('../core/embed.js');
 const { exactLines } = require('../map/repo.js');
 
@@ -19,11 +18,11 @@ const codeRankCache = new Map();                         // project|file|mtime -
 function loadCodeRank(project) {
   if (!project || process.env.GABRIEL_CODE_RANK === '0') return null;
   const override = process.env.GABRIEL_CODE_RANK_FILE;
-  const file = override ? path.resolve(override) : mk.codeRankFile(project);
+  const file = override ? path.resolve(override) : codeRankFile(project);
   let mtime = 0;
   try { mtime = fs.statSync(file).mtimeMs; } catch { return null; }
   const key = `${project}|${file}|${mtime}`;
-  if (!codeRankCache.has(key)) codeRankCache.set(key, mk.loadRankFile(file, 'code'));
+  if (!codeRankCache.has(key)) codeRankCache.set(key, loadRankFile(file, 'code'));
   return codeRankCache.get(key);
 }
 
@@ -75,7 +74,7 @@ async function rerankCode(res, q, score, { max = 6, rich = false, project: optPr
       return { ...item, rs: s[i], g };
     });
     const rank = loadCodeRank(project);
-    const order = pool.map((_, i) => i).sort((a, b) => rank ? (mk.rowScore(rank, pool[b].g) - mk.rowScore(rank, pool[a].g)) || (a - b) : (s[b] - s[a]) || (a - b)).slice(0, max);   // ties keep pool order
+    const order = pool.map((_, i) => i).sort((a, b) => rank ? (rowScore(rank, pool[b].g) - rowScore(rank, pool[a].g)) || (a - b) : (s[b] - s[a]) || (a - b)).slice(0, max);   // ties keep pool order
     const old = new Map((res.code || []).filter((c) => !c.chain).map((c) => [c.n.label, c]));
     const picked = order.map((i) => {
       const p = res.pool[i], prev = old.get(p.label);

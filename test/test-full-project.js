@@ -94,7 +94,7 @@ try {
   // The preset offers graph passes (missing edges) and the update-docs skill reruns them.
   const preset = fs.readFileSync(path.join(root, 'skills/setup/full-project.md'), 'utf8');
   assert.match(preset, /## 2b\. Graph passes/);
-  assert.match(preset, /docs\/GRAPH-ENHANCEMENT\.md/);
+  assert.match(preset, /docs\/user\/GRAPH-ENHANCEMENT\.md/);
   assert.match(fs.readFileSync(path.join(fullProject, 'skills/update-docs/SKILL.md'), 'utf8'), /graph-passes/);
   // Plugin paths are quoted, so a folder with spaces still works.
   for (const kind of fs.readdirSync(path.join(fullProject, 'skills'))) {

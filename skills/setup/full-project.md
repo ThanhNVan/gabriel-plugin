@@ -55,7 +55,7 @@ After this step, ask only about installs, downloads, which graph passes to build
 
 ## 2b. Graph passes: add the missing links (only when step 1 said yes)
 
-The AST graph misses links that need a compiler or a convention: events to handlers, interface calls, HTTP routes from the frontend to the backend, ORM entities to tables. Read `<plugin>/docs/GRAPH-ENHANCEMENT.md` first. It owns the method: what the graph misses (section 1), the build order (2), the rules for each pass (3), the checks (5) and the traps (9).
+The AST graph misses links that need a compiler or a convention: events to handlers, interface calls, HTTP routes from the frontend to the backend, ORM entities to tables. Read `<plugin>/docs/user/GRAPH-ENHANCEMENT.md` first. It owns the method: what the graph misses (section 1), the build order (2), the rules for each pass (3), the checks (5) and the traps (9).
 
 1. Find the frameworks from the code: project files, package lists, imports. List the link families the graph lacks for them. The section 1 table uses C# and Angular. Find the same families in other stacks, for example:
    - PHP (Laravel): event to listener, route file to controller, Eloquent model to table.

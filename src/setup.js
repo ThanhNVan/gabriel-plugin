@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-shot setup: checks node, installs packages, fetches the model, builds the rules graph and the doc maps, runs the tests.
 // Usage: node src/setup.js [--dry-run] [--skip-model] [--skip-test] [--yes] [--data <dir>] [--only model|build|test]
-//        node src/setup.js --tune [--dry-run] [--data <dir>]     (optional: Python packages for the tune run, see docs/TUNING.md)
+//        node src/setup.js --tune [--dry-run] [--data <dir>]     (optional: Python packages for the tune run, see docs/user/TUNING.md)
 // Safe to run again. Writes only inside the data folder (and node_modules when packages change).
 const fs = require('fs');
 const os = require('os');

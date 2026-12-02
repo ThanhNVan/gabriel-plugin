@@ -35,7 +35,7 @@ gabriel is for AI coding agents: Claude Code, Codex CLI, Gemini CLI, GitHub Copi
 - **A lead, not proof.** The map can point at the wrong doc. Claude must still confirm in the code.
 - **More text per prompt.** A matched prompt costs extra tokens for the added block.
 - **Disk space.** The meaning model is 22.6 MB. PDF support adds about 36 MB. The optional fine-tune adds about 1.3 GB of Python packages.
-- **Not equal on every tool.** Copilot cannot get the map on each prompt. It has to call gabriel itself. See [docs/HOSTS.md](docs/HOSTS.md).
+- **Not equal on every tool.** Copilot cannot get the map on each prompt. It has to call gabriel itself. See [docs/user/HOSTS.md](docs/user/HOSTS.md).
 
 ## Install
 
@@ -54,19 +54,19 @@ On a first install, `/gabriel:setup` warns that the full setup is big, then offe
 
 `/gabriel:setup --full-project` sets up one code repo in one run, in any language (PHP, Java, React, C#, Python and more):
 
-- **Graph** of the code (graphify), kept out of the code repo. Optional graph passes add the links graphify misses, such as events to handlers and frontend calls to backend routes ([GRAPH-ENHANCEMENT](docs/GRAPH-ENHANCEMENT.md)).
+- **Graph** of the code (graphify), kept out of the code repo. Optional graph passes add the links graphify misses, such as events to handlers and frontend calls to backend routes ([GRAPH-ENHANCEMENT](docs/user/GRAPH-ENHANCEMENT.md)).
 - **Full docs set** from 27 guides in `templates/full-project/guides/`: business rules, workflows, state machines, modules, known bugs and more. Each doc is checked against the code.
 - **Code catalog**: every graph node and every source file gets a row, so the docs miss nothing (`tools/project-coverage.js`).
 - **7 project skills** in `~/.claude/skills/<name>-*`: create-plan, execute-task, debug-bug, review-pr, update-docs, close-out-plan, coding-checklist.
 - **Prompt rules**: the hook adds the matching lines of `defaults/preferences.md` (or your own `preferences.md`) to each prompt.
 
-It asks all questions once, shows what it will write, and resumes after a stop. Add `--dry-run` to see the list only. Undo: `node <plugin>/tools/make-project-skills.js --undo <docs home>` deletes only the files it made and you did not edit. Rule: [R42](repo-docs/business/02-business-rules.md#r42-full-project-preset).
+It asks all questions once, shows what it will write, and resumes after a stop. Add `--dry-run` to see the list only. Undo: `node <plugin>/tools/make-project-skills.js --undo <docs home>` deletes only the files it made and you did not edit. Rule: [R42](docs/dev/business/02-business-rules.md#r42-full-project-preset).
 
 Installed from a local folder? Claude Code runs a copy in `~/.claude/plugins/cache/`. After you change the folder, run `claude plugin update gabriel@gabriel` and restart Claude Code.
 
-`add-docs` points gabriel at a folder of doc files and builds its map. Gabriel reads Markdown, text, reStructuredText, AsciiDoc, Org, HTML, Word, PowerPoint, OpenDocument, Excel, CSV, TSV and PDF (PDFs need the optional `pdfjs-dist` package, which `npm ci --omit=dev` installs). JSON (`.json`), JSON Lines (`.jsonl`, `.ndjson`) and YAML (`.yaml`, `.yml`) are opt-in: list them in `"extensions"` in `projects.json`. See [docs/ADDING-DOCS.md](docs/ADDING-DOCS.md). You can also copy folders into `~/.gabriel/docs/<name>/` (older installs: `~/.claude/gabriel-data/docs/<name>/`) and run `/gabriel:setup` again, but only while there is no `projects.json`. Each folder is one doc set.
+`add-docs` points gabriel at a folder of doc files and builds its map. Gabriel reads Markdown, text, reStructuredText, AsciiDoc, Org, HTML, Word, PowerPoint, OpenDocument, Excel, CSV, TSV and PDF (PDFs need the optional `pdfjs-dist` package, which `npm ci --omit=dev` installs). JSON (`.json`), JSON Lines (`.jsonl`, `.ndjson`) and YAML (`.yaml`, `.yml`) are opt-in: list them in `"extensions"` in `projects.json`. See [docs/user/ADDING-DOCS.md](docs/user/ADDING-DOCS.md). You can also copy folders into `~/.gabriel/docs/<name>/` (older installs: `~/.claude/gabriel-data/docs/<name>/`) and run `/gabriel:setup` again, but only while there is no `projects.json`. Each folder is one doc set.
 
-To check how well it finds your docs, and to train it on your own questions, see [docs/EVAL.md](docs/EVAL.md) and `/gabriel:retrain`.
+To check how well it finds your docs, and to train it on your own questions, see [docs/user/EVAL.md](docs/user/EVAL.md) and `/gabriel:retrain`.
 
 ## Skills: what each one is for
 
@@ -98,9 +98,9 @@ A skill is a command you type in Claude Code, starting with `/gabriel:`. You onl
 
 **`/gabriel:status`.** Shows each doc set and when its map was built. `ok` means it is up to date. `GRAPH MISSING` means the code graph file is gone. `REPO MISSING` means the code folder set with `--repo` is gone.
 
-**`/gabriel:retrain <name>`.** gabriel ranks the parts it finds. Retrain teaches it, using test questions you write (see [docs/EVAL.md](docs/EVAL.md)). No name means the default doc set. The new ranking is kept only if it scores at least as well. `--force` keeps it anyway (`/gabriel:retrain <name> --force`). The old file is saved as `rank.prev.json`.
+**`/gabriel:retrain <name>`.** gabriel ranks the parts it finds. Retrain teaches it, using test questions you write (see [docs/user/EVAL.md](docs/user/EVAL.md)). No name means the default doc set. The new ranking is kept only if it scores at least as well. `--force` keeps it anyway (`/gabriel:retrain <name> --force`). The old file is saved as `rank.prev.json`.
 
-**`/gabriel:tune-embeddings`.** Optional, and slow. It trains gabriel's small meaning model on your questions, and keeps the new model only if it scores better. Most people never need it. See [docs/TUNING.md](docs/TUNING.md).
+**`/gabriel:tune-embeddings`.** Optional, and slow. It trains gabriel's small meaning model on your questions, and keeps the new model only if it scores better. Most people never need it. See [docs/user/TUNING.md](docs/user/TUNING.md).
 
 **The `map` skill** is not a command. It tells Claude how to read the map block, and that the map is a hint to check, not proof.
 
@@ -119,7 +119,7 @@ A command with no prefix (for example `gabriel <question>`) lives outside the pl
 | Claude Code | `~/.claude/commands/gabriel.md` | `/gabriel <question>` |
 | Codex CLI | `~/.codex/skills/gabriel/SKILL.md` (or `$CODEX_HOME/skills/`). Add `name: gabriel` to the frontmatter. | Ask for the `gabriel` skill by name |
 
-Then start a new session. The command runs `brain.js context`, which works in any host (see [docs/HOSTS.md](docs/HOSTS.md)).
+Then start a new session. The command runs `brain.js context`, which works in any host (see [docs/user/HOSTS.md](docs/user/HOSTS.md)).
 
 ### All commands and options
 
@@ -132,11 +132,11 @@ Then start a new session. The command runs `brain.js context`, which works in an
 | `/gabriel:status` | Shows each doc set, its code graph, and when its map was built. `GRAPH MISSING` means the graph file is gone. |
 | `/gabriel:why "<prompt>"` | Says why no map was shown for a prompt: one line per doc set, with the next step. Writes nothing. |
 | `/gabriel:retrain [name]` | Retrains the ranking on your test questions. No name means the default doc set. Keeps the new weights only if they score no worse. `--force` keeps them anyway. The old file is saved as `rank.prev.json`. |
-| `/gabriel:tune-embeddings` | Optional, slow fine-tune of the meaning model. See [docs/TUNING.md](docs/TUNING.md). |
+| `/gabriel:tune-embeddings` | Optional, slow fine-tune of the meaning model. See [docs/user/TUNING.md](docs/user/TUNING.md). |
 
 ### For AI agents that run these skills
 
-Your AI agent runs the skills for you. Point it to **[docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md)**. The step skills already tell it to read the guide first. In short:
+Your AI agent runs the skills for you. Point it to **[docs/user/AGENT-GUIDE.md](docs/user/AGENT-GUIDE.md)**. The step skills already tell it to read the guide first. In short:
 
 - Never commit or push. Never read `graph.json` whole. Leave nothing in the code repo.
 - Ask before each choice. Update the graph (`graphify update`); do not rebuild it.
@@ -165,10 +165,10 @@ Working in one project or a few all session? Type a prompt that names the sets:
 gabriel use makillez esg
 ```
 
-From then on, this session's map searches only those doc sets. Naming another set in a prompt does not switch it. The fallback general docs can still show. Every gabriel note starts with `📌 pinned: makillez, esg  ("gabriel use auto" to undo)`. The full rules are in [R35](repo-docs/business/02-business-rules.md#r35-session-pin).
+From then on, this session's map searches only those doc sets. Naming another set in a prompt does not switch it. The fallback general docs can still show. Every gabriel note starts with `📌 pinned: makillez, esg  ("gabriel use auto" to undo)`. The full rules are in [R35](docs/dev/business/02-business-rules.md#r35-session-pin).
 
 - `gabriel use auto`: search all doc sets again, on each prompt.
-- `gabriel use manual`: no map until you type `/gabriel <question>`. To make manual the default, set `"mode": "manual"` in `projects.json` ([R40](repo-docs/business/02-business-rules.md#r40-manual-mode)).
+- `gabriel use manual`: no map until you type `/gabriel <question>`. To make manual the default, set `"mode": "manual"` in `projects.json` ([R40](docs/dev/business/02-business-rules.md#r40-manual-mode)).
 - Not pinned and you have 2 or more doc sets? Each map note ends with a 💡 line that reminds you of `gabriel use <set>`.
 - `gabriel use ?` (or any unknown name): list your doc sets.
 - A name or an alias works. A new session starts unpinned. A pin is dropped about 7 days after its last use.
@@ -183,36 +183,34 @@ Claude Code still sends your prompts, and the text gabriel adds, to Claude as us
 - Windows, macOS or Linux. CI tests all three.
 - Node.js 22.5 or newer. gabriel uses the built-in `node:sqlite` module.
 - npm.
-- One host: Claude Code with plugin support, Codex CLI, Gemini CLI or GitHub Copilot. Any other tool can call `gabriel context`. See [docs/HOSTS.md](docs/HOSTS.md).
+- One host: Claude Code with plugin support, Codex CLI, Gemini CLI or GitHub Copilot. Any other tool can call `gabriel context`. See [docs/user/HOSTS.md](docs/user/HOSTS.md).
 
-## Docs
+## Where things are
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts fit together.
-- [docs/WORKFLOWS.md](docs/WORKFLOWS.md): step-by-step flows, with diagrams: setup, each prompt, learning, building maps, retrain, tune, other hosts, data, migration.
-- [docs/HOSTS.md](docs/HOSTS.md): Claude Code, Codex CLI, Gemini CLI, GitHub Copilot and other tools. Install, remove, limits.
-- [docs/PRIVACY.md](docs/PRIVACY.md): what is stored, where, and how to delete it.
-- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): common problems and fixes.
-- [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md): for your AI agent. How to run each skill, the rules, the checks and the known errors.
-- [docs/ADDING-DOCS.md](docs/ADDING-DOCS.md): how to add doc sets.
-- [docs/EVAL.md](docs/EVAL.md): how gabriel is measured and retrained.
-- [docs/TUNING.md](docs/TUNING.md): the optional fine-tune of the meaning model.
-- [docs/DOC-LAYOUT.md](docs/DOC-LAYOUT.md): the folder layout and lean rules for the code docs that setup writes and refresh-docs keeps.
-- [docs/GRAPH-ENHANCEMENT.md](docs/GRAPH-ENHANCEMENT.md): add the links that graphify misses (handlers, events, HTTP routes, page routes, dialogs, background services, tables and foreign keys) with your own passes, and measure the gain.
+| Folder | What it holds |
+|---|---|
+| `.claude-plugin/`, `hooks/`, `skills/` | The plugin files. Claude Code reads them. |
+| `src/` | The code. `src/brain.js` and `src/setup.js` are the entry points. One line per file: [src/README.md](src/README.md). |
+| `docs/` | All docs. Start at the index: [docs/README.md](docs/README.md). `docs/user/` is for users, `docs/dev/` for developers. |
+| `graphify-out/` | The code graph of this repo. |
+| `eval/`, `test/`, `tools/` | Quality checks, tests and doc checks. |
+| `private-data/` | Git-ignored. The live data of a dev install (`GABRIEL_DATA`). |
+| `work/` | Git-ignored. Owner notes and plans. |
 
-<!-- Maintainers: private tests on real local data live in the gitignored private/tests/ (not in npm test). Run: node private/tests/run.js. Baseline: node private/tests/baseline.js --compare (or --save). See private/tests/README.md. -->
+<!-- Maintainers: private tests on real local data live in the gitignored private-data/tests/ (not in npm test). Run: node private-data/tests/run.js. Baseline: node private-data/tests/baseline.js --compare (or --save). See private-data/tests/README.md. -->
 
 ## Best results: graph your code, then write its docs
 
 > **Read this first if you use gabriel on a code base.** gabriel can only find what is written down. Good docs about your code help it more than anything else.
 
-The docs and the graph live in their own folder, `<home>`: by default `~/.gabriel/this-machine-repo-docs/<name>`, safe on plugin updates ([where it goes](docs/DOC-LAYOUT.md)). The code repo stays clean. `/gabriel:setup` makes this folder for you.
+The docs and the graph live in their own folder, `<home>`: by default `~/.gabriel/this-machine-repo-docs/<name>`, safe on plugin updates ([where it goes](docs/dev/DOC-LAYOUT.md)). The code repo stays clean. `/gabriel:setup` makes this folder for you.
 
 1. **Graph the code.** Install the graphify skill and run `/graphify <repo>`. Setup moves the graph to `<home>/graphify-out/graph.json`. gabriel reads it to link doc sections to class and file names.
-   - **Enhance the graph (optional, big gain on framework code).** The AST graph misses links that cross a framework: message to handler, event to subscriber, frontend client to API, URL to page, code to dialog, repository to table. Add them with your own passes, then tell gabriel their weights. Step by step: [docs/GRAPH-ENHANCEMENT.md](docs/GRAPH-ENHANCEMENT.md).
-2. **Write the docs from the graph.** `/gabriel:setup` (first run or `--onboard`) offers to write them, with Mermaid diagrams. They go in `<home>/docs/`. You can also ask Claude, for example with `/engineering:documentation`. Use the layout in [docs/DOC-LAYOUT.md](docs/DOC-LAYOUT.md):
+   - **Enhance the graph (optional, big gain on framework code).** The AST graph misses links that cross a framework: message to handler, event to subscriber, frontend client to API, URL to page, code to dialog, repository to table. Add them with your own passes, then tell gabriel their weights. Step by step: [docs/user/GRAPH-ENHANCEMENT.md](docs/user/GRAPH-ENHANCEMENT.md).
+2. **Write the docs from the graph.** `/gabriel:setup` (first run or `--onboard`) offers to write them, with Mermaid diagrams. They go in `<home>/docs/`. You can also ask Claude, for example with `/engineering:documentation`. Use the layout in [docs/dev/DOC-LAYOUT.md](docs/dev/DOC-LAYOUT.md):
    - **Business** (`docs/business/`): what the system is for, its rules, its states, a glossary, and one page per main workflow, from trigger to result.
    - **Technical** (`docs/technical/`): architecture, modules, how to build, test and add a feature, known bugs.
-3. **Add them:** `/gabriel:add-docs <name> <home>/docs --code <home> --repo <repo>`. `--code` is the folder that holds `graphify-out/graph.json`. `--repo` is the real code, checked against the graph. If the docs name almost no code, the command warns. Then use `--relink`. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+3. **Add them:** `/gabriel:add-docs <name> <home>/docs --code <home> --repo <repo>`. `--code` is the folder that holds `graphify-out/graph.json`. `--repo` is the real code, checked against the graph. If the docs name almost no code, the command warns. Then use `--relink`. See [docs/user/TROUBLESHOOTING.md](docs/user/TROUBLESHOOTING.md).
 4. **Keep them current:** after code changes, run `/gabriel:refresh-docs <name>`.
 
 Docs that name real files, classes and steps give gabriel the most to link. Keep them lean: one fact in one place, no copied code. Check them against the code: a wrong doc misleads gabriel too.

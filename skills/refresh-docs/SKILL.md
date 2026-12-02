@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "<doc set name> | <code folder> [docs folder]"
 ---
 
-Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
+Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/user/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
 
 Arguments, either:
 - `<doc set name>` alone (for example `makillez`): run `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" mk-status all` and read that set's block. Its `graph <path>` is the path to `graph.json`, and its `@<commit>` gives the old commit. Read the set's entry in `projects.json` (find the file with `node -e "console.log(require('${CLAUDE_PLUGIN_ROOT}/src/core/paths.js').projectsFile())"`):
@@ -42,7 +42,7 @@ Work in four steps. Show % progress after each. Never commit or push: the user d
 
 ## 3. Update the picked docs
 
-Read `${CLAUDE_PLUGIN_ROOT}/docs/DOC-LAYOUT.md` first: the layout and the lean rules apply to every edit. A new workflow gets a new `business/workflows/W<nn>-<name>.md` page; a new fact goes in the one doc that owns it, and other docs link to it.
+Read `${CLAUDE_PLUGIN_ROOT}/docs/dev/DOC-LAYOUT.md` first: the layout and the lean rules apply to every edit. A new workflow gets a new `business/workflows/W<nn>-<name>.md` page; a new fact goes in the one doc that owns it, and other docs link to it.
 
 For each picked doc:
 

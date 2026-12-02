@@ -1,10 +1,10 @@
 'use strict';
-// Training pairs made from code names (the tuner, see docs/TUNING.md). A row is one class name and its file.
+// Training pairs made from code names (the tuner, see docs/user/TUNING.md). A row is one class name and its file.
 // Each row gives up to `per` template questions (anchor) built from the name's words; the positive is richText(label, file, project)
 // (or codeText without a project), the same text the map embeds for the class name (src/map/mk.js). Never eval text.
 //   codePairs(rows: {label, file}[], opts?: {seed?, per?, skip?: Set<string>}) -> {anchor, positive}[]
 // The templates are the spike's make-code-pairs.js, copied in as data. Same rows + same seed = same output.
-const { codeText, richText } = require('../map/mk.js');
+const { codeText, richText } = require('../map/code-text.js');
 
 // a small seeded random number generator (mulberry32). Local copy: export-pairs.js requires this file, so no require back.
 function seeded(seed) {

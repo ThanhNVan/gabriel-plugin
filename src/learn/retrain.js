@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const mk = require('../map/mk.js');
+const { defaultProject } = require('../map/shared.js'), { codeRankFile } = require('../map/rank.js');
 const paths = require('../core/paths.js');
 const { getProject } = require('../core/projects.js');
 
@@ -31,7 +31,7 @@ const modelAt = process.argv.indexOf('--model'), model = modelAt >= 0 ? process.
 const withMistakes = process.argv.includes('--with-mistakes');
 if (!['doc', 'code'].includes(kind)) throw new Error('--kind must be doc or code');
 if (!['linear', 'nn'].includes(model)) throw new Error('--model must be linear or nn');
-const name = named ? process.argv[2] : mk.defaultProject();
+const name = named ? process.argv[2] : defaultProject();
 const P = getProject(name);
 if (!P) throw new Error('unknown project: ' + name);
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -62,12 +62,12 @@ const show = (label, s) => (s ? `${label}: strict ${s.n}/${s.t}` : `${label}: no
     const r = await runNode('eval/suggest-cases.js', ['--project', name], 'suggesting cases', 1, 1);
     process.stdout.write(r.out);
     if (!r.ok) { console.error('suggest-cases failed'); process.exitCode = 1; return; }
-    console.log(`no eval cases for ${name} yet. Review ${suggestFile}, rewrite the questions in your own words, save it as ${casesFile}, then run retrain again. See docs/EVAL.md.`);
+    console.log(`no eval cases for ${name} yet. Review ${suggestFile}, rewrite the questions in your own words, save it as ${casesFile}, then run retrain again. See docs/user/EVAL.md.`);
     return;
   }
   const build = await runNode('src/brain.js', ['build-mk', name], 'building map', 1, 4);
   if (!build.ok) { console.error(build.out.trim()); console.error(`map not built for ${name}: no retrain`); process.exitCode = 1; return; }
-  const rankFile = kind === 'code' ? mk.codeRankFile(name) : P.rank;
+  const rankFile = kind === 'code' ? codeRankFile(name) : P.rank;
   const before = await runNode('eval/eval-map.js', ['--project', name, ...(kind === 'code' ? ['--rerank'] : [])], 'scoring current weights', 2, 4);
   if (!before.ok) { console.error(before.out.trim()); process.exitCode = 1; return; }
   const oldS = strictOf(before.out);

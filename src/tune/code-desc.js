@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
-const mk = require('../map/mk.js'), paths = require('../core/paths.js'), repo = require('../map/repo.js');
+const { dbFile } = require('../map/shared.js'), { codeLabels, resetCodeDesc } = require('../map/code-text.js'), paths = require('../core/paths.js'), repo = require('../map/repo.js');
 const { getProject } = require('../core/projects.js');
 
 const INSTRUCTION = 'For each class or method below, write 1-2 plain sentences: what it does and when it runs, in business words (the user action or situation), plus key rules or failure cases. Start with the area (e.g. "Purchase orders:"). Do not repeat the name. Do not comment on bugs, code quality or wrong messages. Output only JSON: {"<Name>": "<description>", ...}';
@@ -53,9 +53,9 @@ function run(opts, deps = {}) {
   const batch = opts.batch === undefined ? 10 : Number(opts.batch);
   const limit = opts.limit === undefined ? Infinity : Number(opts.limit);
   if (!Number.isInteger(batch) || batch < 1 || !(limit === Infinity || Number.isInteger(limit) && limit >= 0)) throw new Error('batch and limit must be whole numbers');
-  const db = new DatabaseSync(mk.dbFile(), { readOnly: true });
+  const db = new DatabaseSync(dbFile(), { readOnly: true });
   let files;
-  try { files = mk.codeLabels(db, opts.project); } finally { db.close(); }
+  try { files = codeLabels(db, opts.project); } finally { db.close(); }
   const requested = opts.labels ? JSON.parse(fs.readFileSync(opts.labels, 'utf8')) : [...files.keys()];
   if (!Array.isArray(requested)) throw new Error('labels must be an array');
   const instruction = opts.questions ? QUESTION_INSTRUCTION : INSTRUCTION;
@@ -98,7 +98,7 @@ function run(opts, deps = {}) {
       const tmp = target + '.' + process.pid + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(saved, null, 2) + '\n');
       fs.renameSync(tmp, target);
-      mk.resetCodeDesc();
+      resetCodeDesc();
     }
     const done = Math.min((i + 1) * batch, items.length);
     console.log(`progress: ${done}/${items.length} (${Math.round(done * 100 / items.length)}%) batch ${i + 1}/${batches}`);

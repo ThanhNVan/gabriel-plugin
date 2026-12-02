@@ -1,4 +1,4 @@
-// Training pairs for the optional embedding fine-tune (see docs/TUNING.md). Reads the eval cases and the map, writes JSON lines.
+// Training pairs for the optional embedding fine-tune (see docs/user/TUNING.md). Reads the eval cases and the map, writes JSON lines.
 //   node src/tune/export-pairs.js [--projects a,b] [--out <dir>] [--seed 42] [--min 50] [--no-code] [--real] [--templates <n>] [--sda]
 // A pair = one case's question (anchor) and the first doc section it matches (positive). One pair per case.
 // The split is BY DOC FILE: a seeded shuffle of the files, about 20% go to held-out. A file never sits on both sides.
@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const paths = require('../core/paths.js');
 const { loadProjects, getProject } = require('../core/projects.js');
-const mk = require('../map/mk.js');
+const { dbFile } = require('../map/shared.js');
 const { embedText } = require('../core/embed.js');
 const { codePairs } = require('./code-pairs.js');
-const { richText, commentOf, codeText } = require('../map/mk.js');
+const { richText, commentOf, codeText } = require('../map/code-text.js');
 
 const HELD_SHARE = 0.2;
 const CODE_CASE_FILES = ['eval-cases-exact.json', 'eval-cases-chain.json', 'eval-cases-scenario.json', 'eval-cases-written.json'];   // scored as the code total in tune.js
@@ -75,7 +75,7 @@ function exportPairs(opts = {}) {
   const out = opts.out || path.join(paths.dataDir(), 'tune');
   const names = (opts.projects || projectsWithCases()).filter((n) => fs.existsSync(casesFile(n)));   // doc pairs: projects with eval-cases.json (a code-only project adds none)
   const codeNames = opts.projects || loadProjects().map((p) => p.name);   // code pairs: every project (one with no code rows adds none)
-  const file = mk.dbFile();
+  const file = dbFile();
   if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
 
   const { DatabaseSync } = require('node:sqlite');

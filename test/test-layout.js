@@ -26,6 +26,21 @@ try {
   check('every module loads', () => {
     for (const file of files(src)) if (file.endsWith('.js') && !runOnLoad.includes(file)) require(file);
   });
+  check('facade exports unchanged', () => {
+    assert.deepStrictEqual(Object.keys(require('../src/map/mk.js')).sort(), [
+      'CODE_NAMES', 'NAMES', 'NN_GAP', 'build', 'chunkDoc', 'codeFiles', 'codeLabels', 'codeRankFile', 'codeText', 'commentOf',
+      'cwdProject', 'dbFile', 'defaultProject', 'docsRoot', 'forgetMistakes', 'format', 'graphPathOf', 'hasMap', 'learnReset',
+      'learnShow', 'listDocs', 'listMistakes', 'loadRankFile', 'memorySeeds', 'namedProjects', 'pairHandlers', 'projectNames',
+      'rankDocs', 'recordMistake', 'remember', 'resetCodeDesc', 'richText', 'rowScore', 'search', 'searchAll', 'specificity',
+      'stale', 'status', 'touched',
+    ]);
+  });
+  check('no internal facade use', () => {
+    // Only the entry points use the mk.js facade; modules require the narrow module they need.
+    const allowed = ['brain.js', 'setup.js', path.join('map', 'mk.js')].map((f) => path.join(src, f));
+    const users = files(src).filter((f) => f.endsWith('.js') && !allowed.includes(f) && /require\(['"][./]*(map\/)?mk\.js['"]\)/.test(fs.readFileSync(f, 'utf8')));
+    assert.deepStrictEqual(users.map((f) => path.relative(src, f)), [], 'these files require map/mk.js');
+  });
   check('pluginRoot has package.json', () => {
     assert.ok(fs.existsSync(path.join(require('../src/core/paths.js').pluginRoot(), 'package.json')));
   });

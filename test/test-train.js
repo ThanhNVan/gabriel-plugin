@@ -73,7 +73,7 @@ try {
 
   r = cli('eval/eval-map.js', ['--project', 'bare']);
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.match(r.stdout, /no eval cases for bare: see docs\/EVAL\.md/);
+  assert.match(r.stdout, /no eval cases for bare: see docs\/user\/EVAL\.md/);
   step('eval-map with no cases file: note, exit 0');
 
   if (hasModel) {

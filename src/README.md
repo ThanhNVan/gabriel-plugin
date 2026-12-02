@@ -28,16 +28,24 @@ This folder holds plugin code; brain.js and setup.js stay here because hosts and
 ## map/
 
 - `dq.js`: Indexes and learns questions for doc sections.
+- `build.js`: Builds the project map (`mk.db`) from the docs and the code graph, and reports its state.
+- `code-text.js`: Makes the text of a code node: label words, doc comments and descriptions.
 - `extract.js`: Extracts text from document files.
-- `mk.js`: Builds and searches project maps.
+- `format.js`: Formats a search result as the map text block.
+- `mk.js`: The public facade. Entry points require it; other modules require the narrow module.
+- `rank.js`: Loads the learned weights that rank doc rows and code rows.
 - `repo-files.js`: Lists repository files and source types.
 - `repo.js`: Checks code graphs and finds definitions.
+- `search-code.js`: Finds the code side of a search: code seeds, named code, handlers, neighbours and the reranker pool.
+- `search.js`: Finds the docs and the code for a prompt in the project map.
+- `shared.js`: Holds the shared constants, project helpers and word helpers of the map.
 
 ## learn/
 
 - `graphdb.js`: Maintains a keyword graph of saved prompts.
 - `history.js`: Saves prompts and finds similar prompts.
 - `memory.js`: Indexes repeated mistake prompts and their targets.
+- `mk-learn.js`: Records what the map learns from use: shown items, touched files and mistakes.
 - `nn-rank.js`: Trains and scores a small ranking network.
 - `rerank.js`: Scores search results with an optional local model.
 - `retrain.js`: Retrains doc ranking and checks the result.
@@ -71,4 +79,4 @@ This folder holds plugin code; brain.js and setup.js stay here because hosts and
 - `rerank-pairs.js`: Makes hard-negative reranker training pairs.
 - `tune.js`: Runs the optional meaning model tune.
 
-Detail: [02-modules](../repo-docs/technical/02-modules.md).
+Detail: [02-modules](../docs/dev/technical/02-modules.md).

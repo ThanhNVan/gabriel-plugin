@@ -54,13 +54,13 @@ function cosine(a, b) {
 async function learnDq(home, project, { minN = 2, dryRun = false, embed } = {}) {
   embed = embed || await require('../core/embed.js').getEmbedder(false);
   if (!embed) throw new Error('the local meaning model is not installed');
-  const mk = require('./mk.js'), { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync(mk.dbFile(home), { readOnly: true });
+  const { dbFile } = require('./shared.js'), { listMistakes } = require('../learn/mk-learn.js'), { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(dbFile(home), { readOnly: true });
   let nodes;
   try { nodes = db.prepare('SELECT key, kind, label, file FROM nodes WHERE project = ?').all(project); }
   finally { db.close(); }
   const byKey = new Map(nodes.map((n) => [n.key, n]));
-  const mistakes = mk.listMistakes(home, { project, minN, limit: 10000 });
+  const mistakes = listMistakes(home, { project, minN, limit: 10000 });
   const added = [], skipped = [], pending = new Map(), current = new Map();
   const read = (kind, learned = false) => {
     const f = files(home, project, kind), file = learned ? path.join(path.dirname(f.q), `learned-${KINDS[kind].src}`) : f.q;

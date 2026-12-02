@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[--dry-run: show only] [--stack: refetch stack docs]"
 ---
 
-Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
+Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/user/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
 
 With `--stack`, first fetch the stack docs again (the docs setup downloaded for your languages and frameworks), then run the update below:
 

@@ -11,7 +11,7 @@ const indexFiles = (home, project) => {
 };
 
 async function buildMemory(home, project, { embed, minN = MEMORY_MIN_N } = {}) {   // minN: the replay eval teaches each prompt once, so it uses 1
-  const rows = require('../map/mk.js').listMistakes(home, { project, minN, limit: 100000 })
+  const rows = require('./mk-learn.js').listMistakes(home, { project, minN, limit: 100000 })
     .filter((r) => Array.isArray(r.targets) && r.targets.length > 0 && String(r.prompt || '').trim());
   const prompts = rows.map((r) => r.prompt);
   const makeEmbeddings = embed || await require('../core/embed.js').getEmbedder(false);

@@ -1,5 +1,5 @@
 'use strict';
-// Hard-negative pairs for the reranker (the tuner, see docs/TUNING.md). Each question (see questionsOf) gets up to `negs`
+// Hard-negative pairs for the reranker (the tuner, see docs/user/TUNING.md). Each question (see questionsOf) gets up to `negs`
 // negative texts, in this order: labels from opts.hardOf (closest in meaning first, from --mine), names sharing a name word
 // with the positive (more shared words first), names in the same folder as the positive file, then seeded random names.
 // The positive is codeText(label, file), the same text the map embeds.
@@ -10,9 +10,8 @@
 //   node src/tune/rerank-pairs.js --out <dir> [--seed 42] [--negs 4] [--mine]   (writes <dir>/pairs.rerank.jsonl)
 const fs = require('fs');
 const path = require('path');
-const mk = require('../map/mk.js');
+const { dbFile } = require('../map/shared.js'), { codeText } = require('../map/code-text.js');
 const { loadProjects, getProject } = require('../core/projects.js');
-const { codeText } = mk;
 const { codePairs } = require('./code-pairs.js');
 const { seededShuffle, caseQuestionSkip, mulberry32 } = require('./export-pairs.js');
 const { getEmbedder } = require('../core/embed.js');
@@ -196,7 +195,7 @@ function parseArgs(argv) {
 
 async function run(opts) {
   const seed = opts.seed ?? 42, negs = opts.negs ?? 4;
-  const file = mk.dbFile();
+  const file = dbFile();
   if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
   const names = loadProjects().map((p) => p.name);
   const skip = caseQuestionSkip(new Set(names));

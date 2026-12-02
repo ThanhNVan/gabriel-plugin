@@ -1,7 +1,7 @@
 // Train the doc or code ranking for one project's map from eval-cases.json.
 const fs = require('fs');
 const path = require('path');
-const mk = require('../map/mk.js');
+const { rankDocs, codeRankFile } = require('../map/rank.js'), { defaultProject, dbFile, CODE_NAMES } = require('../map/shared.js'), { search } = require('../map/search.js'), { listMistakes } = require('./mk-learn.js');
 const { homeDir } = require('../core/rules.js');
 const paths = require('../core/paths.js');
 const { getProject } = require('../core/projects.js');
@@ -56,7 +56,7 @@ function foldRows(groups, heldArea, { dropSim = 0.90, sim = () => 0, heldCases =
 function scoreRow(model, f) { return model && model.type === 'nn' ? nnRank.scoreNet(model.net, f) : dot(f, model && model.type === 'linear' ? model.w : model); }
 const pick = (rows, model, max) => {
   const scored = rows.map((r, i) => ({ ...r, f: [scoreRow(model, r.f)], _i: i }));
-  const selected = mk.rankDocs(scored, [1], max);
+  const selected = rankDocs(scored, [1], max);
   return selected.map((r) => rows[r._i]);
 };
 const hit = (q, model) => (q.kind === 'code' ? hitAt(q, model, MAX_CODE) : pick(q.rows, model).some((r) => r.y));   // the rows the map really shows: 6 code lines, or the doc rows rankDocs picks
@@ -80,7 +80,7 @@ function trainModel(groups, model, stats = null) {
 }
 
 async function main() {
-  const PROJECT = opt('--project', mk.defaultProject()), P = getProject(PROJECT);
+  const PROJECT = opt('--project', defaultProject()), P = getProject(PROJECT);
   if (!P) throw new Error('unknown project: ' + PROJECT);
   const casesFile = opt('--cases') ? path.resolve(paths.privateDir(PROJECT), opt('--cases')) : path.join(paths.privateDir(PROJECT), 'eval-cases.json'),   // --cases <file>: another case file (a name is read from the private folder)
      trainFile = path.join(paths.privateDir(PROJECT), 'train.json');
@@ -95,7 +95,7 @@ async function main() {
   if (kind === 'doc') {
     for (const c of cases) {
       if ((qs.length + 1) % 25 === 0) console.log(`collecting candidates ${qs.length + 1}/${cases.length}`);
-      const pv = (await embed([c.q]))[0], res = mk.search(home, c.q, { pv, learn: false, feat: true, rankW: null, project: PROJECT });
+      const pv = (await embed([c.q]))[0], res = search(home, c.q, { pv, learn: false, feat: true, rankW: null, project: PROJECT });
       if (!res || !res.feat) continue;
       const rows = res.feat.map((x) => ({ n: x.n, f: x.f, y: rx(c.doc).test(x.n.file) && (!c.sec || rx(c.sec).test(x.n.section || '')) }));
       qs.push({ c, rows, area: areaOf(c), base: res.docs.some((d) => rx(c.doc).test(d.n.file) && (!c.sec || rx(c.sec).test(d.n.section || ''))) });
@@ -104,7 +104,7 @@ async function main() {
     const scorer = await getReranker(), pools = [];
     for (let i = 0; i < cases.length; i++) {
       const c = cases[i]; if ((i + 1) % 25 === 0) console.log(`collecting code candidates ${i + 1}/${cases.length} (${Math.round(100 * (i + 1) / cases.length)}%)`);
-      const pv = (await embed([c.q]))[0], res = mk.search(home, c.q, { pv, learn: false, pool: true, project: PROJECT });
+      const pv = (await embed([c.q]))[0], res = search(home, c.q, { pv, learn: false, pool: true, project: PROJECT });
       let pool = res?.pool?.slice(0, Number(opt('--pool', LIVE_POOL))) || [];
       if (scorer && pool.length) pool = (await rerankPool({ ...res, pool }, c.q, scorer))?.pool || pool;
       pools.push(pool);
@@ -112,16 +112,16 @@ async function main() {
     qs.push(...codeGroups(cases, pools).map((q) => ({ ...q, base: q.rows.slice().sort((a, b) => (b.f[10] ?? b.f[0]) - (a.f[10] ?? a.f[0])).slice(0, MAX_CODE).some((r) => r.y) })));
   }
   if (argv.includes('--with-mistakes')) {
-    const mistakes = mk.listMistakes(home, { project: PROJECT, minN: Number(opt('--min-n', 2)), limit: 10000 });
+    const mistakes = listMistakes(home, { project: PROJECT, minN: Number(opt('--min-n', 2)), limit: 10000 });
     let labels = new Map();
-    if (kind === 'code') { const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(mk.dbFile(home), { readOnly: true }); try { labels = new Map(db.prepare("SELECT key,label FROM nodes WHERE project=? AND kind='code'").all(PROJECT).map((r) => [r.key, r.label])); } finally { db.close(); } }
+    if (kind === 'code') { const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(dbFile(home), { readOnly: true }); try { labels = new Map(db.prepare("SELECT key,label FROM nodes WHERE project=? AND kind='code'").all(PROJECT).map((r) => [r.key, r.label])); } finally { db.close(); } }
     const simVec = (a, b) => { let d = 0, aa = 0, bb = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) { d += a[i] * b[i]; aa += a[i] ** 2; bb += b[i] ** 2; } return d / Math.sqrt(aa * bb || 1); };
     const prompts = await Promise.all(mistakes.map(async (m) => ({ m, pv: (await embed([m.prompt]))[0] })));
     const caseVecs = await Promise.all(cases.map(async (c) => ({ c, pv: (await embed([c.q]))[0] })));
     const augmented = prompts.map(({ m, pv }) => ({ m, pv, area: null }));
     for (const x of augmented) { let best = null, v = -1; for (const y of caseVecs) { const s = simVec(x.pv, y.pv); if (s > v) { best = y.c; v = s; } } if (v >= 0.80) x.area = areaOf(best); }
     for (const { m, pv, area } of augmented) {
-      const res = mk.search(home, m.prompt, { pv, learn: false, project: PROJECT, ...(kind === 'doc' ? { feat: true, rankW: null } : { pool: true }) });
+      const res = search(home, m.prompt, { pv, learn: false, project: PROJECT, ...(kind === 'doc' ? { feat: true, rankW: null } : { pool: true }) });
       let rows = kind === 'doc' ? (res?.feat || []).map((x) => ({ n: x.n, f: x.f, y: m.targets.includes(x.n.key) })) : (res?.pool || []).slice(0, Number(opt('--pool', LIVE_POOL))).map((x) => ({ n: { label: x.label, file: x.file }, f: x.g, y: m.targets.some((key) => labels.get(key) === x.label) }));
       if (rows.length) qs.push({ c: { id: `mistake-${m.id}`, q: m.prompt, set: 'mistakes' }, rows, area, mistake: true, weight: MISTAKE_ROW_W, base: false, pv });
     }
@@ -142,13 +142,13 @@ async function main() {
     const sets = opt('--train', 'dev,held,fresh').split(','), tr = qs.filter((q) => q.mistake || sets.includes(q.c.set)), te = qs.filter((q) => !q.mistake && !sets.includes(q.c.set));
     if (!tr.length) { console.error(`no questions in the training sets ${sets.join(',')}`); process.exit(1); }
     const stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, fitted = model === 'linear' ? { type: 'linear', w: train(trn, LAMBDA, 1200, { rowW: true }) } : trainModel(trn, model, stats), trainHit = trn.filter((q) => hit(q, fitted)).length;
-    if (model === 'linear') console.log('weights: ' + (kind === 'doc' ? NAMES : mk.CODE_NAMES).map((n, i) => `${n} ${fitted.w[i].toFixed(2)}`).join(', '));
+    if (model === 'linear') console.log('weights: ' + (kind === 'doc' ? NAMES : CODE_NAMES).map((n, i) => `${n} ${fitted.w[i].toFixed(2)}`).join(', '));
     console.log(`train sets ${sets.join('+')}: plain ranking ${pct(tr.filter((q) => q.base).length, tr.length)} -> learned ${pct(trainHit, tr.length)}`);
     if (te.length) console.log(`test (not trained on): plain ranking ${pct(te.filter((q) => q.base).length, te.length)} -> learned ${pct((stats ? applyStd(te, stats) : te).filter((q) => hit(q, fitted)).length, te.length)}`);
     if (argv.includes('--write') || argv.includes('--out')) {
-      const rankFile = argv.includes('--out') ? path.resolve(opt('--out')) : kind === 'code' ? mk.codeRankFile(PROJECT) : P.rank;
+      const rankFile = argv.includes('--out') ? path.resolve(opt('--out')) : kind === 'code' ? codeRankFile(PROJECT) : P.rank;
       fs.mkdirSync(path.dirname(rankFile), { recursive: true });
-      const output = model === 'nn' ? { nn: { kind, names: kind === 'doc' ? NAMES : mk.CODE_NAMES, members: nnRank.toJSON(fitted.net).members, mean: stats.mean, std: stats.std } } : { ...(kind === 'code' ? { kind, names: mk.CODE_NAMES, mean: stats.mean, std: stats.std } : { names: NAMES }), w: fitted.w, trained: sets, questions: tr.length, made: new Date().toISOString().slice(0, 10) };
+      const output = model === 'nn' ? { nn: { kind, names: kind === 'doc' ? NAMES : CODE_NAMES, members: nnRank.toJSON(fitted.net).members, mean: stats.mean, std: stats.std } } : { ...(kind === 'code' ? { kind, names: CODE_NAMES, mean: stats.mean, std: stats.std } : { names: NAMES }), w: fitted.w, trained: sets, questions: tr.length, made: new Date().toISOString().slice(0, 10) };
       output.mistakes = tr.filter((g) => g.mistake).length;
       fs.writeFileSync(rankFile, JSON.stringify(output, null, 1)); console.log(`wrote ${rankFile}`);
     }

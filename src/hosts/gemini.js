@@ -1,4 +1,4 @@
-// Gemini CLI. Hooks live in ~/.gemini/settings.json under "hooks" (see docs/HOSTS.md). Timeouts are in milliseconds.
+// Gemini CLI. Hooks live in ~/.gemini/settings.json under "hooks" (see docs/user/HOSTS.md). Timeouts are in milliseconds.
 'use strict';
 const os = require('os'), path = require('path');
 const { readCommon, toolInput, pathsFrom } = require('./common.js');

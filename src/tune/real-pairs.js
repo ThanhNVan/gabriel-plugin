@@ -6,12 +6,11 @@
 //   node src/tune/real-pairs.js --out <dir> [--negs 7] [--projects a,b] [--rich]   (writes <dir>/pairs.real.jsonl)
 const fs = require('fs');
 const path = require('path');
-const mk = require('../map/mk.js');
+const { dbFile } = require('../map/shared.js'), { search } = require('../map/search.js'), { codeText } = require('../map/code-text.js');
 const paths = require('../core/paths.js');
 const rules = require('../core/rules.js');
 const { loadProjects } = require('../core/projects.js');
 const { getEmbedder } = require('../core/embed.js');
-const { codeText } = mk;
 const { richText } = require('../learn/rerank.js');
 
 const CASES = 'rerank-train-cases.json';
@@ -85,7 +84,7 @@ function targetFinder(db, project) {
 async function run(opts) {
   const embed = await getEmbedder(false);
   if (!embed) throw new Error('embedding model not installed: run node src/brain.js setup');
-  const home = rules.homeDir(), dbPath = mk.dbFile(home);
+  const home = rules.homeDir(), dbPath = dbFile(home);
   if (!fs.existsSync(dbPath)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
   const all = loadProjects().map((p) => p.name);
   const names = (opts.projects || all).filter((n) => {
@@ -106,7 +105,7 @@ async function run(opts) {
       for (let i = 0; i < cases.length; i++) {
         const c = { ...cases[i], project: cases[i].project || name };
         const [pv] = await embed([String(c.q).slice(0, 500)]);
-        const res = mk.search(home, c.q, { pv, learn: false, project: name, pool: true });
+        const res = search(home, c.q, { pv, learn: false, project: name, pool: true });
         if (res && !(res.pool || []).some(matchersOf(c).match)) c.target = c.target || findTarget(c) || undefined;
         results.set(c, res);
         const pct = Math.floor((100 * (i + 1)) / cases.length);
