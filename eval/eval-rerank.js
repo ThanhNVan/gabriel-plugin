@@ -2,10 +2,10 @@
 // node eval-rerank.js [--set dev] [--cases file.json] [--json result.json] [--download]
 const fs = require('node:fs');
 const path = require('node:path');
-const mk = require('../src/mk');
-const { homeDir } = require('../src/rules');
-const paths = require('../src/paths');
-const { getEmbedder } = require('../src/embed');
+const mk = require('../src/map/mk');
+const { homeDir } = require('../src/core/rules');
+const paths = require('../src/core/paths');
+const { getEmbedder } = require('../src/core/embed');
 const { judge, judgeRendered } = require('../eval/eval-map.js');
 const argv = process.argv.slice(2);
 const opt = (name) => argv.includes(name) ? argv[argv.indexOf(name) + 1] : null;

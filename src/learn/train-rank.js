@@ -1,12 +1,12 @@
 // Train the doc or code ranking for one project's map from eval-cases.json.
 const fs = require('fs');
 const path = require('path');
-const mk = require('./mk.js');
-const { homeDir } = require('./rules.js');
-const paths = require('./paths.js');
-const { getProject } = require('./projects.js');
-const { getEmbedder } = require('./embed.js');
-const { loadCases } = require('../eval/cases.js');
+const mk = require('../map/mk.js');
+const { homeDir } = require('../core/rules.js');
+const paths = require('../core/paths.js');
+const { getProject } = require('../core/projects.js');
+const { getEmbedder } = require('../core/embed.js');
+const { loadCases } = require('../../eval/cases.js');
 const { getReranker, rerankPool, LIVE_POOL } = require('./rerank.js');
 const nnRank = require('./nn-rank.js');
 const MISTAKE_ROW_W = 0.5, MAX_CODE = 6;

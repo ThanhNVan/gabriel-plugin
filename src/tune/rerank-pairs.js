@@ -10,12 +10,12 @@
 //   node src/tune/rerank-pairs.js --out <dir> [--seed 42] [--negs 4] [--mine]   (writes <dir>/pairs.rerank.jsonl)
 const fs = require('fs');
 const path = require('path');
-const mk = require('../mk.js');
-const { loadProjects, getProject } = require('../projects.js');
+const mk = require('../map/mk.js');
+const { loadProjects, getProject } = require('../core/projects.js');
 const { codeText } = mk;
 const { codePairs } = require('./code-pairs.js');
 const { seededShuffle, caseQuestionSkip, mulberry32 } = require('./export-pairs.js');
-const { getEmbedder } = require('../embed.js');
+const { getEmbedder } = require('../core/embed.js');
 
 // same split as mk.js (not exported there): camelCase -> spaced words
 const camel = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');

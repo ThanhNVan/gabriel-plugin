@@ -13,12 +13,12 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const history = require('./history.js');
-const { homeDir, graphFile, dataDir, tokens, build, fresh, loadThesaurus, wordScores, rank, query, writeAtomic } = require('./rules.js');
-const { MODEL, ehash, withTimeout, getEmbedder, readVectors, embedNodes } = require('./embed.js');
-const { getProject } = require('./projects.js');
-const paths = require('./paths.js');
-const { debug } = require('./debuglog.js');
+const history = require('./learn/history.js');
+const { homeDir, graphFile, dataDir, tokens, build, fresh, loadThesaurus, wordScores, rank, query, writeAtomic } = require('./core/rules.js');
+const { MODEL, ehash, withTimeout, getEmbedder, readVectors, embedNodes } = require('./core/embed.js');
+const { getProject } = require('./core/projects.js');
+const paths = require('./core/paths.js');
+const { debug } = require('./core/debuglog.js');
 const hosts = require('./hosts/index.js');
 
 const MAX_CHARS = 2400, NODE_CHARS = 320;
@@ -52,7 +52,7 @@ async function searchFull(home, text, opts = {}) {
     } catch (e) { debug('searchFull', e); /* words and synonyms only */ }
   }
   try { // exact rare words (ids, file names) fill the free history slots: meaning search can miss them
-    for (const e of require('./graphdb.js').lexical(home, text, tokens, { max: 2, exclude: text.trim() })) if (hist.length < 2 && !hist.some((h) => h.p === e.p)) hist.push(e);
+    for (const e of require('./learn/graphdb.js').lexical(home, text, tokens, { max: 2, exclude: text.trim() })) if (hist.length < 2 && !hist.some((h) => h.p === e.p)) hist.push(e);
   } catch { /* the keyword graph is optional */ }
   return { nodes: cand ? rank(g, score) : [], hist, pv };
 }
@@ -62,9 +62,9 @@ async function searchFull(home, text, opts = {}) {
 async function mapFor(home, text, pv, started, session, cwd = '', scoreFn) {
   try {
     if (Date.now() - started > MK_BUDGET_MS) return '';
-    const mk = require('./mk.js');
-    let res = mk.searchAll(home, text, { pv, cwd, session, pins: require('./pin.js').getPins(home, session), pool: true, deadline: started + MK_BUDGET_MS - 1500 });   // one of the projects in projects.json, or (as a fallback) the general docs
-    const rr = require('./rerank.js');
+    const mk = require('./map/mk.js');
+    let res = mk.searchAll(home, text, { pv, cwd, session, pins: require('./cli/pin.js').getPins(home, session), pool: true, deadline: started + MK_BUDGET_MS - 1500 });   // one of the projects in projects.json, or (as a fallback) the general docs
+    const rr = require('./learn/rerank.js');
     const left = () => MK_BUDGET_MS - 1500 - (Date.now() - started);
     const score = scoreFn === undefined ? (left() > 0 ? await withTimeout(rr.getReranker(), left()).catch(() => null) : null) : scoreFn;   // a slow cold load must not stall the hook
     res = await rr.rerankMap(res, text, score, left());   // the reranker keeps today's list on any problem
@@ -83,7 +83,7 @@ function touchedHook(host) {
     const files = host.readTouched(raw);
     if (!files.length || !sessionId) return;
     for (const file of files) {
-      const r = require('./mk.js').touched(homeDir(), sessionId, file);
+      const r = require('./map/mk.js').touched(homeDir(), sessionId, file);
       if (r && r.ignored === 'file not in the map' && isRepoCodeFile(r.project, file)) noteMiss(sessionId, file);
     }
   } catch (e) { debug('touchedHook', e); /* never block a tool call */ }
@@ -94,12 +94,12 @@ function isRepoCodeFile(project, file) {
   try {
     const P = getProject(project);
     if (!P || !P.repo) return false;
-    const { pathKey } = require('./paths.js');
+    const { pathKey } = require('./core/paths.js');
     const rel = path.relative(pathKey(P.repo), pathKey(file));
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
-    const ext = path.extname(file).toLowerCase(), { SUPPORTED, OPT_IN } = require('./extract.js');
+    const ext = path.extname(file).toLowerCase(), { SUPPORTED, OPT_IN } = require('./map/extract.js');
     if (SUPPORTED.includes(ext) || OPT_IN.includes(ext)) return false;   // doc and data files: graphify can list them, but they are not code
-    const exts = new Set([...require('./mk.js').codeFiles(homeDir(), project)].map((f) => path.extname(f).toLowerCase()));
+    const exts = new Set([...require('./map/mk.js').codeFiles(homeDir(), project)].map((f) => path.extname(f).toLowerCase()));
     return exts.has(ext);
   } catch { return false; }
 }
@@ -126,7 +126,7 @@ function noteMiss(sessionId, file) {
 function registerNewDocFolders(home) {
   const docs = path.join(dataDir(home), 'docs');
   if (!fs.existsSync(paths.projectsFile()) || !fs.existsSync(docs)) return false;
-  const projects = require('./projects.js');
+  const projects = require('./core/projects.js');
   const list = projects.loadProjects(), roots = new Set(list.map((p) => path.resolve(p.root))), names = new Set(list.map((p) => p.name));
   const fresh = fs.readdirSync(docs, { withFileTypes: true }).some((e) => {
     if (!e.isDirectory() || names.has(e.name)) return false;
@@ -145,7 +145,7 @@ function registerNewDocFolders(home) {
 function refreshMapInBackground(home) {
   try {
     if (process.env.BRAIN_HOME || process.env.GABRIEL_NO_BACKGROUND) return; // set only by the tests: they must never start a real map build
-    const mk = require('./mk.js');
+    const mk = require('./map/mk.js');
     const stamp = path.join(dataDir(home), 'mk-check');
     let due = true;
     try { due = Date.now() - fs.statSync(stamp).mtimeMs > 60000; } catch { /* no stamp yet */ }
@@ -353,7 +353,7 @@ function missNote(sessionId) {
 
 // The one hint line for a prompt: setup first, then the warnings, then a tip.
 function noteHint(sid) {
-  return setupHint(sid) || driftNote(sid) || missNote(sid) || require('./tips.js').tipFor(sid);
+  return setupHint(sid) || driftNote(sid) || missNote(sid) || require('./cli/tips.js').tipFor(sid);
 }
 
 // The items for one prompt: rules, the project map, similar earlier prompts. Logs the prompt and starts the background refreshes.
@@ -381,11 +381,11 @@ function capText(text, max) {
 // Writes host output to stdout and waits for the write to finish. Empty output writes nothing.
 const emit = (s) => (s ? new Promise((resolve) => process.stdout.write(s, resolve)) : undefined);
 
-// "gabriel use <set>..." pins this session to one or more doc sets; "gabriel use +<set>" adds; "gabriel use auto" clears (src/pin.js).
+// "gabriel use <set>..." pins this session to one or more doc sets; "gabriel use +<set>" adds; "gabriel use auto" clears (src/cli/pin.js).
 // Returns the note to show, or null when the words are an ordinary prompt (C1b: 2+ words and no word is a known set). Fails open.
 function pinNote(cmd, sid) {
   try {
-    const pin = require('./pin.js'), { loadProjects } = require('./projects.js'), home = homeDir();
+    const pin = require('./cli/pin.js'), { loadProjects } = require('./core/projects.js'), home = homeDir();
     const noSid = 'gabriel: could not pin. This tool sends no session id, so there is no session to pin.';
     if (cmd.auto) return pin.setPins(home, sid, null) && pin.setMode(home, sid, 'auto') ? 'gabriel: pin removed, auto mode. The map runs on each prompt and searches all doc sets again.' : noSid;
     if (cmd.manual) return pin.setMode(home, sid, 'manual') ? 'gabriel: manual mode. The map runs only when you type "/gabriel <question>". Type "gabriel use auto" to undo.' : noSid;
@@ -423,8 +423,8 @@ function pinNote(cmd, sid) {
 // The session's pinned sets that still exist in projects.json (a removed set drops out, as in searchAll). [] when none or on error.
 function livePins(home, sid) {
   try {
-    const live = new Set(require('./projects.js').loadProjects().filter((p) => !p.fallback).map((p) => p.name));
-    return require('./pin.js').getPins(home, sid).filter((n) => live.has(n));
+    const live = new Set(require('./core/projects.js').loadProjects().filter((p) => !p.fallback).map((p) => p.name));
+    return require('./cli/pin.js').getPins(home, sid).filter((n) => live.has(n));
   } catch { return []; }
 }
 
@@ -437,7 +437,7 @@ function askedQuestion(prompt) {
 
 // True when this session runs the map only on "/gabriel <question>": the session's choice, else projects.json "mode". Fails open (auto).
 function isManual(home, sid) {
-  try { return (require('./pin.js').getMode(home, sid) || require('./projects.js').loadConfig().mode) === 'manual'; } catch { return false; }
+  try { return (require('./cli/pin.js').getMode(home, sid) || require('./core/projects.js').loadConfig().mode) === 'manual'; } catch { return false; }
 }
 
 // Why hook() and contextText() skip a prompt: the reason, or '' when the prompt is searched. Checked in this order.
@@ -468,12 +468,12 @@ async function hook(host) {
     const { prompt, sessionId: sid, cwd, transcriptPath } = host.readInput(fs.readFileSync(0, 'utf8'));
     if (history.isAutomated(prompt)) return;   // a harness or subagent message, not the user's prompt: no map, no note, no history
     const pinned = livePins(homeDir(), sid);
-    if (pinned.length) require('./pin.js').touchPin(homeDir(), sid);   // a pin used now lasts another 7 days
+    if (pinned.length) require('./cli/pin.js').touchPin(homeDir(), sid);   // a pin used now lasts another 7 days
     const withPin = (note) => pinned.length ? pinLine(pinned) + (note ? '\n' + note : '') : note;
     const hintOnly = async () => { // this hook prints nothing for the prompt: print the setup hint alone, if due
       await emit(host.writeOutput({ text: '', note: withPin(noteHint(sid)) }));
     };
-    const cmd = require('./pin.js').parsePin(prompt), cmdNote = cmd ? pinNote(cmd, sid) : null;
+    const cmd = require('./cli/pin.js').parsePin(prompt), cmdNote = cmd ? pinNote(cmd, sid) : null;
     if (cmdNote !== null) {   // null: an ordinary prompt (C1b), the normal flow goes on. An error reply also shows the pin line.
       const failed = /^gabriel: (no doc set|at most)/.test(cmdNote);
       return await emit(host.writeOutput({ text: '', note: failed ? withPin(cmdNote) : cmdNote }));
@@ -492,7 +492,7 @@ async function hook(host) {
       return;
     }
     // additionalContext (full text) goes to the model; note is a short, readable view of the same items for the user.
-    const manySets = () => { try { return require('./projects.js').loadProjects().filter((p) => !p.fallback).length > 1; } catch { return false; } };
+    const manySets = () => { try { return require('./core/projects.js').loadProjects().filter((p) => !p.fallback).length > 1; } catch { return false; } };
     await emit(host.writeOutput({ text: additionalContext, note: buildNote({ view: humanize(additionalContext), skipped, hint, pinned, manySets: !pinned.length && manySets() }) }));
     save();
   } catch (e) { debug('hook', e); /* fail open: never block a prompt */ }
@@ -500,7 +500,7 @@ async function hook(host) {
 
 // For `brain.js context "<prompt>"`: the same items as the hook, as plain text. Pin commands give their reply. Short prompts and slash commands give ''.
 async function contextText(prompt, sid, host, transcriptPath = '', cwd = '') {
-  const cmd = require('./pin.js').parsePin(prompt), cmdNote = cmd ? pinNote(cmd, sid) : null;
+  const cmd = require('./cli/pin.js').parsePin(prompt), cmdNote = cmd ? pinNote(cmd, sid) : null;
   if (cmdNote !== null) return cmdNote;   // the same pin reply as hook()
   const asked = askedQuestion(prompt);
   if (asked === null && (isManual(homeDir(), sid) || skipReason(prompt))) return '';
@@ -576,7 +576,7 @@ const MODES = {
         await embedNodes(home, fresh(home), embed);
         await history.embedHistory(home, embed, MODEL);
       }
-      try { require('./graphdb.js').sync(home, tokens); } catch { /* the keyword graph is optional */ }
+      try { require('./learn/graphdb.js').sync(home, tokens); } catch { /* the keyword graph is optional */ }
     },
   },
   'forget': {
@@ -590,7 +590,7 @@ const MODES = {
   'graph': {
     args: '',
     run: async ({ home }) => {
-      const gdb = require('./graphdb.js'), r = gdb.sync(home, tokens);
+      const gdb = require('./learn/graphdb.js'), r = gdb.sync(home, tokens);
       console.log(`${r.prompts} prompts, ${r.keywords} keywords, ${r.edges} links${r.rebuilt ? ' (rebuilt)' : ''} -> ${gdb.dbFile(home)}`);
       for (const e of gdb.top(home)) console.log(`${String(e.w).padStart(4)}  ${e.x} -- ${e.y}`);
     },
@@ -599,7 +599,7 @@ const MODES = {
   'related': {
     args: '"<word>"',
     run: async ({ arg, home }) => {
-      const gdb = require('./graphdb.js');
+      const gdb = require('./learn/graphdb.js');
       gdb.sync(home, tokens);
       const r = gdb.related(home, arg || '', tokens);
       console.log(`${r.word}: in ${r.df} prompt(s)`);
@@ -620,15 +620,15 @@ const MODES = {
   'build-dq': {
     args: '[--project <name>] [--code]',
     run: async ({ home }) => {
-      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./mk.js').defaultProject();   // node brain.js build-dq [--project <name>] [--code]
+      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./map/mk.js').defaultProject();   // node brain.js build-dq [--project <name>] [--code]
       const kind = process.argv.includes('--code') ? 'code' : 'doc';
-      try { const r = await require('./dq.js').embedAll(home, project, kind); console.log(`${kind} question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + e.message); process.exitCode = 1; }
+      try { const r = await require('./map/dq.js').embedAll(home, project, kind); console.log(`${kind} question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + e.message); process.exitCode = 1; }
     },
   },
   'learn-dq': {
     args: '[--project <name>] [--min-n 2] [--dry-run] [--undo]',
     run: async ({ home }) => {
-      const mk = require('./mk.js'), dq = require('./dq.js'), project = flagValue('--project') || mk.defaultProject(), minN = Number(flagValue('--min-n')) || 2;
+      const mk = require('./map/mk.js'), dq = require('./map/dq.js'), project = flagValue('--project') || mk.defaultProject(), minN = Number(flagValue('--min-n')) || 2;
       try {
         if (process.argv.includes('--undo')) { await dq.undoLearnedDq(home, project); console.log(`removed learned questions (${project})`); return; }
         const result = await dq.learnDq(home, project, { minN, dryRun: process.argv.includes('--dry-run') });
@@ -645,15 +645,15 @@ const MODES = {
   'build-memory': {
     args: '[--project <name>]',
     run: async ({ home }) => {
-      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./mk.js').defaultProject();
-      try { const r = await require('./memory.js').buildMemory(home, project); console.log(`memory: ${r.prompts} prompts (${project})`); } catch (e) { console.error('build-memory failed: ' + e.message); process.exitCode = 1; }
+      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./map/mk.js').defaultProject();
+      try { const r = await require('./learn/memory.js').buildMemory(home, project); console.log(`memory: ${r.prompts} prompts (${project})`); } catch (e) { console.error('build-memory failed: ' + e.message); process.exitCode = 1; }
     },
   },
   // build a project's map from its docs folder (projects.json); about a minute
   'build-mk': {
     args: '[<project name>|all]',
     run: async ({ arg, home }) => {
-      const mk = require('./mk.js'), bad = !!arg && arg !== 'all' && !getProject(arg), list = bad ? [] : arg === 'all' ? mk.projectNames() : [arg || mk.defaultProject()];   // node brain.js build-mk [<project name>|all]
+      const mk = require('./map/mk.js'), bad = !!arg && arg !== 'all' && !getProject(arg), list = bad ? [] : arg === 'all' ? mk.projectNames() : [arg || mk.defaultProject()];   // node brain.js build-mk [<project name>|all]
       if (bad) { console.log(`unknown doc set: ${arg}`); process.exitCode = 1; }   // a typo must not build the default set
       for (const [i, project] of list.entries()) {
         if (list.length > 1) console.log(`[${i + 1}/${list.length}] ${getProject(project).label}`);
@@ -669,7 +669,7 @@ const MODES = {
   'mk': {
     args: '"<text>"',
     run: async ({ arg, home }) => {
-      const mk = require('./mk.js');
+      const mk = require('./map/mk.js');
       let pv = null;
       if (!process.argv.includes('--no-meaning')) { const embed = await getEmbedder(false); if (embed) [pv] = await embed([(arg || '').slice(0, 500)]); }
       const pi = process.argv.indexOf('--project'), t0 = Date.now(), res = mk.search(home, arg || '', { pv, project: pi >= 0 ? process.argv[pi + 1] : mk.defaultProject() });
@@ -683,7 +683,7 @@ const MODES = {
     run: async ({ arg, home }) => {
       const prompt = arg || '', skip = skipReason(prompt);
       if (skip) return console.log(`gabriel skips this prompt: ${skip}. No search runs.`);
-      const mk = require('./mk.js'), session = flagValue('--session') || '', pins = livePins(home, session);
+      const mk = require('./map/mk.js'), session = flagValue('--session') || '', pins = livePins(home, session);
       let pv = null;
       const embed = await getEmbedder(false); if (embed) [pv] = await embed([prompt.slice(0, 500)]);
       const trace = {};
@@ -691,7 +691,7 @@ const MODES = {
       const won = res.project, shownSets = new Set([res.project, ...(res.also || []).map((a) => a.project)]);   // the top set, and the extra blocks (pinned sets, a close call)
       const label = (name) => (getProject(name) || {}).label || name;
       const noWord = (L) => `${L}: no map, no word of this prompt is in these docs`;
-      for (const p of require('./projects.js').loadProjects()) {
+      for (const p of require('./core/projects.js').loadProjects()) {
         const s = (trace.sets || {})[p.name]; if (!s) continue;
         const L = label(p.name), b = s.best.toFixed(2), gate = s.gate.toFixed(2);
         const line = { 'no-map-file': `${L}: no map file yet. Run /gabriel:setup`, 'old-version': `${L}: map format is old. Run /gabriel:update`,
@@ -708,7 +708,7 @@ const MODES = {
     args: '[all]',
     run: async ({ arg, home }) => {
       if (arg === 'all') {
-        const mk = require('./mk.js');
+        const mk = require('./map/mk.js');
         // the first problem of a set and the one command that fixes it (null when the set is healthy)
         const fixFor = (p, s, gp) => {
           if (gp && !fs.existsSync(gp)) return `/gabriel:add-docs ${p} --code ${path.dirname(path.dirname(gp))} --relink`;
@@ -717,7 +717,7 @@ const MODES = {
           if (!getProject(p).fallback && !fs.existsSync(path.join(paths.privateDir(p), 'eval-cases.json'))) return `node eval/suggest-cases.js --project ${p}`;
           return null;
         };
-        const { statusBlock } = require('./statusview.js');
+        const { statusBlock } = require('./cli/statusview.js');
         const names = mk.projectNames();
         const driftSets = (() => { try { return JSON.parse(fs.readFileSync(path.join(paths.dataDir(), 'drift.json'), 'utf8')).sets || {}; } catch { return {}; } })();   // written by the drift mode
         names.forEach((p, i) => {
@@ -726,7 +726,7 @@ const MODES = {
           if (i < names.length - 1) console.log('');   // one empty line between doc sets
         });
       } else {
-        const s = require('./mk.js').status(home);
+        const s = require('./map/mk.js').status(home);
         console.log(`map:   ${s.mapCommit ? s.mapCommit.slice(0, 8) : 'none'}${s.built ? ' built ' + new Date(s.built).toISOString().slice(0, 16).replace('T', ' ') : ''}${s.nCode ? `, ${s.nCode} code + ${s.nDoc} doc neurons, ${s.learned} learned link(s)` : ''}`);
         console.log(`graph: ${s.graphCommit ? s.graphCommit.slice(0, 8) : 'unknown'} (graphify-out/graph.json)   .last_update_commit: ${s.lastUpdateCommit ? s.lastUpdateCommit.slice(0, 8) : 'none'}`);
         const same = s.mapCommit && s.graphCommit && s.mapCommit === s.graphCommit;
@@ -739,7 +739,7 @@ const MODES = {
   'learn-show': {
     args: '',
     run: async ({ arg, home }) => {
-      const r = require('./mk.js').learnShow(home, Number(arg) || 15);
+      const r = require('./map/mk.js').learnShow(home, Number(arg) || 15);
       console.log(`${r.total} learned link(s)`); for (const l of r.lines) console.log(l);
     },
   },
@@ -748,17 +748,17 @@ const MODES = {
     run: async ({ home }) => {
       const project = flagValue('--project'), minN = Number(flagValue('--min-n')) || 1;
       if (process.argv.includes('--forget')) {
-        const mk = require('./mk.js');
+        const mk = require('./map/mk.js');
         if (project && !mk.projectNames().includes(project)) { console.log(`unknown doc set: ${project}`); process.exitCode = 1; return; }
         const result = mk.forgetMistakes(home, project);
         for (const name of project ? [project] : mk.projectNames()) {
-          try { await require('./dq.js').undoLearnedDq(home, name); }
+          try { await require('./map/dq.js').undoLearnedDq(home, name); }
           catch { console.log(`learned questions removed; run: node src/brain.js build-dq --project ${name}`); }
         }
         console.log(`forgot ${result.rows} mistake row(s) and ${result.files.length} file(s)`);
         return;
       }
-      const rows = require('./mk.js').listMistakes(home, { project, minN, limit: 200 });
+      const rows = require('./map/mk.js').listMistakes(home, { project, minN, limit: 200 });
       if (!rows.length) { console.log('no mistakes recorded'); return; }
       for (const r of rows) console.log(`${r.n}x  ${new Date(r.t).toISOString().slice(0, 10)}  ${r.kind}  ${r.file}  "${r.prompt.slice(0, 80)}"`);
     },
@@ -767,7 +767,7 @@ const MODES = {
   'learn-reset': {
     args: '[name]',
     run: async ({ arg, home }) => {
-      const mk = require('./mk.js');
+      const mk = require('./map/mk.js');
       if (arg && !mk.projectNames().includes(arg)) { console.log(`unknown doc set: ${arg}`); process.exitCode = 1; }
       else console.log(`forgot ${mk.learnReset(home, arg || undefined)} learned link(s)`);
     },
@@ -786,7 +786,7 @@ const MODES = {
       const P = arg ? getProject(arg) : null;
       if (!P) { console.log(`unknown doc set: ${arg || ''}`); process.exitCode = 1; return; }
       if (!P.repo) { console.log(`${arg} has no repo folder. Add one with /gabriel:add-docs ${arg} --repo <folder> --relink`); process.exitCode = 1; return; }
-      const h = require('./repo.js').headCommit(P.repo);
+      const h = require('./map/repo.js').headCommit(P.repo);
       if (!h) { console.log(`${arg}: the repo folder is not a git repo with a commit: ${P.repo}`); process.exitCode = 1; return; }
       const file = path.join(paths.dataDir(), 'docs-checked.json');
       let all = {};
@@ -809,7 +809,7 @@ const MODES = {
   'drift': {
     args: '',
     run: async ({ home }) => {
-      const mk = require('./mk.js'), { graphDrift, lastCommitTime, commitsSince } = require('./repo.js'), sets = {}, checked = readDocsChecked();
+      const mk = require('./map/mk.js'), { graphDrift, lastCommitTime, commitsSince } = require('./map/repo.js'), sets = {}, checked = readDocsChecked();
       for (const p of mk.projectNames()) {
         try {
           const P = getProject(p) || {}, g = mk.graphPathOf(p), entry = {};
@@ -830,7 +830,7 @@ const MODES = {
   'touched-files': {
     args: '<file>...',
     run: async ({ home }) => {
-      const mk = require('./mk.js');
+      const mk = require('./map/mk.js');
       for (const f of process.argv.slice(3)) { const r = mk.touched(home, '*', path.resolve(f)); console.log(`${f}: ${r.learned ? `learned ${r.learned} (${r.targets.join(', ')})` : r.ignored}`); }
     },
   },

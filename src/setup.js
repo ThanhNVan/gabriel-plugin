@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { SUPPORTED, OPT_IN, extSet, isDocName, skipName, pdfHasSupport } = require('./extract.js');
+const { SUPPORTED, OPT_IN, extSet, isDocName, skipName, pdfHasSupport } = require('./map/extract.js');
 
 const SRC = __dirname;
 const ROOT = path.resolve(__dirname, '..');
@@ -76,7 +76,7 @@ function countDocs(root, extensions) {
 }
 
 async function fetchModel(modelsDir, modelFile) {
-  const embedPath = path.join(SRC, 'embed.js');
+  const embedPath = path.join(SRC, 'core', 'embed.js');
   const script = `const e=require(${JSON.stringify(embedPath)});e.getEmbedder(true, e.BASE_MODEL).then((p)=>process.exit(p?0:1));`;
   for (let attempt = 0; attempt <= RETRY_WAITS.length; attempt++) {
     if (attempt > 0) {
@@ -141,7 +141,7 @@ function graphRel(root, graphFile) {
 function writeJsonAtomic(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  try { fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n'); require('./paths.js').moveIntoPlace(tmp, file); }
+  try { fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n'); require('./core/paths.js').moveIntoPlace(tmp, file); }
   catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 
@@ -166,7 +166,7 @@ function codeHintName(codeDir) {
 // ---- --repo: the code folder of a doc set, checked against the graph before it is saved (prints "repo set for" or "repo refused") ----
 // Returns { repo, repoBase } to store, or null when refused.
 function checkRepoArg(name, repoArg, graphFile) {
-  const { checkRepo } = require('./repo.js');
+  const { checkRepo } = require('./map/repo.js');
   const repo = path.resolve(expandHome(repoArg));
   if (!graphFile || !fs.existsSync(graphFile)) { console.log('repo refused: this doc set has no code graph'); return null; }
   const r = checkRepo(repo, graphFile);
@@ -178,14 +178,14 @@ function checkRepoArg(name, repoArg, graphFile) {
 // Adds one doc set. Prints its lines. Returns the exit code. Every check runs before any write, so an error leaves projects.json unchanged.
 // A docs or graph folder inside the plugin cache is lost on the next plugin update: refuse it before any write.
 function pluginPathRefusal(dir, name) {
-  const { insidePluginCache, dataDir } = require('./paths.js');
+  const { insidePluginCache, dataDir } = require('./core/paths.js');
   if (!insidePluginCache(dir)) return null;
   return `refused: ${dir} is inside the plugin cache, which a plugin update replaces. Use ${path.join(dataDir(), 'this-machine-repo-docs', name)}.`;
 }
 
 async function addDocs(argv) {
-  const { checkName, dataDir, docsDir, projectsFile, insidePluginCache } = require('./paths.js');
-  const { loadProjects } = require('./projects.js');
+  const { checkName, dataDir, docsDir, projectsFile, insidePluginCache } = require('./core/paths.js');
+  const { loadProjects } = require('./core/projects.js');
   const fail = (msg) => { console.error(msg); return 1; };
   const opt = { copy: false, code: null, repo: null, yes: false, relink: false }, pos = [];
   for (let i = 0; i < argv.length; i++) {
@@ -262,7 +262,7 @@ async function addDocs(argv) {
     j = { version: 1, projects: [] };
     for (const e of fs.existsSync(docs) ? fs.readdirSync(docs, { withFileTypes: true }) : []) {
       if (!e.isDirectory() || e.name === name) continue;   // the new name is added below (a --copy just made its folder)
-      if (!require('./projects.js').hasFiles(path.join(docs, e.name))) continue;   // empty (like docs/stack): /gabriel:update adds it once it has files
+      if (!require('./core/projects.js').hasFiles(path.join(docs, e.name))) continue;   // empty (like docs/stack): /gabriel:update adds it once it has files
       try { checkName(e.name); } catch { console.log(`skipped folder with a bad name: ${e.name}`); continue; }
       j.projects.push({ name: e.name, root: 'docs/' + e.name, aliases: [e.name] });   // aliases: naming the set in a prompt routes to it
     }
@@ -281,8 +281,8 @@ async function addDocs(argv) {
 
 // ---- --relink: node src/setup.js add-docs <name> --code <repo> --relink. Sets only the code graph of an existing doc set, then rebuilds its map ----
 function relinkDocs(name, opt) {
-  const { checkName, projectsFile } = require('./paths.js');
-  const { loadProjects } = require('./projects.js');
+  const { checkName, projectsFile } = require('./core/paths.js');
+  const { loadProjects } = require('./core/projects.js');
   const fail = (msg) => { console.error(msg); return 1; };
   checkName(name);
   const file = projectsFile();
@@ -303,7 +303,7 @@ function relinkDocs(name, opt) {
   }
   let repoSet = null;
   if (opt.repo) {   // with --code, the repo is checked against the new graph; alone, against the set's current graph
-    const { graphPathOf } = require('./mk.js');
+    const { graphPathOf } = require('./map/mk.js');
     repoSet = checkRepoArg(name, opt.repo, graphFile || graphPathOf(name));
     if (!repoSet) return 1;
   }
@@ -327,9 +327,9 @@ const UPDATE_STEPS = 5;
 const ustep = (k, text) => console.log(`[${'#'.repeat(k).padEnd(UPDATE_STEPS, '-')}] ${String(Math.round((k * 100) / UPDATE_STEPS)).padStart(3)}% step ${k}/${UPDATE_STEPS}: ${text}`);
 
 async function update(argv) {
-  const paths = require('./paths.js');
-  const mk = require('./mk.js');
-  const { loadConfig, loadProjects } = require('./projects.js');
+  const paths = require('./core/paths.js');
+  const mk = require('./map/mk.js');
+  const { loadConfig, loadProjects } = require('./core/projects.js');
   const { newSuggestions } = require('../eval/suggest-cases.js');
   let dry = false;
   for (let i = 0; i < argv.length; i++) {
@@ -560,7 +560,7 @@ function dirBytes(dir) {
 }
 
 async function runTune(opts) {
-  const paths = require('./paths.js');
+  const paths = require('./core/paths.js');
   const dry = opts.dryRun;
   const venv = path.join(paths.dataDir(), 'tune-venv');
   const py = venvPython(venv);
@@ -608,10 +608,10 @@ async function runTune(opts) {
 
 async function run(opts) {
   if (opts.tune) return runTune(opts);
-  const paths = require('./paths.js');
-  const { BASE_MODEL: MODEL } = require('./embed.js');   // setup always fetches the base model, even when a tuned one is set
-  const { loadProjects } = require('./projects.js');
-  const { migrate, migrateSets } = require('./migrate-data.js');
+  const paths = require('./core/paths.js');
+  const { BASE_MODEL: MODEL } = require('./core/embed.js');   // setup always fetches the base model, even when a tuned one is set
+  const { loadProjects } = require('./core/projects.js');
+  const { migrate, migrateSets } = require('./cli/migrate-data.js');
   const dataDir = paths.dataDir();
   const dry = opts.dryRun;
   const runs = (n) => n === 1 || !opts.only || ONLY_STEPS[opts.only].includes(n);
@@ -658,7 +658,7 @@ async function run(opts) {
     step(4, 'add a starter folder when there are no doc sets');
     const docs = path.join(dataDir, 'docs');
     const hasProjectsFile = fs.existsSync(paths.projectsFile());
-    const { hasFiles } = require('./projects.js');   // an empty folder (like docs/stack from step 3) is not a doc set
+    const { hasFiles } = require('./core/projects.js');   // an empty folder (like docs/stack from step 3) is not a doc set
     const hasDocFolder = fs.existsSync(docs) && fs.readdirSync(docs, { withFileTypes: true }).some((e) => e.isDirectory() && hasFiles(path.join(docs, e.name)));
     if (hasProjectsFile || hasDocFolder) line('doc sets found, nothing to add');
     else if (dry) line(`(dry run) would create ${path.join(docs, 'README.md')}`);
@@ -693,7 +693,7 @@ async function run(opts) {
     step(6, 'check for data from the old brain folder');
     const oldDb = path.join(OLD_BRAIN, 'data', 'mk.db');
     const newDb = path.join(dataDir, 'mk.db');
-    const migrateCli = path.join(SRC, 'migrate-data.js');
+    const migrateCli = path.join(SRC, 'cli', 'migrate-data.js');
     const cmd = `node "${migrateCli}" --from "${OLD_BRAIN}" --to "${dataDir}"`;
     if (process.env.GABRIEL_SETUP_NO_MIGRATE === '1') line('skipped (GABRIEL_SETUP_NO_MIGRATE=1)');
     else if (!fs.existsSync(oldDb) || fs.existsSync(newDb)) line('nothing to copy');

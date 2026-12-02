@@ -154,7 +154,7 @@ process.on('exit', () => { if (!finished) { console.error('TEST DID NOT FINISH')
   assert.ok(JSON.parse(fs.readFileSync(path.join(h2, 'brain', 'data', 'graph.json'), 'utf8')).graph.expires > Date.now(), 'graph past its expiry date was not rebuilt');
 
   // 16: searchFull puts exact-word history hits into hist, with or without the model, never more than 2, never the prompt itself
-  const hist = require(path.join(path.dirname(brainPath), 'history.js')), gdb = require(path.join(path.dirname(brainPath), 'graphdb.js'));
+  const hist = require(path.join(path.dirname(brainPath), 'learn', 'history.js')), gdb = require(path.join(path.dirname(brainPath), 'learn', 'graphdb.js'));
   hist.append(home, 'open the file changelog-draft.md and fix the heading', 'X');
   hist.append(home, 'rename the changelog-draft.md file in the docs folder', 'X');
   gdb.sync(home, brain.tokens);

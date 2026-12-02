@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { tempHome, runBrain } = require('./test-util.js');
-const historyPath = path.join(__dirname, '..', 'src', 'history.js');
+const historyPath = path.join(__dirname, '..', 'src', 'learn', 'history.js');
 const history = require(historyPath);
 const home = (prefix = 'history-test-') => tempHome(prefix);
 const histDir = (h) => path.join(h, 'brain', 'data', 'history');

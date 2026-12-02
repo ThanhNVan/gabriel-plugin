@@ -4,7 +4,7 @@
 // Cleaning: front matter becomes a "# title" line; doc-site markup (includes, shortcodes, HTML tags) is removed; tiny files are skipped.
 const fs = require('fs');
 const path = require('path');
-const paths = require('./paths.js');
+const paths = require('../core/paths.js');
 
 const src = process.argv[2];
 if (!src || !fs.existsSync(src)) { console.log('usage: node make-corpus.js <folder with one sub-folder per source>'); process.exit(1); }

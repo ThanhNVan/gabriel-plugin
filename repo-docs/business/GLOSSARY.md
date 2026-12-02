@@ -3,7 +3,7 @@
 Terms in the order a reader meets them.
 
 - **Prompt hook**: the step that runs on each prompt and adds context. Claude Code runs it as `brain.js hook`.
-- **Rules graph**: the graph of rule notes (from rule files and memory). Built into `graph.json`. See `src/rules.js`.
+- **Rules graph**: the graph of rule notes (from rule files and memory). Built into `graph.json`. See `src/core/rules.js`.
 - **Rule**: one item of the rules graph: a bullet or a paragraph of a rule file or memory note.
 - **Rule file**: a file the host always loads, or a file a prompt may use: for example `CLAUDE.md`, `AGENTS.md`, `preferences.md`.
 - **Memory note**: a note in a project's `memory/` folder.
@@ -32,10 +32,10 @@ Terms in the order a reader meets them.
 - **Compaction**: when the host shortens the conversation. The seen list resets then.
 - **Prompt history**: the saved prompts, redacted, in `history/`. Used for "Similar earlier prompts".
 - **Similar earlier prompt**: a saved prompt whose meaning is close to the new prompt (score 0.60 or more).
-- **Keyword graph**: links between keywords of past prompts, in `src/graphdb.js`.
+- **Keyword graph**: links between keywords of past prompts, in `src/learn/graphdb.js`.
 - **Meaning model**: a small local model (`Xenova/all-MiniLM-L6-v2`) that turns text into numbers. Used for meaning search.
 - **Vector**: the numbers the meaning model gives for one text. Kept in `vectors.json` or `mk.db`.
-- **Words and synonyms**: the search without the meaning model. Synonyms come from `src/thesaurus.json` and the user's private thesaurus.
+- **Words and synonyms**: the search without the meaning model. Synonyms come from `src/core/thesaurus.json` and the user's private thesaurus.
 - **Data folder**: the folder with all gabriel state. `~/.gabriel` by default; the full order is in [01-architecture](../technical/01-architecture.md#data-flow).
 - **Host**: the tool that runs gabriel: `claude`, `codex`, `gemini`, `copilot` or `generic`.
 - **Host adapter**: the code in `src/hosts/` that reads a host's input and writes its output.

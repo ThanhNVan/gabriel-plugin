@@ -7,7 +7,7 @@ const { spawnSync, execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
-const RETRAIN = path.join(ROOT, 'src', 'retrain.js'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.js');
+const RETRAIN = path.join(ROOT, 'src', 'learn', 'retrain.js'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.js');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gabriel-workflow-'));
 const HOME = path.join(TMP, 'home');
@@ -250,7 +250,7 @@ try {
   });
 
   // 13
-  // Several pins (src/pin.js, plan Task 3). notes2 is a copy of notes with its own bikes.md text, so both sets answer PROMPT.
+  // Several pins (src/cli/pin.js, plan Task 3). notes2 is a copy of notes with its own bikes.md text, so both sets answer PROMPT.
   // (Identical text would be dropped by dedupe: the second block would vanish.) Runs after step 12.
   step('several pins: list, +add, dedupe, limit, unknown name, real question, both maps shown', () => {
     const NOTES2 = path.join(TMP, 'notes2');

@@ -48,7 +48,7 @@ After this step, ask only about installs, downloads, which graph passes to build
 
 ## 2. Graph
 
-1. Create the docs home manifest first: `require('<plugin>/src/manifest.js').open(<home>, { project, repo })`. From now on, add each file you create right after it is written (`manifest.add`).
+1. Create the docs home manifest first: `require('<plugin>/src/core/manifest.js').open(<home>, { project, repo })`. From now on, add each file you create right after it is written (`manifest.add`).
 2. On a new user, run `node "<plugin>/src/setup.js"` now and report it.
 3. Run `SKILL.md` step 2 with the answers from step 1. Graphify writes `<code folder>/graphify-out/` first; move it to `<home>/graphify-out/` and run its checks.
 4. Add `<home>/graphify-out/graph.json` and `GRAPH_REPORT.md` to the manifest as `generated`.
@@ -71,7 +71,7 @@ The AST graph misses links that need a compiler or a convention: events to handl
 6. Add each script to the manifest as `owned`. Write `technical/graph-passes.md`: one row for each pass with its link families, counts and command.
 7. Report suggestions you did not build: link families with a gap, and improvements found while you read the code. Put them in `technical/graph-passes.md` under "Next".
 
-Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/mk.js` names it (section 6).
+Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/map/mk.js` names it (section 6).
 
 ## 3. Coverage: everything in the graph
 

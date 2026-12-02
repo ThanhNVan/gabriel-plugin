@@ -8,7 +8,7 @@ const path = require('node:path');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tips-test-'));
 process.env.GABRIEL_DATA = DATA;
 delete process.env.BRAIN_DATA;
-const { TIPS, tipFor } = require('../src/tips.js');
+const { TIPS, tipFor } = require('../src/cli/tips.js');
 
 try {
   assert.strictEqual(tipFor('s1'), '', 'no projects.json yet (before setup): no tip');

@@ -1,5 +1,5 @@
 // Retrain one project's doc ranking. The new weights are kept only when they do not lower the strict score.
-//   node src/retrain.js [name] [--force]     (default: the default project; --force keeps the new weights even if strict falls)
+//   node src/learn/retrain.js [name] [--force]     (default: the default project; --force keeps the new weights even if strict falls)
 // 1. No eval-cases.json yet: write suggested cases (eval/suggest-cases.js) and stop. You review and save them, then run again.
 // 2. Rebuild the project's map (brain.js build-mk), score the current weights (eval-map), train new weights into a temp file (train-rank --out),
 //    score those (eval-map --rank). Copy them to the project's rank file only when the new strict count is not lower (--force: always).
@@ -8,9 +8,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const mk = require('./mk.js');
-const paths = require('./paths.js');
-const { getProject } = require('./projects.js');
+const mk = require('../map/mk.js');
+const paths = require('../core/paths.js');
+const { getProject } = require('../core/projects.js');
 
 // Keep the new weights? force (--force): keep them even when strict falls. No new score: keep the current weights.
 // No old score: keep the new weights. Otherwise keep them only when the new strict count is not lower.
@@ -34,7 +34,7 @@ if (!['linear', 'nn'].includes(model)) throw new Error('--model must be linear o
 const name = named ? process.argv[2] : mk.defaultProject();
 const P = getProject(name);
 if (!P) throw new Error('unknown project: ' + name);
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..', '..');
 const casesFile = path.join(paths.privateDir(name), 'eval-cases.json');
 const suggestFile = path.join(paths.privateDir(name), 'eval-cases.suggested.json');
 
@@ -75,7 +75,7 @@ const show = (label, s) => (s ? `${label}: strict ${s.n}/${s.t}` : `${label}: no
   const tmp = path.join(os.tmpdir(), `retrain-${kind}-${name}-${process.pid}.json`);
   try {
     const trainArgs = ['--project', name, '--kind', kind, '--model', model, '--out', tmp, ...(withMistakes ? ['--with-mistakes'] : [])];
-    const trained = await runNode('src/train-rank.js', trainArgs, 'training new weights', 3, 4);
+    const trained = await runNode('src/learn/train-rank.js', trainArgs, 'training new weights', 3, 4);
     if (!trained.ok && /needs the local meaning model/.test(trained.out)) {   // not a failure: no model installed, so nothing to train
       console.log(`meaning model is missing (train-rank needs it): no training; kept the current weights`); return;
     }

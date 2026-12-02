@@ -12,7 +12,7 @@ fs.mkdirSync(process.env.GABRIEL_DATA, { recursive: true });
 fs.mkdirSync(root, { recursive: true });
 fs.writeFileSync(path.join(root, 'notes.md'), '# Alpha\n\nAlpha service details.\n');
 fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [{ name: 'alpha', root }] }));
-const mk = require('../src/mk.js'), dq = require('../src/dq.js'), paths = require('../src/paths.js');
+const mk = require('../src/map/mk.js'), dq = require('../src/map/dq.js'), paths = require('../src/core/paths.js');
 const home = paths.rulesHome();
 const secret = 'sk-TESTONLY0123456789abcdefXYZ', prompt = `How do I use ${secret} with alpha?`;
 const check = (text) => { assert(!text.includes(secret)); assert(text.includes('[hidden]')); };

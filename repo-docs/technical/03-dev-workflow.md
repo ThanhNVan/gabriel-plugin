@@ -49,7 +49,7 @@ Keep the adapter fail open, as `brain.js` is: bad input gives no output, not an 
 
 ## Add a doc format
 
-Doc readers are in `src/extract.js`.
+Doc readers are in `src/map/extract.js`.
 
 1. Add the extension to `SUPPORTED`. For a big or data-only type, add it to `OPT_IN` instead. Opt-in types are read only when a project lists them in `extensions`.
 2. Add a `case` in the switch in `extractText`, or a reader function for a binary type. Return text with `#` heading lines, so `mk.js` `chunkDoc` can split it.
@@ -58,7 +58,7 @@ Doc readers are in `src/extract.js`.
 
 ## Add a tip
 
-Tips are the `TIPS` array in `src/tips.js`. Add one short plain string. `tipFor` gives one tip per session, in order, then starts again. The place is kept in `tip-index` in the data folder. Tips show in the user note only, never to the model. Check with `node test/test-tips.js`.
+Tips are the `TIPS` array in `src/cli/tips.js`. Add one short plain string. `tipFor` gives one tip per session, in order, then starts again. The place is kept in `tip-index` in the data folder. Tips show in the user note only, never to the model. Check with `node test/test-tips.js`.
 
 ## Release
 

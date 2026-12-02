@@ -1,7 +1,7 @@
 const path = require('path');
-const { dataDir } = require('./rules.js');
-const { writeVecIndex, readVecIndex } = require('./dq.js');
-const { embedModel } = require('./projects.js');
+const { dataDir } = require('../core/rules.js');
+const { writeVecIndex, readVecIndex } = require('../map/dq.js');
+const { embedModel } = require('../core/projects.js');
 
 const MEMORY_MIN_N = 2, MEMORY_SIM = 0.82, MEMORY_PASS = 0.92, MEMORY_W = 0.6, MEMORY_K = 3;
 const cache = new Map();
@@ -11,10 +11,10 @@ const indexFiles = (home, project) => {
 };
 
 async function buildMemory(home, project, { embed, minN = MEMORY_MIN_N } = {}) {   // minN: the replay eval teaches each prompt once, so it uses 1
-  const rows = require('./mk.js').listMistakes(home, { project, minN, limit: 100000 })
+  const rows = require('../map/mk.js').listMistakes(home, { project, minN, limit: 100000 })
     .filter((r) => Array.isArray(r.targets) && r.targets.length > 0 && String(r.prompt || '').trim());
   const prompts = rows.map((r) => r.prompt);
-  const makeEmbeddings = embed || await require('./embed.js').getEmbedder(false);
+  const makeEmbeddings = embed || await require('../core/embed.js').getEmbedder(false);
   if (!makeEmbeddings) throw new Error('the local meaning model is not installed');
   const vectors = [];
   for (let i = 0; i < prompts.length; i += 64) vectors.push(...await makeEmbeddings(prompts.slice(i, i + 64)));

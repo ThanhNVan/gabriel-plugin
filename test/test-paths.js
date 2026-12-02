@@ -9,8 +9,8 @@ process.env.USERPROFILE = tmpHome;
 const load = (env) => {
   for (const k of ['GABRIEL_DATA', 'BRAIN_DATA', 'BRAIN_HOME', 'GABRIEL_HOST', 'CODEX_HOME', 'GABRIEL_RULES_HOME']) delete process.env[k];
   Object.assign(process.env, env);
-  delete require.cache[require.resolve('../src/paths.js')];
-  return require('../src/paths.js');
+  delete require.cache[require.resolve('../src/core/paths.js')];
+  return require('../src/core/paths.js');
 };
 
 // 1: new install: no old folder, so the data folder is ~/.gabriel; the rules folder is ~/.claude

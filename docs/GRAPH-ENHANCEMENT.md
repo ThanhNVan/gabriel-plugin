@@ -135,7 +135,7 @@ Do not trust a pass because it added links. Measure it.
 
 ## 6. Tell gabriel about the new link types
 
-gabriel reads every link in `graph.json`, but it weights each link by its `relation`. The weights are in `REL` in `src/mk.js`. A relation that is not in `REL` gets 0.3.
+gabriel reads every link in `graph.json`, but it weights each link by its `relation`. The weights are in `REL` in `src/map/mk.js`. A relation that is not in `REL` gets 0.3.
 
 - Give a new relation weight 1 when it is a real step in the code flow, for example `sends_to_handler`, `handled_by`, `http_route` or `uses_dbset`.
 - Not in `REL` yet (so 0.3 today): `routes_to`, `opens_dialog`, `hosts_service`, `mapped_to_table`, `foreign_key_to`.

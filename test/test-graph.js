@@ -2,9 +2,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const { tempHome, runBrain } = require('./test-util.js');
-const history = require('../src/history.js');
-const { tokens } = require('../src/rules.js');
-const gdb = require('../src/graphdb.js');
+const history = require('../src/learn/history.js');
+const { tokens } = require('../src/core/rules.js');
+const gdb = require('../src/learn/graphdb.js');
 
 const home = tempHome('graph-test-');
 const add = (p) => history.append(home, p, 'X');

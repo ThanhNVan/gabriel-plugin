@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 
 const LEARNERS = {};
 
-function makeLinksLearner({ mk = require('../src/mk.js'), home = require('../src/rules.js').homeDir(), nodes = null, now = () => Date.now() } = {}) {
+function makeLinksLearner({ mk = require('../src/map/mk.js'), home = require('../src/core/rules.js').homeDir(), nodes = null, now = () => Date.now() } = {}) {
   let loadedNodes = nodes;
   return {
     init(ctx) {
@@ -32,15 +32,15 @@ function makeLinksLearner({ mk = require('../src/mk.js'), home = require('../src
 }
 LEARNERS.links = () => makeLinksLearner();
 // memory: the same lesson (touched() records the mistake), then refresh rebuilds the memory index from the mistakes table
-function makeMemoryLearner({ home = require('../src/rules.js').homeDir(), minN = 1, embed } = {}) {
+function makeMemoryLearner({ home = require('../src/core/rules.js').homeDir(), minN = 1, embed } = {}) {
   const links = makeLinksLearner({ home });
-  const rebuild = (ctx) => require('../src/memory.js').buildMemory(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
+  const rebuild = (ctx) => require('../src/learn/memory.js').buildMemory(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
   return { init: async (ctx) => { links.init(ctx); await rebuild(ctx); }, teach: (ctx, c, res) => links.teach(ctx, c, res), refresh: rebuild };
 }
 LEARNERS.memory = (o) => makeMemoryLearner(o);
-function makeDqLearner({ home = require('../src/rules.js').homeDir(), minN = 2, embed } = {}) {
+function makeDqLearner({ home = require('../src/core/rules.js').homeDir(), minN = 2, embed } = {}) {
   const links = makeLinksLearner({ home });
-  const rebuild = (ctx) => require('../src/dq.js').learnDq(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
+  const rebuild = (ctx) => require('../src/map/dq.js').learnDq(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
   return { init: async (ctx) => { links.init(ctx); await rebuild(ctx); }, teach: (ctx, c, res) => links.teach(ctx, c, res), refresh: rebuild };
 }
 LEARNERS.dq = (o) => makeDqLearner(o);
@@ -117,8 +117,8 @@ if (require.main === module) {
   (async () => {
     const args = process.argv.slice(2), has = (x) => args.includes(x), opt = (x) => { const i = args.indexOf(x); return i < 0 ? null : args[i + 1]; };
     if (!has('--child')) {
-      const project = opt('--project') || require('../src/mk.js').defaultProject();
-      const src = require('../src/paths.js').dataDir();
+      const project = opt('--project') || require('../src/map/mk.js').defaultProject();
+      const src = require('../src/core/paths.js').dataDir();
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gabriel-replay-'));
       const files = copyData(src, tmp, project);
       const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -132,13 +132,13 @@ if (require.main === module) {
       process.exitCode = changed ? 2 : (child.status == null ? 1 : child.status);
       return;
     }
-    const project = opt('--project') || require('../src/mk.js').defaultProject();
+    const project = opt('--project') || require('../src/map/mk.js').defaultProject();
     const evalMap = require('./eval-map.js');
     const casesFile = opt('--cases');
     const cases = require('./cases.js').loadCases(casesFile, { set: opt('--set'), half: opt('--half') });
-    const embed = has('--no-meaning') ? null : await require('../src/embed.js').getEmbedder(false);
+    const embed = has('--no-meaning') ? null : await require('../src/core/embed.js').getEmbedder(false);
     let rr = null, scorer = null;
-    if (has('--rerank')) { rr = require('../src/rerank.js'); scorer = await rr.getReranker(); }
+    if (has('--rerank')) { rr = require('../src/learn/rerank.js'); scorer = await rr.getReranker(); }
     const learnerNames = (opt('--learners') || '').split(',').filter(Boolean), learners = [];
     if (learnerNames.includes('links') && !has('--learn')) console.error('note: links needs --learn to have an effect');
     for (const name of learnerNames) {

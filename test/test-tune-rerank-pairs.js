@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert');
 const { rerankPairs, scenarioAnchors } = require('../src/tune/rerank-pairs.js');
-const { codeText } = require('../src/mk.js');
+const { codeText } = require('../src/map/mk.js');
 const { mulberry32 } = require('../src/tune/export-pairs.js');
 const R = (label, dir) => ({ label, file: `Services/X/X.Application/Commands/${dir}/${label}.cs` });
 const rows = [R('CreateCompanyCommandHandler', 'Company/Create'), R('UpdateCompanyCommandHandler', 'Company/Update'),

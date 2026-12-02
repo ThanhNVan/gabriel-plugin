@@ -1,10 +1,10 @@
 // Where things live. Code: the plugin folder (may be replaced on update). Data: one folder per user, never inside the plugin.
 // The rules folder depends on the host (claude, codex, gemini, generic); the data folder is shared by all hosts.
 const fs = require('fs'), os = require('os'), path = require('path');
-const hosts = require('./hosts/index.js');
+const hosts = require('../hosts/index.js');
 const NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const checkName = (n) => { if (!NAME.test(String(n))) throw new Error('bad project name: ' + n); return n; };
-const pluginRoot = () => path.resolve(__dirname, '..');
+const pluginRoot = () => path.resolve(__dirname, '..', '..');
 
 let chosen = null;   // set by setHost() from the --host flag; otherwise GABRIEL_HOST, otherwise claude
 const activeHost = () => chosen || process.env.GABRIEL_HOST || 'claude';

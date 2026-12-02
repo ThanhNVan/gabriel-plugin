@@ -1,5 +1,5 @@
 'use strict';
-// Tests for the meaning model choice (src/embed.js, src/projects.js embedModel): default, projects.json value,
+// Tests for the meaning model choice (src/core/embed.js, src/core/projects.js embedModel): default, projects.json value,
 // env override, a broken config (fails open), and a tuned model that is not on disk (words-only: getEmbedder gives null).
 // Temp data folder. Never downloads: the local/ ids are read from disk only.
 const assert = require('node:assert');
@@ -12,8 +12,8 @@ const DEFAULT = 'Xenova/all-MiniLM-L6-v2';
 delete process.env.GABRIEL_EMBED_MODEL;
 delete process.env.BRAIN_DATA;
 const ROOT = path.resolve(__dirname, '..');
-const { embedModel, DEFAULT_EMBED_MODEL } = require(path.join(ROOT, 'src', 'projects.js'));
-const embed = require(path.join(ROOT, 'src', 'embed.js'));
+const { embedModel, DEFAULT_EMBED_MODEL } = require(path.join(ROOT, 'src', 'core', 'projects.js'));
+const embed = require(path.join(ROOT, 'src', 'core', 'embed.js'));
 
 // a new temp data folder for each case, so the config cache never mixes two cases
 let n = 0;

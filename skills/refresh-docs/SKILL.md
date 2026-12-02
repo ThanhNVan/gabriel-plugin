@@ -8,7 +8,7 @@ argument-hint: "<doc set name> | <code folder> [docs folder]"
 Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/AGENT-GUIDE.md`: the rules, the finish checklist, and the known errors with their fixes.
 
 Arguments, either:
-- `<doc set name>` alone (for example `makillez`): run `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" mk-status all` and read that set's block. Its `graph <path>` is the path to `graph.json`, and its `@<commit>` gives the old commit. Read the set's entry in `projects.json` (find the file with `node -e "console.log(require('${CLAUDE_PLUGIN_ROOT}/src/paths.js').projectsFile())"`):
+- `<doc set name>` alone (for example `makillez`): run `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" mk-status all` and read that set's block. Its `graph <path>` is the path to `graph.json`, and its `@<commit>` gives the old commit. Read the set's entry in `projects.json` (find the file with `node -e "console.log(require('${CLAUDE_PLUGIN_ROOT}/src/core/paths.js').projectsFile())"`):
   - `repo` is the **code folder**. If `repoBase` is `src`, the graph paths are relative to `<repo>/src`, so graphify runs on `<repo>/src`.
   - The **graph folder** is the folder above `graphify-out` (the `graph` path without `graphify-out/graph.json`).
   - `root` is the **docs folder**.
@@ -69,7 +69,7 @@ For each updated doc:
 3. Ask the user one question with three choices:
    - a. Skip retrain.
    - b. Retrain and keep the new weights only if the strict score does not fall: `/gabriel:retrain <name>`.
-   - c. Retrain and replace the weights anyway, even if the strict score falls: `node "${CLAUDE_PLUGIN_ROOT}/src/retrain.js" <name> --force`.
+   - c. Retrain and replace the weights anyway, even if the strict score falls: `node "${CLAUDE_PLUGIN_ROOT}/src/learn/retrain.js" <name> --force`.
 
    Do what they pick. Before you ask, say:
    - If the update suggested new cases (`eval-cases.suggested.json`), say so first: retrain uses only the saved `eval-cases.json`, so new sections count once the user reviews and saves the cases.

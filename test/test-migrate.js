@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
-const { migrate, migrateSets, MOVES } = require('../src/migrate-data');
+const { migrate, migrateSets, MOVES } = require('../src/cli/migrate-data');
 
 // the target of rank.json comes from the move table in src, so no private folder name is written here
 const RANK_TO = MOVES.find(([from]) => from === 'rank.json')[1].replace('<p>', 'default');   // migrate() defaults to project 'default'
@@ -147,7 +147,7 @@ try {
   console.log('ok projects');
 
   // 7. CLI
-  const script = path.join(__dirname, '..', 'src', 'migrate-data.js');
+  const script = path.join(__dirname, '..', 'src', 'cli', 'migrate-data.js');
   const noArgs = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   assert.strictEqual(noArgs.status, 3);
   const cliTo = path.join(tmp, 'cli');

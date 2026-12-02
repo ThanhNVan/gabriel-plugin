@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const mk = require('../src/mk.js');
+const mk = require('../src/map/mk.js');
 
 async function main() {
   const only = process.argv[2];

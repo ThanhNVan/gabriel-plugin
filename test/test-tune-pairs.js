@@ -31,7 +31,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, projects: [{ name: 'demo', root: DOCS, layout: 'all-md', graph: null }] }));
 
     // the map (no meaning numbers: noEmbed), then the eval cases: one per section
-    const mk = require(path.join(ROOT, 'src', 'mk.js'));
+    const mk = require(path.join(ROOT, 'src', 'map', 'mk.js'));
     await mk.build(undefined, { project: 'demo', noEmbed: true });
     const cases = [];
     for (let i = 0; i < NF; i++) for (let k = 1; k <= NS; k++) {
@@ -91,7 +91,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
     // 4: code pairs (src/tune/code-pairs.js): anchors from code names, positive = codeText(label, file)
     const { codePairs } = require(path.join(ROOT, 'src', 'tune', 'code-pairs.js'));
-    const { codeText } = require(path.join(ROOT, 'src', 'mk.js'));
+    const { codeText } = require(path.join(ROOT, 'src', 'map', 'mk.js'));
     const DEL = { label: 'DeleteProjectCommandHandler', file: 'Services/Vessels/Vessels.Application/Commands/Project/Delete/DeleteProjectCommandHandler.cs' };
     const EVT = { label: 'OnVesselCreated', file: 'Services/Vessels/Vessels.Application/Events/OnVesselCreated.cs' };
     const REPO = { label: 'CompanyRepository', file: 'Services/Companies/Companies.Infrastructure/Repositories/CompanyRepository.cs' };
@@ -242,7 +242,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     console.log('  ok: --sda: one doc-comment anchor kept; name and word-count cases dropped; off gives 0');
 
     // 8: --llm-q: questions in <privateDir>/code-questions.json become train pairs (kind 'llm-q'); an eval question is dropped
-    const { richText } = require(path.join(ROOT, 'src', 'mk.js'));
+    const { richText } = require(path.join(ROOT, 'src', 'map', 'mk.js'));
     fs.mkdirSync(path.join(DATA, 'private', 'sda'), { recursive: true });
     fs.writeFileSync(path.join(DATA, 'private', 'sda', 'code-questions.json'), JSON.stringify({
       OrderLineSaver: ['how are order lines saved?', 'WHAT DOES FILE 0 SAY IN PART 1?'],

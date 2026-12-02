@@ -11,7 +11,7 @@ fs.mkdirSync(process.env.GABRIEL_DATA, { recursive: true });
 fs.mkdirSync(path.join(root, 'guide'), { recursive: true });
 fs.writeFileSync(path.join(root, 'guide', 'notes.md'), '# Alpha\n\nAlpha service details and troubleshooting.\n');
 fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [{ name: 'alpha', root }] }));
-const mk = require('../src/mk.js');
+const mk = require('../src/map/mk.js');
 
 async function main() {
     await mk.build(home, { root, noEmbed: true });
@@ -50,7 +50,7 @@ async function main() {
     for (const project of ['alpha', 'beta']) for (let i = 0; i < 2; i++) mk.recordMistake(db, { project, session: `${project}-${i}`, prompt: `question ${i}`, file: `${i}`, kind: 'doc', targets: [], shown: [] });
     db.prepare("INSERT OR REPLACE INTO last(session,t,seeds,done,project,prompt,printed) VALUES(?,?,?,?,?,?,?)").run('forget', Date.now(), '[]', '[]', 'alpha', 'prompt', '[]');
     db.close();
-    const paths = require('../src/paths.js'), projects = require('../src/projects.js');
+    const paths = require('../src/core/paths.js'), projects = require('../src/core/projects.js');
     const dir = paths.privateDir('alpha'); fs.mkdirSync(dir, { recursive: true });
     const learned = path.join(dir, 'learned-doc-questions.json'); fs.writeFileSync(learned, '{}');
     fs.writeFileSync(bin, 'stale');

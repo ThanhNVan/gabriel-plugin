@@ -2,8 +2,8 @@
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
-const mk = require('../mk.js'), paths = require('../paths.js'), repo = require('../repo.js');
-const { getProject } = require('../projects.js');
+const mk = require('../map/mk.js'), paths = require('../core/paths.js'), repo = require('../map/repo.js');
+const { getProject } = require('../core/projects.js');
 
 const INSTRUCTION = 'For each class or method below, write 1-2 plain sentences: what it does and when it runs, in business words (the user action or situation), plus key rules or failure cases. Start with the area (e.g. "Purchase orders:"). Do not repeat the name. Do not comment on bugs, code quality or wrong messages. Output only JSON: {"<Name>": "<description>", ...}';
 const QUESTION_INSTRUCTION = 'For each class or method below, write 3 short questions a developer would ask that this code answers, in business words (the user action or situation). Do not use the class or method name. Output only JSON: {"<Name>": ["<question>", "<question>", "<question>"], ...}';

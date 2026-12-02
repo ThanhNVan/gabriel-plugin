@@ -15,10 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { spawnSync } = require('child_process');
-const paths = require('../paths.js');
-const mk = require('../mk.js');
-const { writeAtomic } = require('../rules.js');
-const { loadProjects } = require('../projects.js');
+const paths = require('../core/paths.js');
+const mk = require('../map/mk.js');
+const { writeAtomic } = require('../core/rules.js');
+const { loadProjects } = require('../core/projects.js');
 const { exportPairs, CODE_CASE_FILES } = require('./export-pairs.js');
 
 const SRC = path.resolve(__dirname, '..');                  // src/

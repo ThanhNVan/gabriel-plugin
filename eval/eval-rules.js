@@ -6,12 +6,12 @@
 const fs = require('fs');
 const path = require('path');
 const brain = require('../src/brain.js');
-const home = require('../src/paths.js').rulesHome();
-const mk = require('../src/mk.js');
+const home = require('../src/core/paths.js').rulesHome();
+const mk = require('../src/map/mk.js');
 // cases that name the owner's own rules live in a private file (not in this repo); see the header
 
 // private cases: the owner's own rule texts, read at run time from the private data folder when present
-const PRIVATE_CASES = path.join(require('../src/paths.js').privateDir(mk.defaultProject()), 'rules-eval-cases.json');
+const PRIVATE_CASES = path.join(require('../src/core/paths.js').privateDir(mk.defaultProject()), 'rules-eval-cases.json');
 const privateCases = () => (fs.existsSync(PRIVATE_CASES) ? JSON.parse(fs.readFileSync(PRIVATE_CASES, 'utf8')) : []);
 
 const CASES = [
@@ -88,14 +88,14 @@ const CASES = [
 (async () => {
   let fail = 0, total = 0, rules = 0, known = 0, fixed = 0, skipped = 0;
   // rank() drops inContext nodes (Claude has them already): when every rule is in context, the hook injects none, so there is nothing to score
-  const injectable = require('../src/rules.js').fresh(home).nodes.some((n) => !n.inContext);
+  const injectable = require('../src/core/rules.js').fresh(home).nodes.some((n) => !n.inContext);
   if (!injectable) console.log('SKIP  rule cases: all rules are in context (CLAUDE.md and its imports), the hook injects none');
   for (const c of [...CASES, ...privateCases()]) {
     let ok = true, why = '';
     if (!c.nomap && !injectable) { skipped++; continue; }
     if (c.nomap) { // the map is checked alone: the rules may still match
       const { pv } = await brain.searchFull(home, c.p);   // the hook gives the map the prompt's meaning vector too
-      const m = require('../src/mk.js').searchAll(home, c.p, { pv, learn: false });
+      const m = require('../src/map/mk.js').searchAll(home, c.p, { pv, learn: false });
       if (m) { ok = false; why = `map shown: ${m.project}, best ${m.best.toFixed(3)}`; }
       console.log(`${ok ? 'OK  ' : 'FAIL'}  map    "${c.p}"${why ? '  <- ' + why : ''}`);
       total++; if (!ok) fail++;

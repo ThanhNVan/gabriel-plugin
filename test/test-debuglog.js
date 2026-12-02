@@ -6,7 +6,7 @@ const path = require('node:path');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'dbg-test-'));
 process.env.GABRIEL_DATA = DATA;
 delete process.env.BRAIN_DATA;
-const { debug } = require('../src/debuglog.js');
+const { debug } = require('../src/core/debuglog.js');
 const file = path.join(DATA, 'debug.log');
 try {
   delete process.env.GABRIEL_DEBUG;

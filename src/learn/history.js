@@ -5,7 +5,7 @@ const path = require('path');
 
 const MAX_SAVED = 8000; // characters kept per prompt
 const HIST_GATE = 0.60; // measured on 52 prompt pairs: unrelated prompts score up to 0.45, same-topic questions up to 0.61, paraphrases 0.57-0.97 (median 0.85)
-const dir = (home) => path.join(require('./rules.js').dataDir(home), 'history');
+const dir = (home) => path.join(require('../core/rules.js').dataDir(home), 'history');
 const machineId = () => {
   const raw = process.env.BRAIN_MACHINE !== undefined ? process.env.BRAIN_MACHINE : os.hostname();
   const normalized = raw.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '');
@@ -18,7 +18,7 @@ function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
-  require('./paths.js').moveIntoPlace(tmp, file);
+  require('../core/paths.js').moveIntoPlace(tmp, file);
 }
 
 function redact(text) {

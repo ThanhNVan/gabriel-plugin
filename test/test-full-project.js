@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const manifest = require('../src/manifest.js');
+const manifest = require('../src/core/manifest.js');
 const root = path.resolve(__dirname, '..');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'full project '));
 // Run the generator with isolated folders.

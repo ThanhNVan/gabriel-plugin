@@ -75,7 +75,7 @@ try {
   assert.match(run(['check', '--repo', excludeRepo, '--home', excludeHome, '--exclude', 'other/*']).stdout, /missing-file: gen\/x\.js/);
   const manifestHome = path.join(ROOT, 'manifest-home');
   assert.equal(run(['build', emptyGraph, '--repo', repo, '--home', manifestHome, '--manifest']).status, 0);
-  const manifest = require('../src/manifest.js');
+  const manifest = require('../src/core/manifest.js');
   const generatedCoverage = path.join(manifestHome, 'docs', 'coverage.json');
   write(generatedCoverage, 'edited');
   assert.equal(manifest.owns(manifestHome, generatedCoverage), true);

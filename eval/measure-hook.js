@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const paths = require('../src/paths.js');
-const mk = require('../src/mk.js');
+const paths = require('../src/core/paths.js');
+const mk = require('../src/map/mk.js');
 const SRC = path.join(__dirname, '..', 'src');
 
 const GENERIC = [

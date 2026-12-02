@@ -10,12 +10,12 @@ Setup, in `src/setup.js` `run()`:
 
 1. **Node version.** Node 22.5 or newer is needed. Otherwise setup stops.
 2. **Packages.** `npm ci --omit=dev` in the plugin folder. Skipped when the pinned `@huggingface/transformers` is already installed.
-3. **Data folder.** Creates `docs/`, `docs/stack/`, `sets/` and `models/` under the data folder (`src/paths.js` `dataDir`).
+3. **Data folder.** Creates `docs/`, `docs/stack/`, `sets/` and `models/` under the data folder (`src/core/paths.js` `dataDir`).
 4. **Starter file.** When there is no doc set, writes `docs/README.md` with the next steps. It is a file, so it does not become a doc set.
 5. **Meaning model.** `fetchModel()` downloads `Xenova/all-MiniLM-L6-v2` (about 23 MB) into `models/`. Skipped with `--skip-model`. See [R30](../02-business-rules.md#r30-nothing-leaves-the-machine-after-setup).
-6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/migrate-data.js` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
-7. **Rules graph.** `src/brain.js build` writes the rules graph (`src/rules.js` `build()`).
-8. **Doc maps.** `src/brain.js build-mk <name>` for each doc set (`src/mk.js` `build()`).
+6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/cli/migrate-data.js` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
+7. **Rules graph.** `src/brain.js build` writes the rules graph (`src/core/rules.js` `build()`).
+8. **Doc maps.** `src/brain.js build-mk <name>` for each doc set (`src/map/mk.js` `build()`).
 9. **Tests.** `npm test`. A failure is printed and setup goes on.
 10. **Summary.** Data folder, doc sets and doc counts, and a note about the graphify skill.
 

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { build, rank } = require('../src/rules.js');
+const { build, rank } = require('../src/core/rules.js');
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-always-'));
 try {

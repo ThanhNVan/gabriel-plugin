@@ -134,7 +134,7 @@ function runStreamed(args) {
       assert.ok(fs.existsSync(path.join(MODEL_DIR, 'onnx', 'model_quantized.onnx')), 'tuned model file exists');
       console.log(`  ok: projects.json embedModel is ${TUNED}, model file exists`);
 
-      const { getEmbedder } = require(path.join(ROOT, 'src', 'embed.js'));
+      const { getEmbedder } = require(path.join(ROOT, 'src', 'core', 'embed.js'));
       const emb = await getEmbedder(false, TUNED);
       assert.ok(emb, 'the tuned model loads');
       const [vec] = await emb(['hello']);

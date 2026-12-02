@@ -1,6 +1,6 @@
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-')); delete process.env.BRAIN_DATA; process.env.GABRIEL_DATA = dir;
-const P = () => { for (const m of ['../src/paths.js', '../src/projects.js']) delete require.cache[require.resolve(m)]; return require('../src/projects.js'); };
+const P = () => { for (const m of ['../src/core/paths.js', '../src/core/projects.js']) delete require.cache[require.resolve(m)]; return require('../src/core/projects.js'); };
 const W = (j) => fs.writeFileSync(path.join(dir, 'projects.json'), JSON.stringify(j));
 // 1: no file -> one project per folder under docs/, defaults applied, no legacy tag, default rule files
 fs.mkdirSync(path.join(dir, 'docs', 'recipes'), { recursive: true });

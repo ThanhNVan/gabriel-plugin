@@ -24,8 +24,8 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({
     { id: 'b', label: 'InvoiceWriter', source_file: 'Services/Billing/InvoiceWriter.cs', source_location: 'L9', community: 2, community_name: 'Billing' },
   ], links: [{ source: 'h', target: 'r', relation: 'calls', confidence_score: 1 }], built_at_commit: 'abc12345def',
 }));
-const mk = require('../src/mk.js');
-const { rerankCode, rerankPool, richText } = require('../src/rerank.js');
+const mk = require('../src/map/mk.js');
+const { rerankCode, rerankPool, richText } = require('../src/learn/rerank.js');
 
 async function main() {
   await mk.build(home, { root, noEmbed: true });
@@ -38,7 +38,7 @@ async function main() {
   await rerankPool({ pool, project: 'alpha' }, q, async (_q, texts) => { scored = texts; return texts.map(() => 1); });
   assert.equal(scored.length, 20);
   assert.deepEqual(scored, pool.slice(0, 20).map((item) => richText(item.label, item.file, 'alpha')));
-  const trainingSource = fs.readFileSync(path.join(__dirname, '../src/train-rank.js'), 'utf8');
+  const trainingSource = fs.readFileSync(path.join(__dirname, '../src/learn/train-rank.js'), 'utf8');
   assert(trainingSource.includes('rerankPool('));
   assert(!trainingSource.includes('rerankCode('));
   const trace = {};

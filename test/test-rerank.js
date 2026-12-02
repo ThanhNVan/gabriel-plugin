@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert');
-const { rerankCode, rerankMap } = require('../src/rerank.js');
+const { rerankCode, rerankMap } = require('../src/learn/rerank.js');
 (async () => {
   const n = (label) => ({ label, file: `src/${label}.cs` });
   const res = { code: [{ a: 1, n: n('Alpha') }, { a: 0.9, n: n('Beta') }], pool: ['Alpha', 'Beta', 'Gamma', 'Delta'].map((l) => ({ ...n(l), a: 0 })) };
@@ -23,7 +23,7 @@ const { rerankCode, rerankMap } = require('../src/rerank.js');
   const dupIn = { code: [{ a: 1, n: n('Alpha') }, { a: 0, n: n('Gamma'), chain: true }], pool: res.pool };
   const dupOut = (await rerankCode(dupIn, 'where is gamma', score, { max: 2 })).code.map((c) => c.n.label);
   assert.strictEqual(dupOut.filter((l) => l === 'Gamma').length, 1, 'no label twice: ' + dupOut);
-  const { getReranker, rerankModel } = require('../src/rerank.js');
+  const { getReranker, rerankModel } = require('../src/learn/rerank.js');
   const tmp = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'rerank-'));
   assert.strictEqual(await getReranker('local/none-such', tmp), null, 'missing model folder gives null');
   process.env.GABRIEL_RERANK_MODEL = '';
@@ -39,8 +39,8 @@ const { rerankCode, rerankMap } = require('../src/rerank.js');
   fs.writeFileSync(pth.join(repo, 'src', 'foo.ts'), ['import x from "y";', '', 'export class FooService {', '  constructor() {}', '  bar(a: number) {', '    const total = a * 2;', '    return total;', '  }', '}', ''].join('\n'));
   fs.writeFileSync(pth.join(repo, 'src', 'short.ts'), ['export class Short {', 'h1', '', 'h2', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', '}', ''].join('\n'));
   fs.writeFileSync(pth.join(repo, 'src', 'long.ts'), ['export class LongOne {', ...Array.from({ length: 12 }, () => 'w'.repeat(100)), '}', ''].join('\n'));
-  const { richText } = require('../src/rerank.js');
-  const { codeText, resetCodeDesc } = require('../src/mk.js');
+  const { richText } = require('../src/learn/rerank.js');
+  const { codeText, resetCodeDesc } = require('../src/map/mk.js');
   const base = codeText('FooService', 'src/foo.ts');
   const rich = richText('FooService', 'src/foo.ts', 'demo');
   const descDir = pth.join(dataDir, 'private', 'demo');

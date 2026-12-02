@@ -126,5 +126,5 @@ A run refuses to start while `projects.json` still sets `embedModel`. Run `--rol
 ## Limits
 
 - The training step learns from your eval questions and your class names. Write the questions in your own words.
-- The doc vectors in the map use the full chunk text. The training pairs use the first 300 characters (`embedText()` in `src/embed.js`). A small mismatch.
+- The doc vectors in the map use the full chunk text. The training pairs use the first 300 characters (`embedText()` in `src/core/embed.js`). A small mismatch.
 - Training on a CPU can take a long time. The CPU torch build in "What you need" has no GPU support. The time depends on the number of pairs and your CPU.

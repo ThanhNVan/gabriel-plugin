@@ -19,7 +19,7 @@ fs.writeFileSync(path.join(root, 'technical-docs', 'for-dev', '01-orders.md'),
   '# Orders\n\n## Order handler\n\nThe order handler saves an order for billing.\n');
 fs.writeFileSync(path.join(root, 'technical-docs', 'for-dev', '02-filler.md'),
   '# Filler\n\n' + Array.from({ length: 120 }, (_, i) => `Filler note ${i} about subject${i} and gadget${i}.\n`).join('\n'));
-const mk = require('../src/mk.js');
+const mk = require('../src/map/mk.js');
 
 function lock(ms) {
   const script = "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('BEGIN EXCLUSIVE'); console.log('LOCKED'); setTimeout(() => { db.exec('COMMIT'); db.close(); }, Number(process.argv[2]));";

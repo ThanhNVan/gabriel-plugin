@@ -6,13 +6,13 @@
 //   node src/tune/real-pairs.js --out <dir> [--negs 7] [--projects a,b] [--rich]   (writes <dir>/pairs.real.jsonl)
 const fs = require('fs');
 const path = require('path');
-const mk = require('../mk.js');
-const paths = require('../paths.js');
-const rules = require('../rules.js');
-const { loadProjects } = require('../projects.js');
-const { getEmbedder } = require('../embed.js');
+const mk = require('../map/mk.js');
+const paths = require('../core/paths.js');
+const rules = require('../core/rules.js');
+const { loadProjects } = require('../core/projects.js');
+const { getEmbedder } = require('../core/embed.js');
 const { codeText } = mk;
-const { richText } = require('../rerank.js');
+const { richText } = require('../learn/rerank.js');
 
 const CASES = 'rerank-train-cases.json';
 const casesFile = (name) => path.join(paths.privateDir(name), CASES);

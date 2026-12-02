@@ -2,12 +2,12 @@
 // Meaning: an optional local reranker. It scores (question, code text) pairs and keeps the best pool items. Off unless a model is set. Never throws.
 const fs = require('fs');
 const path = require('path');
-const paths = require('./paths.js');
-const { rerankModel, getProject } = require('./projects.js');
-const mk = require('./mk.js');
+const paths = require('../core/paths.js');
+const { rerankModel, getProject } = require('../core/projects.js');
+const mk = require('../map/mk.js');
 const { codeText, richText } = mk;
-const { withTimeout } = require('./embed.js');
-const { exactLines } = require('./repo.js');
+const { withTimeout } = require('../core/embed.js');
+const { exactLines } = require('../map/repo.js');
 
 const envNumber = (name, fallback) => process.env[name] === undefined || Number.isNaN(Number(process.env[name])) ? fallback : Number(process.env[name]);
 const TRIM_FLOOR = envNumber('GABRIEL_TRIM_FLOOR', -Infinity);

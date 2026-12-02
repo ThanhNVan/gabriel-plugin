@@ -31,7 +31,7 @@ delete process.env.BRAIN_DATA; delete process.env.GABRIEL_EMBED_MODEL;
     assert.ok(fs.existsSync(path.join(DATA, 'models', 'local', 'gabriel-tuned', 'onnx', 'model_quantized.onnx')));
     console.log('  ok: kept: embedModel set, model copied into the data folder, projects unchanged');
 
-    const { getEmbedder } = require('../src/embed.js');
+    const { getEmbedder } = require('../src/core/embed.js');
     const emb = await getEmbedder(false, 'local/gabriel-tuned');
     assert.ok(emb, 'the kept model loads from disk');
     const [vec] = await emb(['hello']);

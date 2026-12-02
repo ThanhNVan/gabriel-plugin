@@ -73,7 +73,7 @@ Run `node eval/eval-map.js --project <name>`. It runs every case and prints a su
 
 ## Train the doc ranking
 
-Run `node src/train-rank.js --project <name>` for the honest check. It prints the leave-one-area-out score.
+Run `node src/learn/train-rank.js --project <name>` for the honest check. It prints the leave-one-area-out score.
 
 - `--write` writes the project's rank file.
 - `--out <file>` writes another file instead.
@@ -86,7 +86,7 @@ Training needs the local meaning model. Without it, the script stops with a mess
 
 ## Retrain: keep the better weights
 
-Run `node src/retrain.js <name>`. It does these steps:
+Run `node src/learn/retrain.js <name>`. It does these steps:
 
 1. Rebuilds the map.
 2. Scores the current weights.
@@ -94,7 +94,7 @@ Run `node src/retrain.js <name>`. It does these steps:
 4. Scores the new weights.
 5. Keeps the new weights only when the strict count is not lower. No name means the default doc set. The old file is saved as `rank.prev.json` next to it. To go back, copy `rank.prev.json` over `rank.json`. If the new strict count is missing, the current weights stay. If only the old count is missing, the new weights are kept.
 
-With `--force` (`node src/retrain.js <name> --force`), the run keeps the new weights even when the strict count falls. It prints a line saying so, and saves the old file as `rank.prev.json`.
+With `--force` (`node src/learn/retrain.js <name> --force`), the run keeps the new weights even when the strict count falls. It prints a line saying so, and saves the old file as `rank.prev.json`.
 
 It prints both scores. If there are no cases yet, it writes suggestions and stops.
 

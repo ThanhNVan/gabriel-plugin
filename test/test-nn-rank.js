@@ -3,7 +3,7 @@
 const assert = require('assert');
 const {
   createNet, forward, groupLoss, trainNet, scoreNet, toJSON, fromJSON, l2Grad,
-} = require('../src/nn-rank.js');
+} = require('../src/learn/nn-rank.js');
 
 function close(actual, expected, message) {
   const error = Math.abs(actual - expected);
@@ -97,8 +97,8 @@ const os = require('node:os');
 const path = require('node:path');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-rank-'));
 process.env.GABRIEL_DATA = data;
-const mk = require('../src/mk.js');
-const rerank = require('../src/rerank.js');
+const mk = require('../src/map/mk.js');
+const rerank = require('../src/learn/rerank.js');
 const docNames = ['activation', 'words', 'heading words', 'meaning', 'heading meaning', 'word coverage', 'heading coverage', 'file size', 'first chunk of file', 'depth', 'meaning vs best', 'heading meaning vs best', 'coverage vs best', 'findings or backlog doc', 'non-developer or README', 'best meaning in section', 'query share of chunk', 'file best meaning vs best', 'file word share', 'problem question and findings doc', 'core doc', 'question meaning', 'question meaning vs best'];
 const codeNames = mk.CODE_NAMES;
 const linearFile = path.join(data, 'linear.json');

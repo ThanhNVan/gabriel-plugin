@@ -49,7 +49,7 @@ const outside = (out, msg) => assert.ok(out.includes(msg), `expected "${msg}" in
 
 // 1: insidePluginCache true
 block('1 insidePluginCache true cases', () => {
-  const { insidePluginCache } = require('../src/paths.js');
+  const { insidePluginCache } = require('../src/core/paths.js');
   const base = path.join(tmp, '.claude', 'plugins', 'cache', 'x');
   assert.strictEqual(insidePluginCache(base + path.sep), true, 'trailing slash');
   const rel = path.relative(process.cwd(), base);
@@ -67,7 +67,7 @@ block('1 insidePluginCache true cases', () => {
 
 // 2: insidePluginCache false cases
 block('2 insidePluginCache false cases', () => {
-  const { insidePluginCache } = require('../src/paths.js');
+  const { insidePluginCache } = require('../src/core/paths.js');
   assert.strictEqual(insidePluginCache(path.join(tmp, '.claude', 'plugins')), false, '.claude/plugins itself');
   assert.strictEqual(insidePluginCache(path.join(tmp, '.claude', 'plugins', 'cache-old', 'x')), false, 'cache-old');
   assert.strictEqual(insidePluginCache(path.join(tmp, 'claude', 'plugins', 'cache', 'x')), false, 'no dot before claude');

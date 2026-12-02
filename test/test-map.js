@@ -16,7 +16,7 @@ fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stri
   { name: 'beta', label: 'Beta', root: root2, graph: 'graphify-out/graph.json', prior: 0, learn: false, aliases: ['beta'] },
   { name: 'ref', label: 'Ref docs', root: path.join(tmp, 'ref'), fallback: true },
 ] }));
-const mk = require('../src/mk.js');
+const mk = require('../src/map/mk.js');
 
 // Naming: the longer alias wins when a shorter one sits inside it ("gabriel" in "gabriel-dev").
 {
@@ -413,7 +413,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     assert.strictEqual(mk.stale(home), true, 'a changed doc must make the map stale');
     assert.strictEqual(fixOf('Alpha'), '  fix: /gabriel:update', 'a stale set gets the update fix');
 
-    // exact lines (src/repo.js wired into search and format): a set with a repo folder shows the line on disk; no repo, or a folder that is gone, shows the old text
+    // exact lines (src/map/repo.js wired into search and format): a set with a repo folder shows the line on disk; no repo, or a folder that is gone, shows the old text
     {
       const projFile = path.join(process.env.GABRIEL_DATA, 'projects.json'), projJson = fs.readFileSync(projFile, 'utf8');
       const repo = path.join(tmp, 'alpha-repo');
@@ -586,13 +586,13 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       assert.strictEqual(mk.search(f1.h, 'quux zephyr unrelated', { ...baseOpts, codeVec: true }), null, 'code meaning alone does not pass the gate');
       // Code question index (dqc.<project>.bin, kind 'code'): a question vector equal to the prompt adds a class the words do not find.
       {
-        const dq = require('../src/dq.js');
+        const dq = require('../src/map/dq.js');
         const fq = fixtureHome('codeq', [...nodes9, n9('r0', 'RetryPolicyHandler', 'Services/Widgets/RetryPolicyHandler.cs')], []);
         await mk.build(fq.h, { root: fq.r, project: 'beta', noEmbed: true });
-        const qdir = require('../src/rules.js').dataDir(fq.h);
+        const qdir = require('../src/core/rules.js').dataDir(fq.h);
         fs.mkdirSync(qdir, { recursive: true });
         fs.writeFileSync(path.join(qdir, 'dqc.beta.bin'), Buffer.from(Float32Array.from(pv9).buffer));
-        fs.writeFileSync(path.join(qdir, 'dqc.beta.idx.json'), JSON.stringify({ keys: ['RetryPolicyHandler'], dim: 4, model: require('../src/projects.js').embedModel() }));
+        fs.writeFileSync(path.join(qdir, 'dqc.beta.idx.json'), JSON.stringify({ keys: ['RetryPolicyHandler'], dim: 4, model: require('../src/core/projects.js').embedModel() }));
         assert.ok(dq.load(fq.h, 'beta', 'code') && !dq.load(fq.h, 'beta'), 'the code index is separate from the doc index');
         const qOff = mk.search(fq.h, q9, { ...baseOpts, codeVec: false }), qOn = mk.search(fq.h, q9, { ...baseOpts, codeVec: true });
         const qZero = mk.search(fq.h, q9, { ...baseOpts, codeVec: true, codeQWeight: 0 });
@@ -638,7 +638,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
         const seen = [];
         const fake = async (texts) => { seen.push(...texts); return texts.map(() => [1, 0, 0, 0]); };
         await mk.build(homeG, { root: rootG, project: 'gamma', embed: fake });
-        const { richText } = require('../src/mk.js');
+        const { richText } = require('../src/map/mk.js');
         const want = richText('OrderHandler', 'Services/Shop/OrderHandler.cs', 'gamma');
         assert.ok(want.includes('SaveOrder'), 'richText reads the body from the repo');
         assert.ok(seen.includes(want), 'build embeds richText for the class name, not only codeText');

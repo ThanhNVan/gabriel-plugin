@@ -4,7 +4,7 @@
 // Pin file: one name per line.
 const fs = require('fs');
 const path = require('path');
-const { dataDir } = require('./rules.js');
+const { dataDir } = require('../core/rules.js');
 
 const ID = /^[\w-]+$/;
 const WORD = /^\+?[\w-]+$/;

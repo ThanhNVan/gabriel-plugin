@@ -23,7 +23,7 @@ const writeFiles = (dir, files) => {
 
 // 0: insidePluginCache: any .claude/plugins/cache is a refused home; a git clone of the plugin and siblings are not
 {
-  const { insidePluginCache } = require('../src/paths.js');
+  const { insidePluginCache } = require('../src/core/paths.js');
   assert.strictEqual(insidePluginCache(path.join(ROOT, 'repo-docs')), false, 'a git clone of the plugin (dev repo, Codex or Gemini install) is not replaced on update');
   assert.strictEqual(insidePluginCache(path.join(os.homedir(), '.claude', 'plugins', 'cache', 'gabriel', '0.3.0', 'd')), true);
   assert.strictEqual(insidePluginCache(path.join(os.homedir(), '.claude', 'plugins', 'cache-old', 'd')), false);
@@ -34,7 +34,7 @@ const writeFiles = (dir, files) => {
 
 // 0b: moveIntoPlace retries a rename that Windows refuses for a moment (antivirus or indexer lock), then gives up cleanly
 {
-  const { moveIntoPlace } = require('../src/paths.js');
+  const { moveIntoPlace } = require('../src/core/paths.js');
   const real = fs.renameSync;
   const dst = path.join(tmp, 'locked.json'), src = dst + '.tmp';
   let calls = 0;

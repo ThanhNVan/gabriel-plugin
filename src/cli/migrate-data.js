@@ -1,9 +1,9 @@
 // Copies old brain data into the new data folder. Copies and checks, never deletes or changes the source.
-// Usage: node src/migrate-data.js --from <old brain folder> [--to <dir>] [--dry-run] [--project <name>] [--projects <file>] [--thesaurus <file>]
+// Usage: node src/cli/migrate-data.js --from <old brain folder> [--to <dir>] [--dry-run] [--project <name>] [--projects <file>] [--thesaurus <file>]
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dataDir, checkName, renameWithRetry } = require('./paths');
+const { dataDir, checkName, renameWithRetry } = require('../core/paths');
 
 // [source under the old brain folder, target under the new data folder]; <p> = the project the old data belongs to (--project)
 const MOVES = [
@@ -175,7 +175,7 @@ if (require.main === module) {
   const thesaurus = opt('--thesaurus');
   const project = opt('--project') || 'default';
   const dryRun = args.includes('--dry-run');
-  const usage = 'usage: node src/migrate-data.js --from <old brain folder> [--to <dir>] [--dry-run] [--project <name>] [--projects <file>] [--thesaurus <file>]';
+  const usage = 'usage: node src/cli/migrate-data.js --from <old brain folder> [--to <dir>] [--dry-run] [--project <name>] [--projects <file>] [--thesaurus <file>]';
 
   if (!from || !fs.existsSync(from) || (projects && !fs.existsSync(projects)) || (thesaurus && !fs.existsSync(thesaurus))) {
     console.error(usage);

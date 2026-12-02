@@ -23,7 +23,7 @@ try {
   // the meaning model lives in the data folder: link the owner's model folder into the temp data folder when it is installed
   const outerData = process.env.GABRIEL_DATA || process.env.BRAIN_DATA || path.join(os.homedir(), '.claude', 'gabriel-data');
   if (fs.existsSync(path.join(outerData, 'models'))) fs.symlinkSync(path.join(outerData, 'models'), path.join(DATA, 'models'), 'junction');
-  const hasModel = node(['-e', `require(${JSON.stringify(path.join(ROOT, 'src', 'embed.js'))}).getEmbedder(false).then((e) => { process.stdout.write(e ? 'yes' : 'no'); process.exit(0); })`]).stdout === 'yes';
+  const hasModel = node(['-e', `require(${JSON.stringify(path.join(ROOT, 'src', 'core', 'embed.js'))}).getEmbedder(false).then((e) => { process.stdout.write(e ? 'yes' : 'no'); process.exit(0); })`]).stdout === 'yes';
 
   // fixture: three small docs with one ## section each (the # title is not a section), and a filler file so the corpus is not tiny
   fs.writeFileSync(path.join(CORPUS, 'cooking.md'), '# Cooking\n\n## Boil pasta\n\nFill a large pot with water and salt, then bring it to a rolling boil before adding the pasta.\n');
@@ -77,13 +77,13 @@ try {
   step('eval-map with no cases file: note, exit 0');
 
   if (hasModel) {
-    r = cli('src/train-rank.js', ['--project', 'sample', '--write']);
+    r = cli('src/learn/train-rank.js', ['--project', 'sample', '--write']);
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     const rank = JSON.parse(fs.readFileSync(path.join(privateDir('sample'), 'rank.json'), 'utf8'));
     assert.strictEqual(rank.w.length, 23);
     step('train-rank --write -> private/sample/rank.json');
   } else {
-    r = cli('src/train-rank.js', ['--project', 'sample', '--write']);
+    r = cli('src/learn/train-rank.js', ['--project', 'sample', '--write']);
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /needs the local meaning model/);
     step('SKIP train-rank write (no meaning model here): the no-model message is checked instead');
@@ -101,14 +101,14 @@ try {
     step('eval-map summary: a long set name keeps the space before strict');
   }
 
-  r = cli('src/retrain.js', ['sample']);
+  r = cli('src/learn/retrain.js', ['sample']);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /current weights/);
   if (hasModel) assert.match(r.stdout, /new weights: strict \d+\/\d+/);
   else assert.match(r.stdout, /meaning model is missing/);
   step('retrain sample: prints the scores, exit 0');
 
-  const { keepNew } = require('../src/retrain.js');
+  const { keepNew } = require('../src/learn/retrain.js');
   assert.strictEqual(keepNew({ n: 5 }, { n: 4 }), false, 'a lower strict count keeps the old weights');
   assert.strictEqual(keepNew({ n: 5 }, { n: 5 }), true, 'an equal count keeps the new weights');
   assert.strictEqual(keepNew({ n: 5 }, { n: 4 }, true), true, '--force keeps the new weights');
@@ -116,18 +116,18 @@ try {
   assert.strictEqual(keepNew({ n: 5 }, null), false, 'no new score: keep the old weights');
   step('retrain keep rule: lower count keeps the old, equal keeps the new, --force and no old score keep the new');
 
-  const { reason } = require('../src/retrain.js');
+  const { reason } = require('../src/learn/retrain.js');
   assert.strictEqual(reason(null, { n: 3 }), 'no strict count for the current weights', 'a missing current count is named');
   assert.strictEqual(reason({ n: 3 }, null), 'no strict count for the new weights', 'a missing new count is named');
   assert.strictEqual(reason({ n: 5 }, { n: 4 }), 'the new strict count is lower (4 < 5)', 'a lower count is compared');
   step('retrain reason: names a missing strict count');
 
-  r = cli('src/retrain.js', ['bare']);
+  r = cli('src/learn/retrain.js', ['bare']);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /no eval cases for bare yet/);
   step('retrain with no cases: suggests them, exit 0');
 
-  r = node(['-e', `process.stdout.write(String(require(${JSON.stringify(path.join(ROOT, 'src', 'dq.js'))}).load(process.env.BRAIN_HOME, 'sample')))`]);
+  r = node(['-e', `process.stdout.write(String(require(${JSON.stringify(path.join(ROOT, 'src', 'map', 'dq.js'))}).load(process.env.BRAIN_HOME, 'sample')))`]);
   assert.strictEqual(r.stdout, 'null');
   step('question index: no dq.sample.bin -> no index (map works without it)');
 

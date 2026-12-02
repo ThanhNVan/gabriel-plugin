@@ -39,7 +39,7 @@ function parseArgs(argv) {
 }
 
 function findWordsFile(opts) {
-  const paths = require('../src/paths.js');
+  const paths = require('../src/core/paths.js');
   const candidates = opts.words
     ? [opts.words]
     : [path.join(paths.setsRoot(), 'privacy-words.txt'), path.join(opts.root, 'private', 'privacy-words.txt'), path.join(opts.root, 'private-data', 'sets', 'privacy-words.txt')];

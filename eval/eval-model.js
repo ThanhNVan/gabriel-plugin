@@ -6,9 +6,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const mk = require('../src/mk.js');
-const { dataDir } = require('../src/rules.js');
-const paths = require('../src/paths.js');
+const mk = require('../src/map/mk.js');
+const { dataDir } = require('../src/core/rules.js');
+const paths = require('../src/core/paths.js');
 
 const Q_BGE = 'Represent this sentence for searching relevant passages: ';
 const MODELS = {

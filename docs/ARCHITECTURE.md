@@ -50,9 +50,9 @@ The hook never blocks a prompt. Any error prints nothing. The hook timeout is 60
 - **Note headers.** A note can set `valid-until: YYYY-MM-DD` to drop out after that day. It can set `supersedes: <note name>` to drop an older note.
 - **Skipped lines.** A line with `key`, `token`, `secret` or `password` and a long value is never stored.
 - **Already in context.** Nodes from the host's always-loaded file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`) and files it imports are loaded every session. gabriel never injects them again.
-- **Matching.** Words count with an inverse-frequency weight. Synonyms from `src/thesaurus.json` count half. A node passes if it has 2+ matching words with a total of 2.5 or more, or one strong term: 8+ characters, a dash or dot, and weight 3 or more. Code: `src/rules.js` `wordScores()`.
+- **Matching.** Words count with an inverse-frequency weight. Synonyms from `src/core/thesaurus.json` count half. A node passes if it has 2+ matching words with a total of 2.5 or more, or one strong term: 8+ characters, a dash or dot, and weight 3 or more. Code: `src/core/rules.js` `wordScores()`.
 - **Meaning.** A small local model scores each node against the prompt. A meaning score needs to reach 0.3 unless words already matched.
-- **Always lines.** Bullets under a `## Always` heading in a rule file go out on every prompt, first, matched or not. They do not count in the 6. An `Always` line already in context is not sent. `defaults/preferences.md` has one: the ASD-STE100 writing rule. Code: `src/rules.js` `rank()`.
+- **Always lines.** Bullets under a `## Always` heading in a rule file go out on every prompt, first, matched or not. They do not count in the 6. An `Always` line already in context is not sent. `defaults/preferences.md` has one: the ASD-STE100 writing rule. Code: `src/core/rules.js` `rank()`.
 - **Output.** Up to 6 rules. The block stays under 2400 characters. Each rule line is cut at 320 characters.
 - **Storage.** `graph.json` in the data folder for Claude Code, and `graph.<host>.json` for the other hosts. It is rebuilt when a source file changes.
 
@@ -70,9 +70,9 @@ flowchart LR
   V --> DB
 ```
 
-- **Which files.** `layout: "auto"` reads `technical-docs/` when it exists. Otherwise it reads every doc file of the default types (`src/extract.js`), except tool folders (`graphify-out`, `node_modules`, `.git`, `atlas`, `_tools`). `layout: "technical-docs"` reads only that folder. `layout: "all-md"` reads every doc file except `skipDirs`.
+- **Which files.** `layout: "auto"` reads `technical-docs/` when it exists. Otherwise it reads every doc file of the default types (`src/map/extract.js`), except tool folders (`graphify-out`, `node_modules`, `.git`, `atlas`, `_tools`). `layout: "technical-docs"` reads only that folder. `layout: "all-md"` reads every doc file except `skipDirs`.
 - **Chunks.** Text is split at headings and at spaces. Each chunk is at most 450 characters and keeps its heading path.
-- **Code nodes.** When a project sets `graph`, the file is read from the project root, or from the absolute path it gives. If that file is missing, the build stops before it writes, and the old map stays. Links get a weight by relation: `calls` and `implements` 1.0, `method` 0.7, `defines` 0.6, `contains` 0.5, `references` 0.3, `imports` 0.2. The full table is `REL` in `src/mk.js`.
+- **Code nodes.** When a project sets `graph`, the file is read from the project root, or from the absolute path it gives. If that file is missing, the build stops before it writes, and the old map stays. Links get a weight by relation: `calls` and `implements` 1.0, `method` 0.7, `defines` 0.6, `contains` 0.5, `references` 0.3, `imports` 0.2. The full table is `REL` in `src/map/mk.js`.
 - **Doc-to-code links.** A doc section links to a code node when it cites the node's file path, or names it in backticks: a capitalized name (`TireRepair`), or a name of 4+ characters that is camelCase or ends in `()` (`addDocs()`). A name that matches more than 3 nodes does not link.
 - **Code check.** After the build, if under 1% of the doc sections link to code, a `warning:` line says the code graph may be the wrong repo. The build still finishes. See [TROUBLESHOOTING](TROUBLESHOOTING.md).
 - **One file.** All projects share `mk.db`. Each row has a project tag. A build writes a temporary file, then replaces only the rows of the project it builds. Rows of a removed project stay until `mk.db` is deleted.
@@ -81,7 +81,7 @@ flowchart LR
 - **Background rebuild.** At most once a minute, the hook starts the first stale doc set. Sets with a missing graph file are skipped. The old map serves until the new one is ready. `mk.lock` names the set being built and holds for 10 minutes.
 - **Relink.** `add-docs <name> --code <repo> --relink` sets only the `graph` entry of one set, then rebuilds its map. See [ADDING-DOCS](ADDING-DOCS.md).
 - **New doc folders.** In the same check, a new folder under `docs/` that holds at least one file starts `setup.js --update` in the background. That adds it as a doc set and builds its map. The lock `docs-add.lock` stops a second run for 10 minutes. An empty folder is ignored.
-- **Drift check.** The same check starts `brain.js drift` detached at most once an hour. It writes `drift.json`: per doc set, the commits its code graph is behind HEAD, the changed graph files, and the days its docs lag the latest code commit. Code: `drift` mode, `graphDrift()` in `src/repo.js`. The lag comes from `docs-checked.json`, which the `docs-checked` mode writes. The warnings read it: see [Hint line](#hint-line).
+- **Drift check.** The same check starts `brain.js drift` detached at most once an hour. It writes `drift.json`: per doc set, the commits its code graph is behind HEAD, the changed graph files, and the days its docs lag the latest code commit. Code: `drift` mode, `graphDrift()` in `src/map/repo.js`. The lag comes from `docs-checked.json`, which the `docs-checked` mode writes. The warnings read it: see [Hint line](#hint-line).
 
 ## Firing: the spreading search
 
@@ -94,7 +94,7 @@ For each prompt, the map search does this:
    - Doc lines show file, section and text (cut at 210 characters). Code lines show name, file and line.
    - For the top 3 code names, up to 4 neighbours each appear as `↔` lines. A `↔` line is one hop along a graph link. It has no direction.
    - Then up to `max` (default 3) more code names two strong links away from the top `seeds` (default 4) code hits, marked `2 links away`. Both links must weigh 0.6 or more. The name must contain the hit's stem: its first `stem` (default 3) name parts, leading verb and trailing role words dropped (`SetIhmEventTaskStatus...` gives `IhmEventTask`). Event handlers named `On<stem>...` are also found by name. This finds the rest of a flow through a shared type, which the spreading search does not pass. Rules: [R34](../repo-docs/business/02-business-rules.md#r34-two-links-away-code-names). Per-set values: [ADDING-DOCS](ADDING-DOCS.md), section 10.
-   - Named pairs: right after `addNamedCode()`, a shown `XCommand`, `XQuery` or `XRequest` name is swapped for its handler (the same name plus `Handler`) from the same folder, if that handler is not shown yet. It takes the command's slot, so the block does not grow (`pairHandlers()` in `src/mk.js`). Numbers: [R08](../repo-docs/business/02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters).
+   - Named pairs: right after `addNamedCode()`, a shown `XCommand`, `XQuery` or `XRequest` name is swapped for its handler (the same name plus `Handler`) from the same folder, if that handler is not shown yet. It takes the command's slot, so the block does not grow (`pairHandlers()` in `src/map/mk.js`). Numbers: [R08](../repo-docs/business/02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters).
 
 A "session gate" applies only to a project with `"sessionGate": true` in `projects.json` (off by default). A weak match is a match that is not named in the prompt and is outside the project folder. For that project it shows only when this session already had a map for it. A project that is the only pin is not gated. See [ADDING-DOCS](ADDING-DOCS.md), section 10.
 
@@ -103,10 +103,10 @@ A "session gate" applies only to a project with `"sessionGate": true` in `projec
 - **Default.** Docs are ranked by their activation score.
 - **Trained weights (optional).** If a project has `sets/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
 - **Picking.** With trained weights: at most 6 docs, at most 2 per file, one per section, and only docs within 3 points of the top score. Default: at most 6 docs, at most 2 per file, and none under 30 percent of the top score. Code names: at most 6, at most 2 types per file, with the same 30 percent rule.
-- **Training.** `node src/train-rank.js --project <name>` trains the weights from your own questions, for any doc set. `--model nn` trains a small network instead of linear weights (`rank.json` then has an `nn` key). `--kind code` trains the code ranker. See [EVAL](EVAL.md).
+- **Training.** `node src/learn/train-rank.js --project <name>` trains the weights from your own questions, for any doc set. `--model nn` trains a small network instead of linear weights (`rank.json` then has an `nn` key). `--kind code` trains the code ranker. See [EVAL](EVAL.md).
 - **Code ranker (optional).** If a project has `sets/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off.
 - **Load check.** A rank file whose feature names, layer sizes or `mean`/`std` lengths do not match is ignored, and the plain order is used. `GABRIEL_RANK_NN=0` ignores a doc network file.
-- **Reranker (optional).** `rerankPool()` in `src/rerank.js` rescores up to 20 code candidates. It runs when `rerankModel` or `GABRIEL_RERANK_MODEL` is set. See [TUNING](TUNING.md).
+- **Reranker (optional).** `rerankPool()` in `src/learn/rerank.js` rescores up to 20 code candidates. It runs when `rerankModel` or `GABRIEL_RERANK_MODEL` is set. See [TUNING](TUNING.md).
 
 ## Routing and fallback
 
@@ -171,7 +171,7 @@ The hook prints one hint line per prompt when one is due. `noteHint()` in `src/b
 1. Setup hint, until setup is done.
 2. Drift warning (`driftNote()`). On every other prompt while its condition holds, starting with the first. It shows when a set's graph has 10+ changed code files, when its docs were last checked more than 7 days before the latest code commit, or when its docs were never checked and its graph has 10+ changed files. Up to three sentences.
 3. Touched-file warning (`missNote()`). Once per session, when 3+ touched files are not in the map. See [Learning](#learning).
-4. A tip (`src/tips.js`). One per session, in order. The next index is kept in `tip-index` in the data folder. The user sees the tip; Claude does not.
+4. A tip (`src/cli/tips.js`). One per session, in order. The next index is kept in `tip-index` in the data folder. The user sees the tip; Claude does not.
 
 Warnings start with `⚠️ gabriel:` and show even with `"tips": false`. Turn tips off with `"tips": false` in `projects.json`. Exact texts: [TROUBLESHOOTING](TROUBLESHOOTING.md).
 

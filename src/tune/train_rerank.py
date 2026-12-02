@@ -88,7 +88,7 @@ def main(argv=None):
     torch.manual_seed(42)
     started = time.time()
     os.makedirs(args.out, exist_ok=True)
-    model = CrossEncoder(args.base, num_labels=1, device=device, max_length=256)   # same cut as src/rerank.js (max_length 256)
+    model = CrossEncoder(args.base, num_labels=1, device=device, max_length=256)   # same cut as src/learn/rerank.js (max_length 256)
     train_ds = Dataset.from_dict({"query": queries, "response": texts, "label": labels})
     loss = BinaryCrossEntropyLoss(model)
     work = tempfile.mkdtemp(prefix="gabriel-rerank-", dir=args.out)

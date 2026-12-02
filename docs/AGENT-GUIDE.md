@@ -82,7 +82,7 @@ One run for one code repo: graph, full docs set, 7 project skills. The skill fil
 | `repo refused: <reason>` | The `--repo` folder does not fit the graph. | Read the reason in [TROUBLESHOOTING](TROUBLESHOOTING.md#repo-refused-when-adding-a-repo-folder). Use the repo the graph came from. |
 | `warning: the docs name almost none of this graph's code` | Wrong repo, or the docs name no code. | Check the repo. Docs should name real files and classes in backticks. |
 | `check-docs: <n> hits` with n > 0 | A doc breaks a [DOC-LAYOUT](DOC-LAYOUT.md) rule. | Fix each hit, run it again, until `check-docs: 0 hits`. |
-| A Mermaid block does not render | Unquoted labels or special characters. | Put every node label in double quotes: `A["src/mk.js build"]`. |
+| A Mermaid block does not render | Unquoted labels or special characters. | Put every node label in double quotes: `A["src/map/mk.js build"]`. |
 | Retrain stops and writes suggested cases | No `eval-cases.json` yet. | Tell the user to review `eval-cases.suggested.json` and save it as `eval-cases.json`. Do not write that file yourself. |
 
 More messages and fixes: [TROUBLESHOOTING](TROUBLESHOOTING.md).

@@ -144,7 +144,7 @@ try {
   const initIgnored = require('node:child_process').spawnSync('git', ['init', '-q'], { cwd: ignoredOnly });
   if (initIgnored.status === 0) {
     write(path.join(ignoredOnly, '.git', 'info', 'exclude'), ['ignored/']);
-    const { listRepoFiles } = require('../src/repo-files.js');
+    const { listRepoFiles } = require('../src/map/repo-files.js');
     assert.ok(listRepoFiles(ignoredOnly).some((file) => file.endsWith(path.join('ignored', 'found.js'))));
   }
 

@@ -2,8 +2,8 @@
 // Build and check source coverage catalogs from a graphify graph.
 const fs = require('node:fs');
 const path = require('node:path');
-const { CODE_EXTS, UNCHECKED_EXTS, listRepoFiles } = require('../src/repo-files.js');
-const { moveIntoPlace } = require('../src/paths.js');
+const { CODE_EXTS, UNCHECKED_EXTS, listRepoFiles } = require('../src/map/repo-files.js');
+const { moveIntoPlace } = require('../src/core/paths.js');
 
 const DEFAULT_EXCLUDE = ['.env*', '*secret*', '*.key', '*.pem'];
 
@@ -146,7 +146,7 @@ function build(opts) {
   const coverage = { version: 1, graphCommit: graph.built_at_commit || null, exclude: opts.exclude, items, exts };
   writeJson(coveragePath, coverage);
   if (opts.manifest) {
-    const manifest = require('../src/manifest.js');
+    const manifest = require('../src/core/manifest.js');
     manifest.open(opts.home, { project: path.basename(opts.repo), repo: opts.repo });
     manifest.add(opts.home, { kind: 'file', path: coveragePath, owner: 'generated' });
     for (const filename of [...catalogFiles, 'README.md']) manifest.add(opts.home, { kind: 'file', path: path.join(catalogDir, filename), owner: 'generated' });

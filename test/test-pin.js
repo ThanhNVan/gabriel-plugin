@@ -10,7 +10,7 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-test-'));
 const HOME = DATA;
 process.env.GABRIEL_DATA = path.join(DATA, 'brain', 'data');
 delete process.env.BRAIN_DATA;
-const { parsePin, getPins, setPins, getMode, setMode, nearName, touchPin, MAX_PINS } = require('../src/pin.js');
+const { parsePin, getPins, setPins, getMode, setMode, nearName, touchPin, MAX_PINS } = require('../src/cli/pin.js');
 
 const pinFile = (sid) => path.join(process.env.GABRIEL_DATA, 'seen', sid + '.pin');
 

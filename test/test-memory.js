@@ -13,8 +13,8 @@ fs.writeFileSync(path.join(root, 'notes.md'), '# Alpha\n\nA document about alpha
 fs.mkdirSync(path.join(root, 'guide'));
 fs.writeFileSync(path.join(root, 'guide', 'sections.md'), '# First\n\nOrdinary opening content.\n\n# Second\n\nAnother ordinary section.\n\n# Third\n\nMore ordinary content.\n\n# Fourth\n\nDistinctive zephyr troubleshooting details.\n');
 fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [{ name: 'alpha', root, aliases: ['alpha'] }] }));
-const mk = require('../src/mk.js');
-const memory = require('../src/memory.js');
+const mk = require('../src/map/mk.js');
+const memory = require('../src/learn/memory.js');
 
 async function main() {
   const built = await mk.build(home, { root, noEmbed: true });

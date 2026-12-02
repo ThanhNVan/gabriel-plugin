@@ -2,8 +2,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const paths = require('../src/paths.js');
-const manifest = require('../src/manifest.js');
+const paths = require('../src/core/paths.js');
+const manifest = require('../src/core/manifest.js');
 // Parse the command line into flags and positional arguments.
 function parse(argv) {
   const opts = { positional: [], force: false, dryRun: false };

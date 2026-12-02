@@ -8,12 +8,12 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { homeDir, dataDir, tokens, loadThesaurus } = require('./rules.js');
-const paths = require('./paths.js');
-const { debug } = require('./debuglog.js');
+const { homeDir, dataDir, tokens, loadThesaurus } = require('../core/rules.js');
+const paths = require('../core/paths.js');
+const { debug } = require('../core/debuglog.js');
 const { extSet, isDocName, extractText } = require('./extract.js');
 const repo = require('./repo.js');
-const nnRank = require('./nn-rank.js');
+const nnRank = require('../learn/nn-rank.js');
 
 const DB_VERSION = 7;     // 2 = stable node keys + learning tables; 3 = plural stems (ies -> y) and heading words ('#word') in the word index; 6 = class-name text has folders; 7 = handler table
 const READ_WAIT_MS = 1500;
@@ -58,7 +58,7 @@ const HANDLER_REL = new Set(['handled_by', 'sends_to_handler', 'dapr_to_handler'
 const REL = { calls: 1, implements: 1, inherits: 1, extends: 1, dispatches_to: 1, rationale_for: 0.8, conceptually_related_to: 0.6, semantically_similar_to: 0.6, method: 0.7, defines: 0.6, contains: 0.5, references: 0.3, imports: 0.2, imports_from: 0.2, re_exports: 0.2, handled_by: 1, publishes_event: 1, raises_event: 1, sends_to_handler: 1, publishes_to_handler: 1, implemented_by: 1, http_route: 1, template_calls: 1, template_uses: 1, uses_dbset: 1 };
 
 // Projects come from projects.js (file order = routing order). A search looks at one project only, so a new project cannot disturb the answers of the others.
-const { loadConfig, loadProjects, getProject, projectNames, embedModel, DEFAULT_EMBED_MODEL } = require('./projects');
+const { loadConfig, loadProjects, getProject, projectNames, embedModel, DEFAULT_EMBED_MODEL } = require('../core/projects');
 // the default project: the one with a routing prior, else the first that is not a fallback
 const defaultProject = () => { const ps = loadProjects(); return (ps.find((p) => p.prior > 0) || ps.find((p) => !p.fallback) || ps[0] || {}).name; };
 const docsRoot = (project = defaultProject()) => { const p = getProject(project); if (!p) throw new Error('unknown project: ' + project); return p.root; };
@@ -470,7 +470,7 @@ async function build(home = homeDir(), opts = {}) {
   // 5. meaning numbers for the doc chunks (skipped when the local model is not installed)
   let vecs = 0;
   if (!opts.noEmbed) {
-    const embed = opts.embed || (await require('./embed.js').getEmbedder(false));
+    const embed = opts.embed || (await require('../core/embed.js').getEmbedder(false));
     if (embed) {
       const rows = db.prepare("SELECT id, section, text FROM nodes WHERE kind = 'doc'").all();
       const put = db.prepare('INSERT INTO vec VALUES(?,?)');
@@ -614,7 +614,7 @@ function integrate(home, tmp, project) {
     db.exec('DETACH DATABASE t');
   } finally { try { db.close(); } catch { /* closed */ } }
   if (out.mistakes) {
-    const memory = require('./memory.js'), files = memory.indexFiles(home, project);
+    const memory = require('../learn/memory.js'), files = memory.indexFiles(home, project);
     memory.cache.delete(files.key);
     fs.rmSync(files.bin, { force: true }); fs.rmSync(files.idx, { force: true });
   }
@@ -636,7 +636,7 @@ const openRw = (home) => {
 function remember(home, session, res, now = Date.now(), extra = {}) {
   const project = res && res.project || extra.project || defaultProject();
   if (!session || isFallback(project) || (!res && !extra.project)) return false;   // a no-map prompt counts only inside a project folder (mapFor passes cwdProject)
-  const prompt = require('./history.js').redact(extra.prompt || '').slice(0, require('./history.js').MAX_SAVED);
+  const prompt = require('../learn/history.js').redact(extra.prompt || '').slice(0, require('../learn/history.js').MAX_SAVED);
   const printed = Array.isArray(extra.printed) ? JSON.stringify(extra.printed) : '[]';
   if (!res || !res.seedKeys || !res.seedKeys.length) {
     if (!extra.prompt) return false;
@@ -648,7 +648,7 @@ function remember(home, session, res, now = Date.now(), extra = {}) {
 }
 
 function recordMistake(db, m, now = Date.now()) {
-  const prompt = require('./history.js').redact(m.prompt);
+  const prompt = require('../learn/history.js').redact(m.prompt);
   const pkey = [...words(prompt)].join(' ').toLowerCase();
   const get = db.prepare('SELECT id, sessions, n FROM mistakes WHERE project = ? AND pkey = ? AND file = ?');
   const old = get.get(m.project, pkey, m.file);
@@ -755,7 +755,7 @@ function forgetMistakes(home, project) {
     for (const name of names) {
       result.rows += Number(db.prepare('DELETE FROM mistakes WHERE project = ?').run(name).changes);
       db.prepare('UPDATE last SET prompt = NULL, printed = NULL WHERE project = ?').run(name);
-      const memory = require('./memory.js'), indexes = memory.indexFiles(home, name);
+      const memory = require('../learn/memory.js'), indexes = memory.indexFiles(home, name);
       memory.cache.delete(indexes.key);
       const dir = paths.privateDir(name);
       for (const file of [indexes.bin, indexes.idx, path.join(dir, 'learned-doc-questions.json'), path.join(dir, 'learned-code-questions.json')]) {
@@ -927,7 +927,7 @@ function seedByMeaning(S) {
 
 // Similar missed prompts add ranking weight and can pass the gate only at high similarity.
 function memorySeeds(S) {
-  const { db, project, opts, home, seeds } = S, M = require('./memory.js');
+  const { db, project, opts, home, seeds } = S, M = require('../learn/memory.js');
   if (!M.enabled(opts) || !opts.pv || isFallback(project)) return;
   try {
     const index = M.load(home, project);
@@ -1336,7 +1336,7 @@ function addNeighbours(S) {
 // search() step 10: exact lines from the repo folder.
 function addExactLines(S) {
   const { project, opts, code } = S;
-  // Exact lines: with the set's repo folder, each code name and its neighbours get the line on disk now (src/repo.js). Fails open: the graph's lines stay.
+  // Exact lines: with the set's repo folder, each code name and its neighbours get the line on disk now (src/map/repo.js). Fails open: the graph's lines stay.
   try {
     const P = getProject(project) || {};
     if (P.repo && fs.existsSync(P.repo) && !opts.noRepo) require('./repo.js').exactLines(P.repo, [...code, ...code.flatMap((c) => c.nb || [])], P.repoBase || '');
@@ -1466,7 +1466,7 @@ function searchAll(home, text, opts = {}) {
   let main = ps.filter((p) => !p.fallback);
   const pinList = Array.isArray(opts.pins) ? opts.pins : [];
   const pins = pinList.filter((n) => main.some((p) => p.name === n));
-  if (pins.length) main = main.filter((p) => pins.includes(p.name));   // a session pinned with "gabriel use a b" (src/pin.js): only those sets, one block each
+  if (pins.length) main = main.filter((p) => pins.includes(p.name));   // a session pinned with "gabriel use a b" (src/cli/pin.js): only those sets, one block each
   const named = namedProjects(main, lc);
   const hits = [];
   for (const p of main) {   // file order; a tie keeps the earlier project

@@ -5,9 +5,9 @@
 // sectionCases() is shared with `node src/setup.js --update` (new sections only).
 const fs = require('fs');
 const path = require('path');
-const mk = require('../src/mk.js');
-const paths = require('../src/paths.js');
-const { getProject } = require('../src/projects.js');
+const mk = require('../src/map/mk.js');
+const paths = require('../src/core/paths.js');
+const { getProject } = require('../src/core/projects.js');
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

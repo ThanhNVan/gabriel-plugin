@@ -8,12 +8,12 @@
 // Writes to <out> (default <data>/tune): pairs.train.jsonl, pairs.heldout.jsonl, split.json, <project>.heldout-cases.json.
 const fs = require('fs');
 const path = require('path');
-const paths = require('../paths.js');
-const { loadProjects, getProject } = require('../projects.js');
-const mk = require('../mk.js');
-const { embedText } = require('../embed.js');
+const paths = require('../core/paths.js');
+const { loadProjects, getProject } = require('../core/projects.js');
+const mk = require('../map/mk.js');
+const { embedText } = require('../core/embed.js');
 const { codePairs } = require('./code-pairs.js');
-const { richText, commentOf, codeText } = require('../mk.js');
+const { richText, commentOf, codeText } = require('../map/mk.js');
 
 const HELD_SHARE = 0.2;
 const CODE_CASE_FILES = ['eval-cases-exact.json', 'eval-cases-chain.json', 'eval-cases-scenario.json', 'eval-cases-written.json'];   // scored as the code total in tune.js

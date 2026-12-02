@@ -3,7 +3,7 @@
 "use strict";
 const fs = require("fs"),
   path = require("path");
-const paths = require("./paths.js");
+const paths = require("../core/paths.js");
 
 const TIPS = [
   "Changed or added docs? Run /gabriel:update. It rebuilds only the maps that need it.",

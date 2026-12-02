@@ -1,4 +1,4 @@
-// Tests for src/extract.js and the doc reading in mk.js. All fixtures are built at run time (no binary files in the repo).
+// Tests for src/map/extract.js and the doc reading in mk.js. All fixtures are built at run time (no binary files in the repo).
 // Runs in a temp folder. Prints one line per check and ALL PASSED, or the first failure.
 const assert = require('assert');
 const fs = require('fs');
@@ -14,8 +14,8 @@ fs.mkdirSync(data, { recursive: true });
 fs.mkdirSync(home, { recursive: true });
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const ex = require('../src/extract.js');
-const mk = require('../src/mk.js');
+const ex = require('../src/map/extract.js');
+const mk = require('../src/map/mk.js');
 const { extractText } = ex;
 
 // ---- zip writer: entries are deflated, except the names in `stored` ----

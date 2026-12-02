@@ -12,9 +12,9 @@ fs.mkdirSync(process.env.GABRIEL_DATA, { recursive: true });
 fs.mkdirSync(root, { recursive: true });
 fs.writeFileSync(path.join(root, 'notes.md'), '# Alpha\n\nA document about alpha operations and service behavior.\n');
 fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [{ name: 'alpha', root, aliases: ['alpha'] }] }));
-const mk = require('../src/mk.js');
-const dq = require('../src/dq.js');
-const paths = require('../src/paths.js');
+const mk = require('../src/map/mk.js');
+const dq = require('../src/map/dq.js');
+const paths = require('../src/core/paths.js');
 const fakeEmbed = async (texts) => texts.map((text) => {
   if (text === 'Existing question') return [0, 1, 0, 0];
   if (text.includes('new doc question') || text.includes('near duplicate')) return [1, 0, 0, 0];
@@ -24,7 +24,7 @@ const files = (kind) => {
   const base = kind === 'doc' ? 'doc-questions.json' : 'code-questions.json';
   const tag = kind === 'doc' ? 'dq' : 'dqc';
   const dir = paths.privateDir('alpha');
-  const data = require('../src/rules.js').dataDir(home);
+  const data = require('../src/core/rules.js').dataDir(home);
   return { q: path.join(dir, base), bin: path.join(data, `${tag}.alpha.bin`), idx: path.join(data, `${tag}.alpha.idx.json`) };
 };
 

@@ -42,7 +42,7 @@ flowchart TD
 - Only `--apply` writes, with a backup first: [R31](../02-business-rules.md#r31-host-hook-files-change-only-with---apply-after-a-backup).
 - Each host has its own rules folder and context file: Claude `CLAUDE.md`, Codex `AGENTS.md`, Gemini `GEMINI.md`, Copilot `copilot-instructions.md`, generic none. Context files are never repeated (see [R04](../02-business-rules.md#r04-rules-already-in-context-are-not-repeated)).
 - Output size: Codex has the 9000 character cap (see [R03](../02-business-rules.md#r03-rules-block-at-most-6-rules-and-2400-characters)).
-- Each host has its own rules graph file (`graph.<host>.json`). Two hosts never overwrite each other (`src/rules.js` `graphName()`).
+- Each host has its own rules graph file (`graph.<host>.json`). Two hosts never overwrite each other (`src/core/rules.js` `graphName()`).
 
 ## Result
 

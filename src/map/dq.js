@@ -7,9 +7,9 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dataDir } = require('./rules.js');
-const paths = require('./paths.js');
-const { embedModel, DEFAULT_EMBED_MODEL } = require('./projects.js');
+const { dataDir } = require('../core/rules.js');
+const paths = require('../core/paths.js');
+const { embedModel, DEFAULT_EMBED_MODEL } = require('../core/projects.js');
 
 const KINDS = { doc: { src: 'doc-questions.json', tag: 'dq' }, code: { src: 'code-questions.json', tag: 'dqc' } };
 const files = (home, project, kind = 'doc') => {
@@ -34,7 +34,7 @@ async function embedAll(home, project, kind = 'doc', { embed } = {}) {
     cache.clear();
     return { questions: 0, sections: 0, dim: 0 };
   }
-  embed = embed || await require('./embed.js').getEmbedder(false);
+  embed = embed || await require('../core/embed.js').getEmbedder(false);
   if (!embed) throw new Error('the local meaning model is not installed');
   const out = [];
   for (let i = 0; i < texts.length; i += 64) out.push(...(await embed(texts.slice(i, i + 64))));
@@ -52,7 +52,7 @@ function cosine(a, b) {
 }
 
 async function learnDq(home, project, { minN = 2, dryRun = false, embed } = {}) {
-  embed = embed || await require('./embed.js').getEmbedder(false);
+  embed = embed || await require('../core/embed.js').getEmbedder(false);
   if (!embed) throw new Error('the local meaning model is not installed');
   const mk = require('./mk.js'), { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(mk.dbFile(home), { readOnly: true });

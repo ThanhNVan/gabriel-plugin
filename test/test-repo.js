@@ -1,8 +1,8 @@
 'use strict';
-// Tests for src/repo.js checkRepo(): is this folder the code repo of a graph? Temp folders only; git runs in them.
+// Tests for src/map/repo.js checkRepo(): is this folder the code repo of a graph? Temp folders only; git runs in them.
 const assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { checkRepo, defLine, exactLines, graphDrift, lastCommitTime, commitsSince } = require('../src/repo.js');
+const { checkRepo, defLine, exactLines, graphDrift, lastCommitTime, commitsSince } = require('../src/map/repo.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-test-'));
 const git = (dir, args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });

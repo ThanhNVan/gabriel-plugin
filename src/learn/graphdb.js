@@ -8,7 +8,7 @@ const history = require('./history.js');
 const MAX_KW = 25;      // keywords kept per prompt (the most shared ones), so a pasted log cannot create thousands of edges
 const RARE_DF = 5, MAX_RARE = 100; // a rare word is in 5 prompts or fewer; at most 100 per prompt
 const MAX_TEXT = 3000;  // only the start of a prompt is read for keywords
-const dbFile = (home) => path.join(require('./rules.js').dataDir(home), 'history', 'graph.db');
+const dbFile = (home) => path.join(require('../core/rules.js').dataDir(home), 'history', 'graph.db');
 
 function open(home) {
   const { DatabaseSync } = require('node:sqlite'); // built in from Node 22.5; loaded here so a missing module never breaks the hook

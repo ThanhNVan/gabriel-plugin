@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { loadCases } = require('../eval/cases.js');
-const rank = require('../src/train-rank.js');
+const rank = require('../src/learn/train-rank.js');
 
 const pools = [[{ label: 'AlphaThing', file: 'a.js', g: [1] }, { label: 'BetaThing', file: 'b.js', g: [0] }]];
 const cases = [{ id: 'A-1', code: 'Alpha', q: 'a' }];

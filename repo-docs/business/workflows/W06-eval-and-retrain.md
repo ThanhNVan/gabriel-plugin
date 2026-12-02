@@ -2,18 +2,18 @@
 
 ## Trigger
 
-- **The user** runs `/gabriel:retrain [name]`. With no name, the default doc set is used. The skill `skills/retrain/SKILL.md` runs `node src/retrain.js`.
+- **The user** runs `/gabriel:retrain [name]`. With no name, the default doc set is used. The skill `skills/retrain/SKILL.md` runs `node src/learn/retrain.js`.
 - **The end of** [W07](W07-refresh-docs.md), which asks whether to retrain after the docs change.
 - **Optional, slow:** `/gabriel:tune-embeddings` tunes the meaning model (covered at the end).
 
 ## Steps
 
-In `src/retrain.js`:
+In `src/learn/retrain.js`:
 
 1. **Check for eval cases.** The file is `<data>/sets/<name>/eval-cases.json`. If it is missing, `eval/suggest-cases.js` writes `eval-cases.suggested.json` from the doc sections, and retrain stops. The user reviews the file, saves it as `eval-cases.json`, and runs retrain again.
 2. **Rebuild the map.** `src/brain.js build-mk <name>`. If the build fails, retrain stops. See [W04](W04-update-and-auto-add.md).
 3. **Score the current weights.** `eval/eval-map.js --project <name>` prints the strict count, for example `strict 12/15`. A strict pass means the expected doc section and code class are found. The quiet count means unrelated questions show no map block.
-4. **Train.** `src/train-rank.js --project <name> --out <temp file>` writes new weights to a temp file. If the meaning model is not installed, training is skipped and the current weights stay.
+4. **Train.** `src/learn/train-rank.js --project <name> --out <temp file>` writes new weights to a temp file. If the meaning model is not installed, training is skipped and the current weights stay.
 5. **Score the new weights.** `eval/eval-map.js --project <name> --rank <temp file>`.
 6. **Keep new or current weights.** The new file replaces the doc set's `rank.json` only when its strict count is not lower (`--force` skips the check). The temp file is removed in every case. See [R26](../02-business-rules.md#r26-retrain-keeps-new-weights-only-when-the-strict-score-does-not-fall).
 

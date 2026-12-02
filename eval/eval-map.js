@@ -30,11 +30,11 @@
 // Learned links are ignored here, so the numbers do not depend on how you worked.
 const fs = require('fs');
 const path = require('path');
-const { homeDir } = require('../src/rules.js');
-const paths = require('../src/paths.js');
-const mk = require('../src/mk.js');
-const { getEmbedder } = require('../src/embed.js');
-const { defLine } = require('../src/repo.js');
+const { homeDir } = require('../src/core/rules.js');
+const paths = require('../src/core/paths.js');
+const mk = require('../src/map/mk.js');
+const { getEmbedder } = require('../src/core/embed.js');
+const { defLine } = require('../src/map/repo.js');
 const { loadCases } = require('./cases.js');
 
 const argv = process.argv.slice(2), flag = (n) => argv.includes(n), opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -92,7 +92,7 @@ function whyOf(c, res) {
 // fn cases: exact when a code line for fn (in the file regex) prints the line where fn is defined on disk now in the set's repo folder. Returns { ok, why } or null.
 function exactOf(c, res, project) {
   if (!c.fn) return null;
-  const P = require('../src/projects.js').getProject(project) || {};
+  const P = require('../src/core/projects.js').getProject(project) || {};
   if (!P.repo) return { ok: false, why: 'no repo folder for this set (add-docs --repo)' };
   if (!res) return { ok: false, why: 'no map' };
   const nm = new RegExp(`^\\.?${c.fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\(\\))?$`);
@@ -112,7 +112,7 @@ function exactOf(c, res, project) {
 
 function judgeRendered(c, res, root = res) {
   if (!res) return judge(c, res);
-  const project = res.project || mk.defaultProject(), P = require('../src/projects.js').getProject(project) || {};
+  const project = res.project || mk.defaultProject(), P = require('../src/core/projects.js').getProject(project) || {};
   const heading = (P.label || project) + (P.fallback ? ' (' : ' map (');
   const lines = [];
   let own = false;
@@ -158,7 +158,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt, rr, scorer) {
   const strict = (r) => r.status === 'OK', lenient = (r) => r.status === 'OK' || r.status === 'DOC';
   const lines = [];
   const out = (s = '') => { lines.push(s); console.log(s); };
-  const L = (require('../src/projects.js').getProject(DEFAULT) || {}).label || DEFAULT;   // the project's own label, e.g. "Notes"
+  const L = (require('../src/core/projects.js').getProject(DEFAULT) || {}).label || DEFAULT;   // the project's own label, e.g. "Notes"
   out(`${L} map eval: ${rows.length} questions (${pos.length} ${L}, ${neg.length} unrelated), ${embed ? 'with' : 'without'} meaning, learned links ignored`);
   out(`  ${(L + ' questions').padEnd(20)} strict ${rate(pos, strict)}   right doc or code ${rate(pos, lenient)}`);
   const noiseRows = pos.filter((r) => r.status === 'OK' && r.noise !== null);   // this project's positive rows only, like the strict line
@@ -223,7 +223,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt, rr, scorer) {
 }
 
 async function main() {
-  const rr = flag('--rerank') ? require('../src/rerank.js') : null;
+  const rr = flag('--rerank') ? require('../src/learn/rerank.js') : null;
   const scorer = rr ? await rr.getReranker() : null;
   if (rr) console.log(scorer ? 'rerank: on' : 'rerank: model not available, results are without rerank');
   const rankFile = opt('--rank'), rankOpt = rankFile ? { rankW: mk.loadRankFile(rankFile, 'doc') } : {};   // no --rank: each project uses its own rank file

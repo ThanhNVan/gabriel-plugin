@@ -12,7 +12,7 @@ process.env.BRAIN_HOME = home;
 fs.mkdirSync(data, { recursive: true });
 fs.mkdirSync(home, { recursive: true });
 
-const mk = require('../src/mk.js');
+const mk = require('../src/map/mk.js');
 
 async function main() {
   const docs = path.join(data, 'docs', 'sample');
