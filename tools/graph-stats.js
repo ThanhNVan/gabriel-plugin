@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const DEFAULT_EXCLUDE = 'private/,node_modules/,graphify-out/';
+const DEFAULT_EXCLUDE = 'private/,private-data/,work/,node_modules/,graphify-out/';
 
 function parseArgs(argv) {
   const opts = { graph: null, repo: null, exclude: DEFAULT_EXCLUDE };
@@ -14,7 +14,7 @@ function parseArgs(argv) {
     else if (!opts.graph && !argv[i].startsWith('--')) opts.graph = path.resolve(argv[i]);
     else throw new Error(`unknown or incomplete argument: ${argv[i]}`);
   }
-  if (!opts.graph) throw new Error('usage: graph-stats.js <graph.json> [--repo <repo>] [--exclude private/,node_modules/,graphify-out/]');
+  if (!opts.graph) throw new Error('usage: graph-stats.js <graph.json> [--repo <repo>] [--exclude private/,private-data/,work/,node_modules/,graphify-out/]');
   opts.excludes = opts.exclude.split(',').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean);
   return opts;
 }

@@ -112,6 +112,8 @@ function main() {
   r = scan(makeTree({
     'node_modules/pkg/x.js': 'Zorblax\n',
     'private/x.txt': 'Zorblax\n' + J('someone', '@example.org') + '\n',
+    'private-data/x.txt': J('someone', '@example.org') + '\n',
+    'work/x.txt': J('someone', '@example.org') + '\n',
   }));
   assert.strictEqual(r.status, 0, r.out);
 
@@ -153,6 +155,23 @@ function main() {
   r = scan(privTree);
   assert.strictEqual(r.status, 1, r.out);
   assert.ok(r.out.includes('private/ file is tracked: private/x.txt'), r.out);
+
+  const trackedTree = makeTree({ 'private-data/x.txt': 'hello\n', 'work/x.txt': 'hello\n' });
+  spawnSync('git', ['-C', trackedTree, 'init', '-q'], { encoding: 'utf8' });
+  spawnSync('git', ['-C', trackedTree, 'add', '-f', 'private-data/x.txt', 'work/x.txt'], { encoding: 'utf8' });
+  r = scan(trackedTree);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.ok(r.out.includes('private-data/ file is tracked: private-data/x.txt'), r.out);
+  assert.ok(r.out.includes('work/ file is tracked: work/x.txt'), r.out);
+
+  for (const folder of ['sets', 'private']) {
+    const data = mkTmp('check-public-layout-');
+    fs.mkdirSync(path.join(data, folder));
+    fs.writeFileSync(path.join(data, folder, 'privacy-words.txt'), 'Zorblax\n');
+    r = run(makeTree({ 'x.txt': 'Zorblax\n' }), [], null, data);
+    assert.strictEqual(r.status, 1, r.out);
+    assert.ok(r.out.includes('word "Zorblax"'), r.out);
+  }
 
   console.log('ALL PASSED');
 }

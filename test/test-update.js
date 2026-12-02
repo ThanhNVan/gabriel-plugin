@@ -9,7 +9,7 @@ process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const home = path.join(tmp, 'home'), data = path.join(tmp, 'data');
 const projectsFile = path.join(data, 'projects.json'), docs = path.join(data, 'docs');
-const privDir = (name) => path.join(data, 'private', name);
+const privDir = (name) => path.join(data, 'sets', name);
 fs.mkdirSync(home, { recursive: true });
 fs.writeFileSync(path.join(home, 'CLAUDE.md'), 'Always answer in plain words.\n');
 const env = { ...process.env, BRAIN_HOME: home, GABRIEL_DATA: data, GABRIEL_NO_DOWNLOAD: '1', GABRIEL_SETUP_NO_MIGRATE: '1' };

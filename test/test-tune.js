@@ -1,8 +1,8 @@
 'use strict';
 // Fixture test for the optional embedding fine-tune (src/tune). Runs tune.js end to end on a small temp project:
 // the 5 steps, the keep-or-roll-back result, the tuned model when kept, and --rollback.
-// Needs the tune venv: env GABRIEL_TUNE_VENV, else <plugin>/private/tune-venv. Without a venv it prints a skip line and exits 0.
-// Temp data folder and temp home only. The base model is copied (not linked) from private/models/Xenova.
+// Needs the tune venv: env GABRIEL_TUNE_VENV, else <plugin>/private-data/tune-venv. Without a venv it prints a skip line and exits 0.
+// Temp data folder and temp home only. The base model is copied (not linked) from private-data/models/Xenova.
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -41,7 +41,7 @@ function unitChecks() {
 }
 unitChecks();
 
-const venv =process.env.GABRIEL_TUNE_VENV ? path.resolve(process.env.GABRIEL_TUNE_VENV) : path.join(ROOT, 'private', 'tune-venv');
+const venv =process.env.GABRIEL_TUNE_VENV ? path.resolve(process.env.GABRIEL_TUNE_VENV) : path.join(ROOT, 'private-data', 'tune-venv');
 const venvPy = process.platform === 'win32' ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python');
 if (!fs.existsSync(venvPy)) {
   console.log('tune test skipped (no tune venv; run node src/setup.js --tune)');
@@ -50,7 +50,7 @@ if (!fs.existsSync(venvPy)) {
 
 const TUNE = path.join(ROOT, 'src', 'tune', 'tune.js');
 const BRAIN = path.join(ROOT, 'src', 'brain.js');
-const BASE_SRC = path.join(ROOT, 'private', 'models', 'Xenova');
+const BASE_SRC = path.join(ROOT, 'private-data', 'models', 'Xenova');
 const TUNED = 'local/gabriel-tuned';
 const TIMEOUT_MS = 10 * 60 * 1000;
 

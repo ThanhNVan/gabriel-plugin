@@ -103,8 +103,9 @@ function copyData(srcDir, dstDir, project) {
   };
   for (const name of ['projects.json', 'mk.db']) copyFile(path.join(srcDir, name), path.join(dstDir, name));
   for (const name of fs.readdirSync(srcDir)) if (new RegExp(`^(dq|dqc)\\.${project.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\.`).test(name)) copyFile(path.join(srcDir, name), path.join(dstDir, name));
-  const priv = path.join(srcDir, 'private', project);
-  if (fs.existsSync(priv)) { fs.cpSync(priv, path.join(dstDir, 'private', project), { recursive: true }); copied.push(priv); }
+  const sets = path.join(srcDir, 'sets', project), old = path.join(srcDir, 'private', project);
+  const priv = fs.existsSync(sets) ? sets : old;
+  if (fs.existsSync(priv)) { fs.cpSync(priv, path.join(dstDir, 'sets', project), { recursive: true }); copied.push(priv); }
   const models = path.join(srcDir, 'models');
   if (fs.existsSync(models)) { fs.symlinkSync(models, path.join(dstDir, 'models'), 'junction'); copied.push(models); }
   return copied;

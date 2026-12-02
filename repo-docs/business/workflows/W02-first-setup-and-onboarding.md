@@ -10,7 +10,7 @@ Setup, in `src/setup.js` `run()`:
 
 1. **Node version.** Node 22.5 or newer is needed. Otherwise setup stops.
 2. **Packages.** `npm ci --omit=dev` in the plugin folder. Skipped when the pinned `@huggingface/transformers` is already installed.
-3. **Data folder.** Creates `docs/`, `docs/stack/`, `private/` and `models/` under the data folder (`src/paths.js` `dataDir`).
+3. **Data folder.** Creates `docs/`, `docs/stack/`, `sets/` and `models/` under the data folder (`src/paths.js` `dataDir`).
 4. **Starter file.** When there is no doc set, writes `docs/README.md` with the next steps. It is a file, so it does not become a doc set.
 5. **Meaning model.** `fetchModel()` downloads `Xenova/all-MiniLM-L6-v2` (about 23 MB) into `models/`. Skipped with `--skip-model`. See [R30](../02-business-rules.md#r30-nothing-leaves-the-machine-after-setup).
 6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/migrate-data.js` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
@@ -59,7 +59,7 @@ flowchart TD
 
 ## Result
 
-- Packages in the plugin folder, and the data folder with `docs/`, `private/`, `models/`, `graph.json` and `mk.db` (once a doc set exists).
+- Packages in the plugin folder, and the data folder with `docs/`, `sets/`, `models/`, `graph.json` and `mk.db` (once a doc set exists).
 - The model in `<data>/models/`, unless skipped.
 - Setup prints each step. A failed step stops setup (steps 1, 2 and 7) or is printed (step 8 and 9).
 - Check: `node src/brain.js mk-status all` shows one block per doc set.

@@ -1,7 +1,7 @@
 // Which doc sets the map knows. From <dataDir>/projects.json (file order is the routing order);
 // with no file, one project per folder under <dataDir>/docs/.
 const fs = require('fs'), os = require('os'), path = require('path');
-const { dataDir, projectsFile, privateDir, checkName, defaultRuleFiles } = require('./paths');
+const { dataDir, projectsFile, privateDir, setsRoot, checkName, defaultRuleFiles } = require('./paths');
 const DEFAULTS = { layout: 'auto', graph: null, skipDirs: ['graphify-out', 'node_modules', '.git', 'atlas', '_tools'],
   aliases: [], cwdHints: [], prior: 0, learn: true, fallback: false, sessionGate: false, coreDocs: null, extensions: null,
   codeVec: false,   // opt in: class-name meaning seeds the spread
@@ -29,7 +29,9 @@ function loadConfig() {
   const projects = (j.projects || []).map((p) => {
     checkName(p.name); if (seen.has(p.name)) throw new Error('duplicate project: ' + p.name); seen.add(p.name);
     const root = (p.rootEnv && process.env[p.rootEnv]) || resolveRoot(p.root);   // rootEnv is used raw, like MK_DOCS today
-    const rank = p.rank ? resolveRoot(p.rank) : path.join(privateDir(p.name), 'rank.json');
+    // Old projects.json files name private/<set>/...; it follows the renamed folder.
+    const parts = p.rank && String(p.rank).split(/[\\/]/);
+    const rank = p.rank ? (parts[0] === 'private' ? path.join(setsRoot(), ...parts.slice(1)) : resolveRoot(p.rank)) : path.join(privateDir(p.name), 'rank.json');
     return { ...DEFAULTS, label: p.name, ...p, root, rank, chain: { ...DEFAULTS.chain, ...(p.chain || {}) } };
   });
   const legacyProject = j.legacyProject || null;   // tag for map rows written before projects existed (owner only)

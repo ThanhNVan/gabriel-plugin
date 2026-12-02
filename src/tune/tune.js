@@ -75,11 +75,12 @@ function stage(work, live) {
   fs.mkdirSync(T, { recursive: true });
   for (const f of ['mk.db', 'vectors.json', 'graph.json', 'projects.json']) copyIfThere(path.join(real, f), path.join(T, f));
   for (const f of listDir(real)) if (/^dq\..+\.(bin|idx\.json)$/.test(f)) copyIfThere(path.join(real, f), path.join(T, f));
-  const priv = path.join(real, 'private');
+  const sets = path.join(real, 'sets'), old = path.join(real, 'private');
+  const priv = fs.existsSync(sets) || !fs.existsSync(old) ? sets : old;
   for (const e of listDir(priv)) {
     const p = path.join(priv, e);
-    if (fs.statSync(p).isFile() && e.endsWith('.json')) copyIfThere(p, path.join(T, 'private', e));
-    else if (fs.statSync(p).isDirectory()) for (const f of listDir(p)) if (f.endsWith('.json')) copyIfThere(path.join(p, f), path.join(T, 'private', e, f));
+    if (fs.statSync(p).isFile() && e.endsWith('.json')) copyIfThere(p, path.join(T, 'sets', e));
+    else if (fs.statSync(p).isDirectory()) for (const f of listDir(p)) if (f.endsWith('.json')) copyIfThere(path.join(p, f), path.join(T, 'sets', e, f));
   }
   // "local" holds tuned models: never linked, so a new export can never write into a real model folder
   linkTree(path.join(real, 'models'), path.join(T, 'models'), new Set(['local']));

@@ -9,7 +9,7 @@ let JSDOM, createDOMPurify;
 try { ({ JSDOM } = require('jsdom')); createDOMPurify = require('dompurify'); require.resolve('mermaid'); }
 catch { console.log('mermaid check skipped (dev packages missing: run npm install)'); process.exit(0); }
 
-const SKIP = new Set(['node_modules', 'private', '.git', 'graphify-out']);
+const SKIP = new Set(['node_modules', 'private', 'private-data', 'work', '.git', 'graphify-out']);
 function mdFiles(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

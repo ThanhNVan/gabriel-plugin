@@ -44,10 +44,10 @@ Everything is in one data folder, `~/.gabriel`. Older installs keep `~/.claude/g
 | `onboarding.json` | Which first-run steps are done or skipped, the folders picked, and the date. | Folder paths only. |
 | `docs-add.lock` | Stops a second background update for 10 minutes. | No. |
 | `debug.log` | Only with `GABRIEL_DEBUG=1`: one line per caught error (time, function name, error text). No prompts. Starts again past 1 MB. | Error text only. It can hold file paths. |
-| `private/<name>/` | Files you add yourself: ranking weights, questions, eval cases. | Yes, if you add private text. |
-| `private/<name>/notes/EVAL-MK.md` | Eval report from `eval/eval-map.js --report`, for the default project: every question and its result. | Yes. It repeats your questions. |
-| `private/<name>/learned-doc-questions.json`, `learned-code-questions.json` | Questions learned from repeated mistakes (`learn-dq`). | Yes. They are your redacted prompts. |
-| `private/<name>/rank.json`, `code-rank.json`, `*.prev.json` | Ranking weights. A file trained with mistakes has a `mistakes` count above 0. | Numbers only, but they come from your prompts. |
+| `sets/<name>/` | Files you add yourself: ranking weights, questions, eval cases. Older installs use `private/<name>`; `/gabriel:setup` renames it to `sets/<name>`. | Yes, if you add private text. |
+| `sets/<name>/notes/EVAL-MK.md` | Eval report from `eval/eval-map.js --report`, for the default project: every question and its result. | Yes. It repeats your questions. |
+| `sets/<name>/learned-doc-questions.json`, `learned-code-questions.json` | Questions learned from repeated mistakes (`learn-dq`). | Yes. They are your redacted prompts. |
+| `sets/<name>/rank.json`, `code-rank.json`, `*.prev.json` | Ranking weights. A file trained with mistakes has a `mistakes` count above 0. | Numbers only, but they come from your prompts. |
 | `dq.<name>.bin`, `dq.<name>.idx.json` (and `dqc.` for code) | Question index for one doc set: meaning numbers and section keys, learned questions included. | Numbers and keys only. The numbers come from your questions. |
 | `mem.<name>.bin`, `mem.<name>.idx.json` | Mistake memory (`build-memory`): meaning numbers of missed prompts and their target keys. | Numbers and keys only. The numbers come from your prompts. |
 | `models/` | The meaning model. | No. |
@@ -124,7 +124,7 @@ This runs `tools/check-public.js`. It checks every publishable file for:
 - secret-like lines (an API key or password assignment, or the header line of a private key file),
 - user folder paths (for example a Windows `Users` path, or `/home/<name>`).
 
-It also checks for owner words. The word list is read from `<data folder>/private/privacy-words.txt`. If that file is missing, the owner word check is skipped, and the scan says so.
+It also checks for owner words. The word list is read from `<data folder>/sets/privacy-words.txt`. If that file is missing, the owner word check is skipped, and the scan says so.
 
 The scan prints the file, the line and the kind of match. It never prints the matched value.
 
@@ -132,4 +132,4 @@ The scan skips `private/`. So it does not prove that the local learning stores a
 
 `npm run prepack` runs the scan with `--release`. A release fails if the word list is missing.
 
-The scan skips the `private/` folder. The `.gitignore` file also lists it and the data files, so they stay out of git.
+The scan skips `private/`, `private-data/` and `work/`. The `.gitignore` file lists these folders, so they stay out of git.

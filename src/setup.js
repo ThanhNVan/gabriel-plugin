@@ -611,7 +611,7 @@ async function run(opts) {
   const paths = require('./paths.js');
   const { BASE_MODEL: MODEL } = require('./embed.js');   // setup always fetches the base model, even when a tuned one is set
   const { loadProjects } = require('./projects.js');
-  const { migrate } = require('./migrate-data.js');
+  const { migrate, migrateSets } = require('./migrate-data.js');
   const dataDir = paths.dataDir();
   const dry = opts.dryRun;
   const runs = (n) => n === 1 || !opts.only || ONLY_STEPS[opts.only].includes(n);
@@ -646,8 +646,10 @@ async function run(opts) {
   // 3: data folders
   if (runs(3)) {
     step(3, 'create the data folder');
-    if (dry) line(`(dry run) would create ${dataDir} with docs, docs/stack, private and models`);
-    else for (const d of ['docs', path.join('docs', 'stack'), 'private', 'models']) fs.mkdirSync(path.join(dataDir, d), { recursive: true });   // docs/stack: stack docs go here; it becomes a doc set once it has files
+    const result = migrateSets({ dataDir, dryRun: dry, log: line });
+    if (result.warning) line(result.warning);
+    if (dry) line(`(dry run) would create ${dataDir} with docs, docs/stack, sets and models`);
+    else for (const d of ['docs', path.join('docs', 'stack'), 'sets', 'models']) if (d !== 'sets' || !result.warning) fs.mkdirSync(path.join(dataDir, d), { recursive: true });   // docs/stack: stack docs go here; it becomes a doc set once it has files
     line(dataDir);
   }
 

@@ -24,7 +24,10 @@ const dataDir = () => {
 const modelsDir = () => path.join(dataDir(), 'models');
 const projectsFile = () => path.join(dataDir(), 'projects.json');
 const docsDir = (n) => path.join(dataDir(), 'docs', checkName(n));
-const privateDir = (n) => path.join(dataDir(), 'private', checkName(n));
+// sets/ is the per-set folder; private/ is the old name, used while it is the only one.
+const oldSetsRoot = () => path.join(dataDir(), 'private');
+const setsRoot = () => { const s = path.join(dataDir(), 'sets'), o = oldSetsRoot(); return fs.existsSync(s) || !fs.existsSync(o) ? s : o; };
+const privateDir = (n) => path.join(setsRoot(), checkName(n));
 // True for a path a plugin update can replace: inside any .claude/plugins/cache folder (Claude Code's installed copy).
 // A git clone of the plugin (dev repo, Codex or Gemini install) is not: git pull keeps untracked folders.
 // A resolved path to compare with another: lower case where the file system ignores case (Windows, macOS by default).
@@ -35,12 +38,13 @@ const insidePluginCache = (p) => {
 };
 // Renames a finished temp file over the real one. Windows can refuse for a moment while antivirus or the indexer holds
 // the file (EPERM, EACCES, EBUSY): retry for about 1 s. On failure the temp file is removed and the error thrown.
-const moveIntoPlace = (tmp, file) => {
+const renameWithRetry = (tmp, file) => {
   for (let i = 0; ; i++) {
     try { return fs.renameSync(tmp, file); } catch (e) {
-      if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) { fs.rmSync(tmp, { force: true }); throw e; }
+      if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     }
   }
 };
-module.exports = { pluginRoot, pathKey, moveIntoPlace, insidePluginCache, dataDir, rulesHome, modelsDir, projectsFile, docsDir, privateDir, checkName, activeHost, setHost, defaultRuleFiles, contextFile };
+const moveIntoPlace = (tmp, file) => { try { return renameWithRetry(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } };
+module.exports = { pluginRoot, pathKey, moveIntoPlace, renameWithRetry, insidePluginCache, dataDir, rulesHome, modelsDir, projectsFile, docsDir, setsRoot, oldSetsRoot, privateDir, checkName, activeHost, setHost, defaultRuleFiles, contextFile };

@@ -101,10 +101,10 @@ A "session gate" applies only to a project with `"sessionGate": true` in `projec
 ## Ranking
 
 - **Default.** Docs are ranked by their activation score.
-- **Trained weights (optional).** If a project has `private/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
+- **Trained weights (optional).** If a project has `sets/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
 - **Picking.** With trained weights: at most 6 docs, at most 2 per file, one per section, and only docs within 3 points of the top score. Default: at most 6 docs, at most 2 per file, and none under 30 percent of the top score. Code names: at most 6, at most 2 types per file, with the same 30 percent rule.
 - **Training.** `node src/train-rank.js --project <name>` trains the weights from your own questions, for any doc set. `--model nn` trains a small network instead of linear weights (`rank.json` then has an `nn` key). `--kind code` trains the code ranker. See [EVAL](EVAL.md).
-- **Code ranker (optional).** If a project has `private/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off.
+- **Code ranker (optional).** If a project has `sets/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off.
 - **Load check.** A rank file whose feature names, layer sizes or `mean`/`std` lengths do not match is ignored, and the plain order is used. `GABRIEL_RANK_NN=0` ignores a doc network file.
 - **Reranker (optional).** `rerankPool()` in `src/rerank.js` rescores up to 20 code candidates. It runs when `rerankModel` or `GABRIEL_RERANK_MODEL` is set. See [TUNING](TUNING.md).
 
@@ -148,7 +148,7 @@ An item sent once in a session is not sent again in that session.
 
 ## Question index (optional)
 
-The optional question index matches questions worded unlike the doc. Write questions per section in `private/<name>/doc-questions.json`. Then `node src/brain.js build-dq --project <name>` writes `dq.<name>.bin` and `dq.<name>.idx.json`. A project with the index adds its 15 closest sections to the candidates. A trained `rank.json` can use the match as one signal.
+The optional question index matches questions worded unlike the doc. Write questions per section in `sets/<name>/doc-questions.json`. Then `node src/brain.js build-dq --project <name>` writes `dq.<name>.bin` and `dq.<name>.idx.json`. A project with the index adds its 15 closest sections to the candidates. A trained `rank.json` can use the match as one signal.
 
 ## Prompt history
 
@@ -190,7 +190,7 @@ The plugin folder holds code only. It is replaced on update. Your data lives in 
 | `history/` | Your prompts (one `YYYY-MM.<machine>.jsonl` file per month), their meaning numbers, and `graph.db`. |
 | `seen/` | Dedupe state, session pins and touched-file misses (`.miss`), per session. Files not written for 7 days are removed. |
 | `drift.json`, `docs-checked.json` | Drift check result per doc set, and the commit each doc set was last checked at. |
-| `private/<name>/` | Optional files for ranking and questions: `rank.json`, `doc-questions.json`, `eval-cases.json`. Also `privacy-words.txt` and `thesaurus.local.json` for your own word lists. `notes/EVAL-MK.md` is the eval report. |
+| `sets/<name>/` | Optional files for ranking and questions: `rank.json`, `doc-questions.json`, `eval-cases.json`. `notes/EVAL-MK.md` is the eval report. Your own word lists are in the `sets/` folder itself: `thesaurus.local.json` and `privacy-words.txt`. |
 | `dq.<name>.bin`, `dq.<name>.idx.json` | The question index for one doc set. Optional. |
 | `*.lock`, `mk-check`, `history-check` | Small lock and timing files. |
 

@@ -1,6 +1,6 @@
 # Eval and training for a project
 
-Each project has its own test questions and doc ranking, in its private folder `<data>/private/<name>/`.
+Each project has its own test questions and doc ranking, in its private folder `<data>/sets/<name>/`.
 
 ## Case format
 
@@ -134,7 +134,7 @@ Each row asks for one code class or method. Rows look like this:
 
 The question index adds plain questions for each doc section. It helps a question find a section that uses other words.
 
-1. Write `<data>/private/<name>/doc-questions.json`. Keys are doc keys from the map (they start with `d|`). Each key maps to a list of questions.
+1. Write `<data>/sets/<name>/doc-questions.json`. Keys are doc keys from the map (they start with `d|`). Each key maps to a list of questions.
 2. Run `node src/brain.js build-dq --project <name>`. It writes `dq.<name>.bin` and `dq.<name>.idx.json`.
 
 The index is used in two ways:

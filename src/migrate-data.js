@@ -3,21 +3,21 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dataDir, checkName } = require('./paths');
+const { dataDir, checkName, renameWithRetry } = require('./paths');
 
 // [source under the old brain folder, target under the new data folder]; <p> = the project the old data belongs to (--project)
 const MOVES = [
   ['data/mk.db', 'mk.db'], ['data/vectors.json', 'vectors.json'], ['graph.json', 'graph.json'],
   ['data/dq.bin', 'dq.<p>.bin'], ['data/dq.idx.json', 'dq.<p>.idx.json'],
   ['data/seen', 'seen'], ['data/models', 'models'], ['data/corpus/tech', 'corpus/tech'], ['history', 'history'],
-  ['eval-mk-cases.json', 'private/<p>/eval-cases.json'], ['doc-questions.json', 'private/<p>/doc-questions.json'],
-  ['rank.json', 'private/<p>/rank.json'], ['rank.pre-refresh-20261112.json', 'private/<p>/notes/rank.pre-refresh-20261112.json'],
-  ['EVAL-MK.md', 'private/<p>/notes/EVAL-MK.md'], ['EVAL-HISTORY.md', 'private/<p>/notes/EVAL-HISTORY.md'],
-  ['REFRESH-2026-11-12.md', 'private/<p>/notes/REFRESH-2026-11-12.md'],
-  ['RETRIEVAL-IMPROVEMENTS-2026-11-12.md', 'private/<p>/notes/RETRIEVAL-IMPROVEMENTS-2026-11-12.md'],
-  ['retrieval-results-20261112', 'private/<p>/results/retrieval-results-20261112'],
-  ['live-tests', 'private/<p>/live-tests'], ['eval-expectation-changes.json', 'private/<p>/eval-expectation-changes.json'],
-  ['eval-retrieval-heldout.json', 'private/<p>/eval-retrieval-heldout.json'], ['graphify-out', 'private/brain-graphify-out'],
+  ['eval-mk-cases.json', 'sets/<p>/eval-cases.json'], ['doc-questions.json', 'sets/<p>/doc-questions.json'],
+  ['rank.json', 'sets/<p>/rank.json'], ['rank.pre-refresh-20261112.json', 'sets/<p>/notes/rank.pre-refresh-20261112.json'],
+  ['EVAL-MK.md', 'sets/<p>/notes/EVAL-MK.md'], ['EVAL-HISTORY.md', 'sets/<p>/notes/EVAL-HISTORY.md'],
+  ['REFRESH-2026-11-12.md', 'sets/<p>/notes/REFRESH-2026-11-12.md'],
+  ['RETRIEVAL-IMPROVEMENTS-2026-11-12.md', 'sets/<p>/notes/RETRIEVAL-IMPROVEMENTS-2026-11-12.md'],
+  ['retrieval-results-20261112', 'sets/<p>/results/retrieval-results-20261112'],
+  ['live-tests', 'sets/<p>/live-tests'], ['eval-expectation-changes.json', 'sets/<p>/eval-expectation-changes.json'],
+  ['eval-retrieval-heldout.json', 'sets/<p>/eval-retrieval-heldout.json'], ['graphify-out', 'sets/brain-graphify-out'],
 ];
 // not moved: data/history-check, data/mk-check, data/mk.lock, data/refresh.lock (rebuilt or temporary)
 
@@ -114,7 +114,7 @@ function migrate({ from, to = dataDir(), project = 'default', dryRun = false, pr
   if (dryRun) {
     for (const p of todo) log(`would copy ${p.rel} (${p.size} bytes)`);
     if (projects) writeJsonOnce(projects, 'projects.json', to, true, log);
-    if (thesaurus) writeJsonOnce(thesaurus, 'private/thesaurus.local.json', to, true, log);
+    if (thesaurus) writeJsonOnce(thesaurus, 'sets/thesaurus.local.json', to, true, log);
     return { planned: todo.length, copied: 0, done, conflicts: [], bytes };
   }
 
@@ -138,12 +138,30 @@ function migrate({ from, to = dataDir(), project = 'default', dryRun = false, pr
 
   // Step 5: optional JSON files, written once.
   if (projects) writeJsonOnce(projects, 'projects.json', to, false, log);
-  if (thesaurus) writeJsonOnce(thesaurus, 'private/thesaurus.local.json', to, false, log);
+  if (thesaurus) writeJsonOnce(thesaurus, 'sets/thesaurus.local.json', to, false, log);
 
   return { planned: todo.length, copied, done, conflicts: [], bytes };
 }
 
-module.exports = { MOVES, migrate };
+function migrateSets({ dataDir, dryRun = false, log = console.log }) {
+  const old = path.join(dataDir, 'private'), sets = path.join(dataDir, 'sets');
+  if (!fs.existsSync(old)) return { moved: false, warning: null };
+  if (fs.existsSync(sets) && fs.readdirSync(sets).length) {
+    const warning = `both ${old} and ${sets} exist: kept ${sets}, check ${old} by hand`;
+    log(warning);
+    return { moved: false, warning };
+  }
+  if (dryRun) {
+    log(`(dry run) would rename ${old} to ${sets}`);
+    return { moved: false, warning: null };
+  }
+  if (fs.existsSync(sets)) fs.rmdirSync(sets);
+  renameWithRetry(old, sets);
+  log(`renamed ${old} to ${sets}`);
+  return { moved: true, warning: null };
+}
+
+module.exports = { MOVES, migrate, migrateSets };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

@@ -39,7 +39,7 @@ Graph communities: [Synonym and Thesaurus], [Project Folder Setup].
 | File | Job | Main exports | Called by |
 |------|-----|--------------|-----------|
 | `src/rules.js` | Reads the rule files and memory notes, makes the rules graph, and scores a prompt by words and synonyms. | `homeDir`, `graphFile`, `dataDir`, `writeAtomic`, `tokens`, `build`, `fresh`, `loadThesaurus`, `wordScores`, `rank`, `query` | `brain.js`, `embed.js`, `dq.js`, `history.js`, `graphdb.js`, `mk.js`, `tune/tune.js`, `train-rank.js` |
-| `src/paths.js` | Gives the rules folder (by host), the data folder, and the per-project folders. Checks project names and refuses plugin-folder paths. | `pluginRoot`, `pathKey`, `moveIntoPlace`, `insidePluginCache`, `dataDir`, `rulesHome`, `modelsDir`, `projectsFile`, `docsDir`, `privateDir`, `checkName`, `activeHost`, `setHost`, `defaultRuleFiles`, `contextFile` | almost every module |
+| `src/paths.js` | Gives the rules folder (by host), the data folder, and the per-project folders. Checks project names and refuses plugin-folder paths. | `pluginRoot`, `pathKey`, `moveIntoPlace`, `insidePluginCache`, `dataDir`, `rulesHome`, `modelsDir`, `projectsFile`, `docsDir`, `setsRoot`, `privateDir`, `checkName`, `activeHost`, `setHost`, `defaultRuleFiles`, `contextFile` | almost every module |
 | `src/projects.js` | Reads `projects.json`. Gives each project its root, aliases, routing prior, chain settings and other options. Holds the default embedding model name. | `loadConfig`, `loadProjects`, `getProject`, `projectNames`, `hasFiles`, `embedModel`, `DEFAULT_EMBED_MODEL`, `rerankModel` | `brain.js`, `mk.js`, `rules.js`, `embed.js`, `dq.js`, `setup.js`, `retrain.js`, `train-rank.js`, `tune/`, `eval/suggest-cases.js` |
 | `src/thesaurus.json` | Groups of near-equal words for the synonym step. Private extra words come from the data folder. | (data file) | `rules.js` `loadThesaurus` |
 
@@ -66,7 +66,7 @@ Graph communities: [Setup and Doc Install], [Data Migration].
 | File | Job | Main exports | Called by |
 |------|-----|--------------|-----------|
 | `src/setup.js` | The one-shot setup and the `--update`, `add-docs` and host modes. Installs packages, fetches the model, builds maps, writes host hook files (`--host`, `--apply`). `addDocs()` checks `--code` before any write, and `buildMap()` runs the map build. `relinkDocs()` handles `--relink`. | `main`, `expandHome` | `skills/setup`, `skills/add-docs`, `skills/update` |
-| `src/migrate-data.js` | Copies old brain data into the new data folder. Copies and checks; never deletes the source. | `MOVES`, `migrate` | `setup.js`, run by hand |
+| `src/migrate-data.js` | Copies old brain data into the new data folder. Copies and checks; never deletes the source. | `MOVES`, `migrate`, `migrateSets` | `setup.js`, run by hand |
 | `src/manifest.js` | The docs home manifest (`.gabriel-manifest.json`): each created file with its owner (`owned`, `shared`, `generated`) and SHA-256. `undo()` deletes owned unchanged files and generated files, and never a shared one. | `open`, `add`, `owns`, `sha256`, `undo` | `tools/make-project-skills.js`, `tools/project-coverage.js` |
 | `src/repo-files.js` | Lists repo files with `git ls-files --cached --others --exclude-standard`, or a folder walk when that finds none. Holds the source type lists. | `CODE_EXTS`, `UNCHECKED_EXTS`, `listRepoFiles` | `tools/check-claims.js`, `tools/project-coverage.js` |
 

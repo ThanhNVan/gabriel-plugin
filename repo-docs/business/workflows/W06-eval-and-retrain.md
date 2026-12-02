@@ -10,7 +10,7 @@
 
 In `src/retrain.js`:
 
-1. **Check for eval cases.** The file is `<data>/private/<name>/eval-cases.json`. If it is missing, `eval/suggest-cases.js` writes `eval-cases.suggested.json` from the doc sections, and retrain stops. The user reviews the file, saves it as `eval-cases.json`, and runs retrain again.
+1. **Check for eval cases.** The file is `<data>/sets/<name>/eval-cases.json`. If it is missing, `eval/suggest-cases.js` writes `eval-cases.suggested.json` from the doc sections, and retrain stops. The user reviews the file, saves it as `eval-cases.json`, and runs retrain again.
 2. **Rebuild the map.** `src/brain.js build-mk <name>`. If the build fails, retrain stops. See [W04](W04-update-and-auto-add.md).
 3. **Score the current weights.** `eval/eval-map.js --project <name>` prints the strict count, for example `strict 12/15`. A strict pass means the expected doc section and code class are found. The quiet count means unrelated questions show no map block.
 4. **Train.** `src/train-rank.js --project <name> --out <temp file>` writes new weights to a temp file. If the meaning model is not installed, training is skipped and the current weights stay.
@@ -35,7 +35,7 @@ flowchart TD
   F -- yes --> H["train-rank.js: new weights to temp file"]
   H --> I["eval-map.js --rank temp: strict count, new weights"]
   I --> J{"new strict at least old strict? (--force: always yes)"}
-  J -- yes --> K["Copy temp to private/name/rank.json"]
+  J -- yes --> K["Copy temp to sets/name/rank.json"]
   J -- no --> L["Keep current rank.json"]
   K --> M["Remove temp file"]
   L --> M

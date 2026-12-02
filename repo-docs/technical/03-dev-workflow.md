@@ -31,7 +31,7 @@ Optional tuning packages: `node src/setup.js --tune` (tune parts in [01-architec
 
 Lint and Mermaid need the dev packages (`npm ci` installs them). When a package is missing, the test prints a skip line and exits 0. See [findings.md](findings.md).
 
-The owner word list is `private/privacy-words.txt` in the data folder or in the repo. The `private/` folder is not in git. Without the file, the scan reports 0 hits and still passes.
+The owner word list is `<data folder>/sets/privacy-words.txt`. The repo ignores `private-data/` and `work/`. Without the file, the scan reports 0 hits and still passes.
 
 `npm run prepack` runs the privacy scan with `--release`. Run it before a release. With `--release`, a missing word list is an error, not a pass.
 

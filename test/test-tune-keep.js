@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const outer = process.env.GABRIEL_DATA || process.env.BRAIN_DATA || path.join(ROOT, 'private');
+const outer = process.env.GABRIEL_DATA || process.env.BRAIN_DATA || path.join(ROOT, 'private-data');
 const BASE = path.join(outer, 'models', 'Xenova', 'all-MiniLM-L6-v2');
 if (!fs.existsSync(path.join(BASE, 'onnx', 'model_quantized.onnx'))) { console.log('tune keep test skipped (no base model installed)'); process.exit(0); }
 

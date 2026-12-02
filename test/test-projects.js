@@ -10,11 +10,12 @@ let ps = P().loadProjects();
 assert.deepStrictEqual(ps.map((p) => p.name), ['recipes']);
 assert.strictEqual(ps[0].root, path.join(dir, 'docs', 'recipes'));
 assert.strictEqual(ps[0].layout, 'auto'); assert.strictEqual(ps[0].graph, null); assert.strictEqual(ps[0].learn, true);
-assert.strictEqual(ps[0].rank, path.join(dir, 'private', 'recipes', 'rank.json'));
+assert.strictEqual(ps[0].rank, path.join(dir, 'sets', 'recipes', 'rank.json'));
 assert.strictEqual(ps[0].coreDocs, null);
 assert.strictEqual(P().loadConfig().legacyProject, null);
 assert.deepStrictEqual(P().loadConfig().ruleFiles, ['CLAUDE.md']);
 // 2: file wins; file ORDER is kept (no sort); ~ and relative roots resolve; rootEnv value is used raw; rank path may point at another project
+fs.mkdirSync(path.join(dir, 'private'));
 W({ version: 1, legacyProject: 'zeta', ruleFiles: ['CLAUDE.md', 'extra.md'], projects: [
   { name: 'zeta', root: '~/x', coreDocs: '^(01-a|02-b)$' }, { name: 'b', root: 'docs/b', rootEnv: 'B_DOCS', rank: 'private/zeta/rank.json' }, { name: 'a', root: 'corpus/t', fallback: true } ] });
 process.env.B_DOCS = 'rel/elsewhere';
@@ -22,13 +23,15 @@ ps = P().loadProjects();
 assert.deepStrictEqual(ps.map((p) => p.name), ['zeta', 'b', 'a']);
 assert.strictEqual(ps[0].root, path.join(os.homedir(), 'x'));
 assert.strictEqual(ps[1].root, 'rel/elsewhere');
-assert.strictEqual(ps[1].rank, path.join(dir, 'private', 'zeta', 'rank.json'));
+assert.strictEqual(ps[1].rank, path.join(dir, 'private', 'zeta', 'rank.json'));   // an explicit rank path stays as written
 assert.strictEqual(ps[0].coreDocs, '^(01-a|02-b)$');
 assert.strictEqual(P().getProject('a').fallback, true);
 assert.strictEqual(P().getProject('nope'), undefined);
 assert.deepStrictEqual(P().projectNames(), ['zeta', 'b', 'a']);
 assert.strictEqual(P().loadConfig().legacyProject, 'zeta');
 assert.deepStrictEqual(P().loadConfig().ruleFiles, ['CLAUDE.md', 'extra.md']);
+fs.mkdirSync(path.join(dir, 'sets'));
+assert.strictEqual(P().loadProjects()[1].rank, path.join(dir, 'sets', 'zeta', 'rank.json'));
 delete process.env.B_DOCS;
 // 3: bad name, duplicate, bad legacy tag -> clear error
 W({ version: 1, projects: [{ name: '../x', root: 'a' }] }); assert.throws(() => P().loadProjects(), /bad project name/);

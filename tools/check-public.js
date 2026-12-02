@@ -5,7 +5,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
-const SKIP_DIRS = new Set(['node_modules', 'private', '.git']);
+const SKIP_DIRS = new Set(['node_modules', 'private', 'private-data', 'work', '.git']);
 const BIN_CHECK_BYTES = 8192;
 
 // Built-in patterns. Regex escapes keep this file itself free of matches.
@@ -39,10 +39,10 @@ function parseArgs(argv) {
 }
 
 function findWordsFile(opts) {
-  const base = require('../src/paths.js').dataDir();   // same folder rule as the rest of gabriel
+  const paths = require('../src/paths.js');
   const candidates = opts.words
     ? [opts.words]
-    : [path.join(base, 'private', 'privacy-words.txt'), path.join(opts.root, 'private', 'privacy-words.txt')];
+    : [path.join(paths.setsRoot(), 'privacy-words.txt'), path.join(opts.root, 'private', 'privacy-words.txt'), path.join(opts.root, 'private-data', 'sets', 'privacy-words.txt')];
   return candidates.find((f) => fs.existsSync(f)) || null;
 }
 
@@ -108,7 +108,7 @@ function main(argv) {
   if (wordsFile) {
     words = loadWords(wordsFile);
   } else if (opts.release) {
-    console.error('word list required for --release: pass --words or put private/privacy-words.txt in place');
+    console.error('word list required for --release: pass --words or put sets/privacy-words.txt in place');
     return 2;
   } else {
     console.error('word list not found, words skipped');
@@ -116,8 +116,10 @@ function main(argv) {
 
   const report = [];
   if (fs.existsSync(path.join(opts.root, '.git'))) {
-    for (const f of gitLines(opts.root, ['ls-files', '-z', '--', ':(glob)**/private/**'])) {
-      report.push(`private/ file is tracked: ${f}`);
+    for (const folder of ['private', 'private-data', 'work']) {
+      for (const f of gitLines(opts.root, ['ls-files', '-z', '--', `:(glob)**/${folder}/**`])) {
+        report.push(`${folder}/ file is tracked: ${f}`);
+      }
     }
   }
 

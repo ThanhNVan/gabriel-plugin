@@ -126,7 +126,7 @@ A section that a case already covers is not suggested again. A case covers a sec
 Open the suggested file. Rewrite each question in your own words. Then save it as:
 
 ```
-~/.gabriel/private/<name>/eval-cases.json
+~/.gabriel/sets/<name>/eval-cases.json
 ```
 
 Then retrain the ranking:
@@ -179,7 +179,7 @@ Expected lines: `added doc set <name>` for each new folder, `<name>: map built` 
 
 `/gabriel:update` does not change `eval-cases.json`. It only adds new cases to `eval-cases.suggested.json`, for sections that are not in your cases yet. Then:
 
-1. Open `~/.gabriel/private/<name>/eval-cases.suggested.json`. Keep the new cases you want. Rewrite each question in your own words, and save them in `eval-cases.json`.
+1. Open `~/.gabriel/sets/<name>/eval-cases.suggested.json`. Keep the new cases you want. Rewrite each question in your own words, and save them in `eval-cases.json`.
 2. Retrain the ranking: `/gabriel:retrain <name>`.
 
 ## 10. projects.json fields

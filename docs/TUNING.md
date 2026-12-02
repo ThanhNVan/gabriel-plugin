@@ -18,7 +18,7 @@ The only downloads are the Python packages and the base model, which the trainin
 
 ## Class descriptions (code-desc.json)
 
-The file `<data>/private/<name>/code-desc.json` stores descriptions by code label.
+The file `<data>/sets/<name>/code-desc.json` stores descriptions by code label.
 The map and training pairs put each description before the code body.
 Generate descriptions with `node src/tune/code-desc.js --project <name>`.
 The command sends source code to Codex. Use `--dry-run` to inspect the first prompt.

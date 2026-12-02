@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out', 'private']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out', 'private', 'private-data', 'work']);
 const CODE_PATH = /^(src|eval|test|skills|tools|hooks|defaults)\//;
 
 // Fence blocks: start and end are line indexes of the fence lines (end = lines.length if never closed).

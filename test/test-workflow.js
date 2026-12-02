@@ -160,7 +160,7 @@ try {
     const s = node(SUGGEST, ['--project', 'notes']);
     assert.strictEqual(s.status, 0, show(s));
     assert.match(s.stdout, /wrote \d+ suggested cases/, show(s));
-    const privateDir = path.join(DATA, 'private', 'notes');
+    const privateDir = path.join(DATA, 'sets', 'notes');
     const suggested = path.join(privateDir, 'eval-cases.suggested.json');
     assert.ok(fs.existsSync(suggested), 'suggested file missing');
     fs.copyFileSync(suggested, path.join(privateDir, 'eval-cases.json'));

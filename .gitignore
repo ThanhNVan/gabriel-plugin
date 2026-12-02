@@ -1,6 +1,8 @@
 node_modules/
-# per-user data lives outside the repo (~/.gabriel, or ~/.claude/gabriel-data on older installs) or in the gitignored private/ folder
+# Per-user data lives outside the repo or in the git-ignored private-data/ folder.
 private/
+private-data/
+work/
 .superpowers/
 gabriel-data/
 .gabriel/

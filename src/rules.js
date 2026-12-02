@@ -142,11 +142,11 @@ function fresh(home) { // missing, half-written or out-of-date graph.json: rebui
 }
 
 // ---- words and synonyms ----
-// Your own words, kept out of git: <dataDir>/private/thesaurus.local.json, same shape as thesaurus.json plus "add":
+// Your own words, kept out of git: <dataDir>/sets/thesaurus.local.json, same shape as thesaurus.json plus "add":
 //   {"add": {"<a word already in a group>": ["extra", ...]}, "groups": [["a", "b"], ...]}
 // "add" appends each extra word to the first group that holds the key word; "groups" appends whole groups.
 function addPrivateThesaurus(groups) {
-  let j; try { j = JSON.parse(fs.readFileSync(path.join(paths.dataDir(), 'private', 'thesaurus.local.json'), 'utf8')); } catch { return; }
+  let j; try { j = JSON.parse(fs.readFileSync(path.join(paths.setsRoot(), 'thesaurus.local.json'), 'utf8')); } catch { return; }
   const norm = (w) => stem(String(w).toLowerCase());
   for (const [key, extra] of Object.entries(j.add || {})) {
     const g = groups.find((x) => x.includes(norm(key)));

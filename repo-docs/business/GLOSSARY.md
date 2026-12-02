@@ -42,7 +42,7 @@ Terms in the order a reader meets them.
 - **Rules home**: the host's rules folder, for example `~/.claude`.
 - **Setup hint**: the one-line note to run `/gabriel:setup`, shown until setup is done.
 - **Tip**: one short tip per session, shown to the user only.
-- **Eval case**: one test question with the doc section and code class it should find. Kept in `private/<name>/eval-cases.json`.
+- **Eval case**: one test question with the doc section and code class it should find. Kept in `sets/<name>/eval-cases.json`.
 - **Suggested case**: an eval case that gabriel writes from a doc section. The user reviews it before it counts.
 - **Strict score**: the count of eval cases where the expected doc section and code class are found. A case that allows either one passes with one of them. Output line: `strict N/T`.
 - **Quiet score**: the count of unrelated questions that show no map block.

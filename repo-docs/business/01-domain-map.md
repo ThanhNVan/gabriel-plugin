@@ -51,7 +51,7 @@ The data folder holds all of gabriel's state. How it is found, and who writes ea
 - `seen/`: items already sent per session, the tip and setup-hint marks, and the session pin (`<session>.pin`).
 - `projects.json`: the doc sets.
 - `docs/<name>/`: doc sets kept in the data folder.
-- `private/<name>/`: your eval cases and ranking weights.
+- `sets/<name>/`: your eval cases and ranking weights.
 
 Rule files live in each host's rules folder, for example `~/.claude` (`CLAUDE.md`, `preferences.md`, `projects/*/memory/`).
 

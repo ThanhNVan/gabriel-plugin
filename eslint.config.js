@@ -5,7 +5,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/**', 'private/**', 'graphify-out/**'] },
+  { ignores: ['node_modules/**', 'private/**', 'private-data/**', 'work/**', 'graphify-out/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],

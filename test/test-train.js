@@ -16,7 +16,7 @@ delete env.BRAIN_DATA;
 const node = (args) => spawnSync(process.execPath, args, { encoding: 'utf8', env, cwd: ROOT, timeout: 600000 });
 const cli = (script, args) => node([path.join(ROOT, script), ...args]);
 const step = (msg) => console.log('  ok: ' + msg);
-const privateDir = (name) => path.join(DATA, 'private', name);
+const privateDir = (name) => path.join(DATA, 'sets', name);
 
 try {
   for (const d of [DATA, HOME, CORPUS, EMPTY]) fs.mkdirSync(d, { recursive: true });

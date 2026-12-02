@@ -1,7 +1,7 @@
 'use strict';
 // Smoke test for the reranker fine-tune (src/tune/train_rerank.py) and its ONNX export (export_onnx.py --kind rerank).
 // Runs only when env GABRIEL_RERANK_SMOKE=1 and a tune venv exists. Venv: env GABRIEL_TUNE_VENV, else
-// private/tune-venv-xpu-old, else private/tune-venv. Otherwise it prints a skip line and exits 0.
+// private-data/tune-venv-xpu-old, else private-data/tune-venv. Otherwise it prints a skip line and exits 0.
 // Synthetic rows in a temp folder only. The base model comes from Hugging Face on the first run.
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -15,8 +15,8 @@ const TUNE_DIR = path.join(ROOT, 'src', 'tune');
 function venvPython() {
   const candidates = [];
   if (process.env.GABRIEL_TUNE_VENV) candidates.push(path.resolve(process.env.GABRIEL_TUNE_VENV));
-  candidates.push(path.join(ROOT, 'private', 'tune-venv-xpu-old'));
-  candidates.push(path.join(ROOT, 'private', 'tune-venv'));
+  candidates.push(path.join(ROOT, 'private-data', 'tune-venv-xpu-old'));
+  candidates.push(path.join(ROOT, 'private-data', 'tune-venv'));
   for (const venv of candidates) {
     const py = process.platform === 'win32' ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python');
     if (fs.existsSync(py)) return py;

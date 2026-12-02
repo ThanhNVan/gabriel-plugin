@@ -5,13 +5,54 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
-const { migrate, MOVES } = require('../src/migrate-data');
+const { migrate, migrateSets, MOVES } = require('../src/migrate-data');
 
 // the target of rank.json comes from the move table in src, so no private folder name is written here
 const RANK_TO = MOVES.find(([from]) => from === 'rank.json')[1].replace('<p>', 'default');   // migrate() defaults to project 'default'
 
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const noop = () => {};
+
+for (const name of ['old only', 'empty sets', 'both exist', 'dry run', 'nothing']) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-sets-'));
+  try {
+    const old = path.join(dir, 'private');
+    const sets = path.join(dir, 'sets');
+    const oldFile = path.join(old, 'a', 'x.json');
+    const newFile = path.join(sets, 'b', 'y.json');
+    if (name !== 'nothing') {
+      fs.mkdirSync(path.dirname(oldFile), { recursive: true });
+      fs.writeFileSync(oldFile, 'old');
+    }
+    if (name === 'empty sets') fs.mkdirSync(sets);
+    if (name === 'both exist') {
+      fs.mkdirSync(path.dirname(newFile), { recursive: true });
+      fs.writeFileSync(newFile, 'new');
+    }
+    const logs = [];
+    const result = migrateSets({ dataDir: dir, dryRun: name === 'dry run', log: (line) => logs.push(line) });
+    if (name === 'both exist') {
+      assert.strictEqual(result.moved, false);
+      assert.ok(result.warning.includes(old) && result.warning.includes(sets));
+      assert.strictEqual(fs.readFileSync(oldFile, 'utf8'), 'old');
+      assert.strictEqual(fs.readFileSync(newFile, 'utf8'), 'new');
+    } else if (name === 'dry run') {
+      assert.deepStrictEqual(result, { moved: false, warning: null });
+      assert.ok(logs.some((line) => line.startsWith('(dry run)')));
+      assert.ok(fs.existsSync(oldFile));
+      assert.ok(!fs.existsSync(sets));
+    } else if (name === 'nothing') {
+      assert.deepStrictEqual(result, { moved: false, warning: null });
+    } else {
+      assert.deepStrictEqual(result, { moved: true, warning: null });
+      assert.strictEqual(fs.readFileSync(path.join(sets, 'a', 'x.json'), 'utf8'), 'old');
+      assert.ok(!fs.existsSync(old));
+    }
+    console.log(`ok migrate: ${name}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 // Map of relative path (forward slashes) -> SHA-256, for every file under dir.
 function listing(dir) {

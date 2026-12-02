@@ -19,7 +19,7 @@ assert.strictEqual(p.dataDir(), path.join(tmpHome, '.gabriel'));
 assert.strictEqual(p.rulesHome(), path.join(tmpHome, '.claude'));
 assert.strictEqual(p.modelsDir(), path.join(p.dataDir(), 'models'));
 assert.strictEqual(p.docsDir('notes'), path.join(p.dataDir(), 'docs', 'notes'));
-assert.strictEqual(p.privateDir('notes'), path.join(p.dataDir(), 'private', 'notes'));
+assert.strictEqual(p.privateDir('notes'), path.join(p.dataDir(), 'sets', 'notes'));
 assert.strictEqual(p.projectsFile(), path.join(p.dataDir(), 'projects.json'));
 assert.strictEqual(p.pluginRoot(), path.resolve(__dirname, '..'));
 assert.deepStrictEqual(p.defaultRuleFiles(), ['CLAUDE.md']);
@@ -54,4 +54,23 @@ assert.strictEqual(p.setHost('claude'), 'claude');
 // 5: names are checked
 assert.throws(() => p.docsDir('../x'), /bad project name/);
 assert.throws(() => p.privateDir('A B'), /bad project name/);
+
+// Fallback: each case uses a fresh data folder.
+const savedData = process.env.GABRIEL_DATA;
+for (const kind of ['new install', 'old private only', 'sets wins']) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'paths-fallback-'));
+  try {
+    if (kind !== 'new install') fs.mkdirSync(path.join(tmp, 'private', 'a'), { recursive: true });
+    if (kind === 'sets wins') fs.mkdirSync(path.join(tmp, 'sets', 'a'), { recursive: true });
+    p = load({ GABRIEL_DATA: tmp });
+    const root = kind === 'old private only' ? 'private' : 'sets';
+    assert.strictEqual(p.privateDir('a'), path.join(tmp, root, 'a'), `fallback: ${kind}`);
+    if (kind === 'new install') assert.strictEqual(p.setsRoot(), path.join(tmp, 'sets'));
+    if (kind === 'old private only') assert.strictEqual(fs.existsSync(path.join(tmp, 'sets')), false);
+  } finally {
+    if (savedData === undefined) delete process.env.GABRIEL_DATA;
+    else process.env.GABRIEL_DATA = savedData;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
 console.log('ALL PASSED');

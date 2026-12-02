@@ -113,11 +113,11 @@ const { replay, resolveTargets, copyData, makeLinksLearner, LEARNERS } = require
     walk(src);
     const hashes = new Map(sourceFiles.map((file) => [file, crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]));
     copyData(src, dst, 'alpha');
-    for (const rel of ['projects.json', 'mk.db', 'dq.alpha.bin', 'private/alpha/rank.json', 'models/m.txt']) {
+    for (const rel of ['projects.json', 'mk.db', 'dq.alpha.bin', 'sets/alpha/rank.json', 'models/m.txt']) {   // the source uses the old private/ name; the copy uses sets/
       assert.equal(fs.readFileSync(path.join(dst, rel), 'utf8'), rel === 'mk.db' ? '\u0000\u0001\u0002' : rel === 'models/m.txt' ? 'model' : rel === 'projects.json' ? '{"alpha":true}' : rel === 'dq.alpha.bin' ? 'alpha' : '{"rank":1}');
     }
     assert.equal(fs.existsSync(path.join(dst, 'dq.beta.bin')), false);
-    assert.equal(fs.existsSync(path.join(dst, 'private/beta')), false);
+    assert.equal(fs.existsSync(path.join(dst, 'sets/beta')), false);
     for (const [file, hash] of hashes) {
       assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'), hash);
     }
