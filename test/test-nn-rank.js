@@ -112,10 +112,26 @@ fs.writeFileSync(nnFile, JSON.stringify({ nn: { kind: 'doc', names: docNames, me
 const rows = [2, 1].map((v, i) => ({ n: { file: `${i}.md`, section: '' }, f: [v, ...new Array(docNames.length - 1).fill(0)] }));
 for (const file of [linearFile, nnFile]) {
   const rank = mk.loadRankFile(file, 'doc');
+  if (file === nnFile) assert.strictEqual(rank.net.members.length, 1, 'parsed member');
   assert.deepStrictEqual(mk.rankDocs(rows.slice().reverse(), rank).map((r) => r.n.file), ['0.md', '1.md'], 'doc rank file order');
 }
+const validNN = { kind: 'doc', names: docNames, members: [docMember], mean: new Array(docNames.length).fill(0), std: new Array(docNames.length).fill(1) };
+for (const [label, invalid] of [
+  ['input size', { ...validNN, members: [{ ...docMember, sizes: [docNames.length - 1, 1] }] }],
+  ['mean length', { ...validNN, mean: [0] }],
+  ['weight length', { ...validNN, members: [{ ...docMember, layers: [{ W: [1], b: [0] }] }] }],
+]) {
+  fs.writeFileSync(nnFile, JSON.stringify({ nn: invalid }));
+  assert.strictEqual(mk.loadRankFile(nnFile, 'doc'), null, `invalid ${label}`);
+}
 fs.writeFileSync(nnFile, JSON.stringify({ nn: { kind: 'doc', names: ['wrong'], members: [docMember], mean: [0], std: [1] } }));
-assert.strictEqual(mk.loadRankFile(nnFile, 'doc'), null, 'names mismatch ignored');
+let stderr = '';
+const originalWrite = process.stderr.write;
+try {
+  process.stderr.write = (chunk) => { stderr += chunk; return true; };
+  assert.strictEqual(mk.loadRankFile(nnFile, 'doc'), null, 'names mismatch ignored');
+} finally { process.stderr.write = originalWrite; }
+assert.strictEqual(stderr, '', 'names mismatch is silent');
 fs.writeFileSync(nnFile, JSON.stringify({ nn: { kind: 'doc', names: docNames, members: [docMember], mean: new Array(docNames.length).fill(0), std: new Array(docNames.length).fill(1) } }));
 process.env.GABRIEL_RANK_NN = '0';
 assert.strictEqual(mk.loadRankFile(nnFile, 'doc'), null, 'GABRIEL_RANK_NN=0 ignores nn');

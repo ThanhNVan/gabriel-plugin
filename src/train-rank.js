@@ -7,7 +7,7 @@ const paths = require('./paths.js');
 const { getProject } = require('./projects.js');
 const { getEmbedder } = require('./embed.js');
 const { loadCases } = require('../eval/cases.js');
-const { getReranker, rerankCode, LIVE_POOL } = require('./rerank.js');
+const { getReranker, rerankPool, LIVE_POOL } = require('./rerank.js');
 const nnRank = require('./nn-rank.js');
 const MISTAKE_ROW_W = 0.5, MAX_CODE = 6;
 
@@ -51,7 +51,7 @@ function assignMistakeAreas(mistakes, cases, sim, { minSim = 0.80 } = {}) {
   return mistakes.map((m) => { let best = null, value = -Infinity; for (const c of cases) { const v = sim(m, c); if (v > value) { best = c; value = v; } } return { ...m, area: best && value >= minSim ? areaOf(best) : null }; });
 }
 function foldRows(groups, heldArea, { dropSim = 0.90, sim = () => 0, heldCases = [] } = {}) {
-  return groups.filter((g) => g.area !== heldArea && (!g.mistake || g.area === null)).filter((g) => !g.mistake || !g.rows.some((r) => heldCases.some((c) => sim(r.n, c) >= dropSim)));
+  return groups.filter((g) => g.area !== heldArea).filter((g) => !g.mistake || !g.rows.some((r) => heldCases.some((c) => sim(r.n, c) >= dropSim)));
 }
 function scoreRow(model, f) { return model && model.type === 'nn' ? nnRank.scoreNet(model.net, f) : dot(f, model && model.type === 'linear' ? model.w : model); }
 const pick = (rows, model, max) => {
@@ -106,7 +106,7 @@ async function main() {
       const c = cases[i]; if ((i + 1) % 25 === 0) console.log(`collecting code candidates ${i + 1}/${cases.length} (${Math.round(100 * (i + 1) / cases.length)}%)`);
       const pv = (await embed([c.q]))[0], res = mk.search(home, c.q, { pv, learn: false, pool: true, project: PROJECT });
       let pool = res?.pool?.slice(0, Number(opt('--pool', LIVE_POOL))) || [];
-      if (scorer && pool.length) pool = (await rerankCode({ ...res, pool }, c.q, scorer))?.pool || pool;
+      if (scorer && pool.length) pool = (await rerankPool({ ...res, pool }, c.q, scorer))?.pool || pool;
       pools.push(pool);
     }
     qs.push(...codeGroups(cases, pools).map((q) => ({ ...q, base: q.rows.slice().sort((a, b) => (b.f[10] ?? b.f[0]) - (a.f[10] ?? a.f[0])).slice(0, MAX_CODE).some((r) => r.y) })));
@@ -132,7 +132,7 @@ async function main() {
   const isWrite = argv.includes('--write') || argv.includes('--out') || argv.includes('--train'), forceLoao = argv.includes('--loao');
   if (!isWrite || forceLoao) {
     const areas = [...new Set(qs.filter((q) => !q.mistake).map((q) => q.area))]; let base = 0, got = 0; const per = [], misses = [], atK = {};
-    for (const a of areas) { const te = qs.filter((q) => !q.mistake && q.area === a), candidates = foldRows(qs, a, { heldCases: te.map((q) => q.c), sim: (row, c) => { const m = qs.find((q) => q.mistake && q.rows.some((r) => r.n === row)); const h = te.find((q) => q.c === c); return m && h ? simVecSafe(m.pv, h.pv) : 0; } }), tr = candidates.filter((q) => !q.mistake || q.area === null), stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, ten = stats ? applyStd(te, stats) : te, fitted = model === 'linear' ? { type: 'linear', w: train(trn, LAMBDA, 1200, { rowW: true }) } : trainModel(trn, model, stats), b = te.filter((q) => q.base).length, l = ten.filter((q) => hit(q, fitted)).length; base += b; got += l; per.push(`${a} ${b}->${l}/${te.length}`); for (const k of [1, 2, 3, 4, 5, 6, 8]) atK[k] = (atK[k] || 0) + ten.filter((q) => (q.kind === 'code' ? hitAt(q, fitted, k) : pick(q.rows, fitted, k).some((r) => r.y))).length; for (const q of te) if (!hit(q, fitted)) misses.push(`${q.c.id} "${q.c.q}"\n      want ${q.c.doc || q.c.code} ${q.c.sec || ''}\n      got  ${pickRows(q.rows, fitted).slice(0, 6).map((r) => r.n.file || r.n.label).join(' | ')}`); }
+    for (const a of areas) { const te = qs.filter((q) => !q.mistake && q.area === a), tr = foldRows(qs, a, { heldCases: te.map((q) => q.c), sim: (row, c) => { const m = qs.find((q) => q.mistake && q.rows.some((r) => r.n === row)); const h = te.find((q) => q.c === c); return m && h ? simVecSafe(m.pv, h.pv) : 0; } }), stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, ten = stats ? applyStd(te, stats) : te, fitted = model === 'linear' ? { type: 'linear', w: train(trn, LAMBDA, 1200, { rowW: true }) } : trainModel(trn, model, stats), b = te.filter((q) => q.base).length, l = ten.filter((q) => hit(q, fitted)).length; base += b; got += l; per.push(`${a} ${b}->${l}/${te.length}`); for (const k of [1, 2, 3, 4, 5, 6, 8]) atK[k] = (atK[k] || 0) + ten.filter((q) => (q.kind === 'code' ? hitAt(q, fitted, k) : pick(q.rows, fitted, k).some((r) => r.y))).length; for (const q of te) if (!hit(q, fitted)) misses.push(`${q.c.id} "${q.c.q}"\n      want ${q.c.doc || q.c.code} ${q.c.sec || ''}\n      got  ${pickRows(q.rows, fitted).slice(0, 6).map((r) => r.n.file || r.n.label).join(' | ')}`); }
     console.log(`leave-one-area-out (train on the other areas, test on this one), plain -> learned:\n  ${per.join('  ')}`);
     console.log(`TOTAL ${kind} questions: ${kind === 'code' ? 'cross-encoder' : 'plain'} ${pct(base, qs.length)} -> learned ${pct(got, qs.length)}`);
     if (kind === 'doc') console.log('right section among the first k doc lines (learned, leave-one-area-out): ' + Object.entries(atK).map(([k, n]) => `k=${k} ${pct(n, qs.filter((q) => !q.mistake).length)}`).join('  '));
@@ -141,7 +141,7 @@ async function main() {
   if (isWrite) {
     const sets = opt('--train', 'dev,held,fresh').split(','), tr = qs.filter((q) => q.mistake || sets.includes(q.c.set)), te = qs.filter((q) => !q.mistake && !sets.includes(q.c.set));
     if (!tr.length) { console.error(`no questions in the training sets ${sets.join(',')}`); process.exit(1); }
-    const stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, fitted = model === 'linear' ? { type: 'linear', w: train(trn) } : trainModel(trn, model, stats), trainHit = trn.filter((q) => hit(q, fitted)).length;
+    const stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, fitted = model === 'linear' ? { type: 'linear', w: train(trn, LAMBDA, 1200, { rowW: true }) } : trainModel(trn, model, stats), trainHit = trn.filter((q) => hit(q, fitted)).length;
     if (model === 'linear') console.log('weights: ' + (kind === 'doc' ? NAMES : mk.CODE_NAMES).map((n, i) => `${n} ${fitted.w[i].toFixed(2)}`).join(', '));
     console.log(`train sets ${sets.join('+')}: plain ranking ${pct(tr.filter((q) => q.base).length, tr.length)} -> learned ${pct(trainHit, tr.length)}`);
     if (te.length) console.log(`test (not trained on): plain ranking ${pct(te.filter((q) => q.base).length, te.length)} -> learned ${pct((stats ? applyStd(te, stats) : te).filter((q) => hit(q, fitted)).length, te.length)}`);
@@ -149,6 +149,7 @@ async function main() {
       const rankFile = argv.includes('--out') ? path.resolve(opt('--out')) : kind === 'code' ? mk.codeRankFile(PROJECT) : P.rank;
       fs.mkdirSync(path.dirname(rankFile), { recursive: true });
       const output = model === 'nn' ? { nn: { kind, names: kind === 'doc' ? NAMES : mk.CODE_NAMES, members: nnRank.toJSON(fitted.net).members, mean: stats.mean, std: stats.std } } : { ...(kind === 'code' ? { kind, names: mk.CODE_NAMES, mean: stats.mean, std: stats.std } : { names: NAMES }), w: fitted.w, trained: sets, questions: tr.length, made: new Date().toISOString().slice(0, 10) };
+      output.mistakes = tr.filter((g) => g.mistake).length;
       fs.writeFileSync(rankFile, JSON.stringify(output, null, 1)); console.log(`wrote ${rankFile}`);
     }
   }

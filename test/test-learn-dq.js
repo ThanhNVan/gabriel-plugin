@@ -31,6 +31,11 @@ const files = (kind) => {
 async function main() {
   assert(await mk.build(home, { root, noEmbed: true }));
   const db = new DatabaseSync(mk.dbFile(home));
+  db.prepare('INSERT INTO nodes(key, kind, label, file, project) VALUES(?,?,?,?,?)').run('beta:d|prefixed', 'doc', 'Prefixed', 'notes.md', 'beta');
+  for (let i = 0; i < 2; i++) mk.recordMistake(db, { project: 'beta', session: `prefix-${i}`, prompt: 'prefixed question', file: 'x', kind: 'doc', targets: ['beta:d|prefixed'], shown: [] });
+  const prefixed = await dq.learnDq(home, 'beta', { embed: fakeEmbed });
+  assert.strictEqual(prefixed.added.filter((x) => x.key === 'beta:d|prefixed').length, 1);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(paths.privateDir('beta'), 'learned-doc-questions.json'), 'utf8'))['beta:d|prefixed'], ['prefixed question']);
   const nodes = db.prepare("SELECT key, kind, label, file FROM nodes WHERE project = 'alpha'").all();
   const doc = nodes.find((n) => n.key.startsWith('d|'));
   assert(doc, 'doc node exists');
@@ -77,10 +82,21 @@ async function main() {
   let seen = [];
   await dq.embedAll(home, 'alpha', 'doc', { embed: async (texts) => { seen = texts; return fakeEmbed(texts); } });
   assert.deepStrictEqual(seen, ['user one', 'learned one']);
+  assert.strictEqual(dq.load(home, 'alpha').keys.length, 2);
   process.env.GABRIEL_LEARNED_DQ = '0';
+  assert.strictEqual(dq.load(home, 'alpha').keys.length, 1);
   await dq.embedAll(home, 'alpha', 'doc', { embed: async (texts) => { seen = texts; return fakeEmbed(texts); } });
-  assert.deepStrictEqual(seen, ['user one']);
+  assert.deepStrictEqual(seen, ['user one', 'learned one']);
   delete process.env.GABRIEL_LEARNED_DQ;
+  assert.strictEqual(dq.load(home, 'alpha').keys.length, 2);
+
+  const first = files('doc'), secondBin = path.join(tmp, 'second.bin'), secondIdx = path.join(tmp, 'second.json');
+  dq.writeVecIndex(secondBin, secondIdx, ['other', 'another'], [[1, 2, 3, 4], [4, 3, 2, 1]]);
+  fs.copyFileSync(secondBin, first.bin);
+  assert.strictEqual(dq.readVecIndex(first.bin, first.idx), null);
+  fs.writeFileSync(secondBin, Buffer.from(new Float32Array([1, 2]).buffer));
+  fs.writeFileSync(secondIdx, JSON.stringify({ keys: ['old'], dim: 2 }));
+  assert.deepStrictEqual(Array.from(dq.readVecIndex(secondBin, secondIdx).vecs), [1, 2]);
 
   const code = nodes.find((n) => n.key.startsWith('c|'));
   if (code) {

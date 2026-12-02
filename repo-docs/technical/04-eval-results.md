@@ -4,7 +4,7 @@ The map scores for the Makillez doc set, and the baseline they are compared with
 
 ## Run 2026-11-30 (current baseline)
 
-The map now reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/mk.js`). The Makillez doc set now uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
+The map reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/mk.js`). The Makillez doc set uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
 
 The cases have disjoint `tune` and `check` halves (`eval/split-halves.js`). All settings were picked on the tune half. The check half and `blind8` each ran once.
 
@@ -88,6 +88,25 @@ The baseline is the run of 2026-11-30, with the generic-words rule on. Compare a
 | Strict, `blind8` (first run, `--rerank`) | `--set blind8 --why --rerank` | 26/30 (87%) |
 
 All commands start with `node eval/eval-map.js --project makillez`. The check half is for a final check only: tune on the tune half.
+
+### Held-out 150, 2026-12-02 (code network on)
+
+This is the baseline for the learners: the rank networks, mistake memory and learned questions. The 150 questions in `eval-questions-do-not-train.json` are never used for training. Beat this score before you turn on a new part.
+
+| Group | Before (live, no network) | Baseline (code network on) |
+|---|---|---|
+| Doc, standard | 37/50 | 37/50 |
+| Doc, vague | 11/19 | 11/19 |
+| Code, standard | 13/50 | 17/50 |
+| Code, vague | 8/31 | 10/31 |
+| **Strict, all** | **69/150** | **75/150 (50%)** |
+| Right doc or code (`OK` + `DOC`) | — | 89/150 |
+| Noise (extra docs per shown map) | — | 3.51 |
+
+- Command: `--cases <private>/makillez/eval-questions-do-not-train.json --route --session-gate --cwd <Makillez folder> --rerank --code-rank <baseline folder>/code-rank.json --json <out>.json`.
+- Baseline folder: `<private>/makillez/baselines/2026-12-02-heldout150/`. It holds the rank file (`code-rank.json`, the same file that is live) and the rows of each run (`rows-before.json`, `rows-code-nn.json`). Compare a new run with `rows-code-nn.json`, case by case.
+- The doc network was not turned on: it scored 46/69 on doc questions, against 48/69.
+- Code is still the weak area: 27 of 81 code questions.
 
 ### All Makillez question files, 2026-11-30
 

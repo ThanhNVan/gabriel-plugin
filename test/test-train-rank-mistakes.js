@@ -24,12 +24,16 @@ const heldFold = rank.foldRows(groups, 'A', { sim: () => 0, heldCases: held });
 assert(heldFold.includes(mistake));
 assert(!heldFold.includes(ordinary));
 assert(!rank.foldRows([mistake], 'A', { sim: (a, b) => a === 'mistake' && b === held[0] ? 0.95 : 0, heldCases: held }).includes(mistake));
+const areaGroups = [{ area: 'A', rows: [] }, { area: 'B', rows: [] }, { mistake: true, area: 'A', rows: [] }, { mistake: true, area: 'B', rows: [] }, { mistake: true, area: null, rows: [] }];
+assert.deepStrictEqual(rank.foldRows(areaGroups, 'A'), [areaGroups[1], areaGroups[3], areaGroups[4]]);
 
 const weighted = [{ rows: [{ f: [1], y: true }, { f: [0], y: false }], weight: 0.5 }];
 const halfWeight = rank.train(weighted, 0, 1, { rowW: true });
 const fullWeight = rank.train([{ ...weighted[0], weight: 1 }], 0, 1, { rowW: true });
 assert.notDeepStrictEqual(halfWeight, fullWeight);
 assert.deepStrictEqual(rank.train(weighted, 0, 5, { rowW: true }), rank.train(weighted, 0, 5, { rowW: true }));
+const opposite = [{ rows: [{ f: [1], y: true }, { f: [0], y: false }] }, { mistake: true, weight: 0.5, rows: [{ f: [1], y: false }, { f: [0], y: true }] }];
+assert.notDeepStrictEqual(rank.train(opposite, 0, 200, { rowW: true }), rank.train(opposite, 0, 200));
 // a code group counts as a hit only when a right class is among the first 6 by score (the live map shows at most 6)
 const deep = rank.codeGroups([{ id: 'A-1', code: '^Right$', q: 'a' }], [Array.from({ length: 10 }, (_, i) => ({ label: i === 7 ? 'Right' : 'Other' + i, file: 'x.js', g: [10 - i] }))])[0];
 assert.strictEqual(rank.hit(deep, [1]), false);

@@ -33,7 +33,7 @@ Everything is in one data folder, `~/.gabriel`. Older installs keep `~/.claude/g
 |---|---|---|
 | `docs/<name>/` | Copies of your Markdown files, if you put them there. | Yes. These are your docs. |
 | `projects.json` | Names and paths of your doc sets. | Paths only. |
-| `mk.db` | Map: text chunks from your docs, code names, links, and the list of files you opened after a map. | Yes. It holds chunks of your docs. |
+| `mk.db` | Map: text chunks from your docs, code names, links, and the list of files you opened after a map. It also holds the last prompt of each session and the "mistakes" table: prompts whose map missed the file you opened next. | Yes. It holds chunks of your docs and redacted prompts. |
 | `vectors.json`, `history/vectors.json` | Meaning numbers (lists of decimals) for rules and prompts. | Numbers only, but they come from your text. |
 | `graph.json` | Rules graph for Claude Code: the text of your rules and memory notes. | Yes. |
 | `graph.codex.json`, `graph.gemini.json`, `graph.generic.json` | The same kind of graph for Codex CLI, Gemini CLI and `gabriel context`. | Yes. |
@@ -46,7 +46,10 @@ Everything is in one data folder, `~/.gabriel`. Older installs keep `~/.claude/g
 | `debug.log` | Only with `GABRIEL_DEBUG=1`: one line per caught error (time, function name, error text). No prompts. Starts again past 1 MB. | Error text only. It can hold file paths. |
 | `private/<name>/` | Files you add yourself: ranking weights, questions, eval cases. | Yes, if you add private text. |
 | `private/<name>/notes/EVAL-MK.md` | Eval report from `eval/eval-map.js --report`, for the default project: every question and its result. | Yes. It repeats your questions. |
-| `dq.<name>.bin`, `dq.<name>.idx.json` | Question index for one doc set: meaning numbers and section keys. | Numbers and keys only. The numbers come from your questions. |
+| `private/<name>/learned-doc-questions.json`, `learned-code-questions.json` | Questions learned from repeated mistakes (`learn-dq`). | Yes. They are your redacted prompts. |
+| `private/<name>/rank.json`, `code-rank.json`, `*.prev.json` | Ranking weights. A file trained with mistakes has a `mistakes` count above 0. | Numbers only, but they come from your prompts. |
+| `dq.<name>.bin`, `dq.<name>.idx.json` (and `dqc.` for code) | Question index for one doc set: meaning numbers and section keys, learned questions included. | Numbers and keys only. The numbers come from your questions. |
+| `mem.<name>.bin`, `mem.<name>.idx.json` | Mistake memory (`build-memory`): meaning numbers of missed prompts and their target keys. | Numbers and keys only. The numbers come from your prompts. |
 | `models/` | The meaning model. | No. |
 
 Plugin folder: code only. It holds no data. It is replaced when the plugin updates.
@@ -96,6 +99,16 @@ A removed doc set keeps its rows in `mk.db`. To purge them, delete `mk.db` and r
 
 To forget only the learned links, run `node "<plugin folder>/src/brain.js" learn-reset [name]` (a name clears one doc set; no name clears all). To forget only prompt history, delete the `history/` folder.
 
+To forget what gabriel learned from mistakes, run `node "<plugin folder>/src/brain.js" mistakes --forget [--project <name>]`. It deletes:
+
+- the selected doc sets' `mistakes` rows, and their sessions' last prompts and printed lists,
+- the `mem.<name>.*` files and the `learned-*-questions.json` files,
+- each ranking file with a `mistakes` count above 0. The `*.prev.json` copy replaces it when one exists.
+
+It then tries to rebuild each question index from your own question files. If rebuilding fails, it tells you to run `build-dq`.
+
+Prompts in `mk.db` and the learned files go through the same redaction as [prompt history](#prompt-history-what-is-saved).
+
 ## For contributors: the privacy scan
 
 Before you publish a change, run:
@@ -114,6 +127,8 @@ This runs `tools/check-public.js`. It checks every publishable file for:
 It also checks for owner words. The word list is read from `<data folder>/private/privacy-words.txt`. If that file is missing, the owner word check is skipped, and the scan says so.
 
 The scan prints the file, the line and the kind of match. It never prints the matched value.
+
+The scan skips `private/`. So it does not prove that the local learning stores are free of secrets. `test/test-privacy-learn.js` checks that a secret in a prompt is redacted in `last`, `mistakes`, the learned questions and the `mistakes` command output.
 
 `npm run prepack` runs the scan with `--release`. A release fails if the word list is missing.
 

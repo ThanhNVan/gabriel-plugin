@@ -35,4 +35,4 @@ function load(home, project) {
 
 function enabled(opts = {}) { return opts.memory !== false && process.env.GABRIEL_MEMORY !== '0'; }
 
-module.exports = { MEMORY_MIN_N, MEMORY_SIM, MEMORY_PASS, MEMORY_W, MEMORY_K, buildMemory, load, enabled };
+module.exports = { MEMORY_MIN_N, MEMORY_SIM, MEMORY_PASS, MEMORY_W, MEMORY_K, buildMemory, load, enabled, indexFiles, cache };

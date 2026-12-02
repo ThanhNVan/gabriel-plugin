@@ -25,7 +25,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({
   ], links: [{ source: 'h', target: 'r', relation: 'calls', confidence_score: 1 }], built_at_commit: 'abc12345def',
 }));
 const mk = require('../src/mk.js');
-const { rerankCode } = require('../src/rerank.js');
+const { rerankCode, rerankPool, richText } = require('../src/rerank.js');
 
 async function main() {
   await mk.build(home, { root, noEmbed: true });
@@ -33,6 +33,14 @@ async function main() {
   assert.equal(mk.CODE_NAMES.length, 12);
   assert(mk.CODE_NAMES.every((name) => typeof name === 'string'));
   const q = 'how does the order handler save an order';
+  const pool = Array.from({ length: 25 }, (_, i) => ({ label: `Item${i}`, file: `src/Item${i}.js`, g: Array(12).fill(0) }));
+  let scored;
+  await rerankPool({ pool, project: 'alpha' }, q, async (_q, texts) => { scored = texts; return texts.map(() => 1); });
+  assert.equal(scored.length, 20);
+  assert.deepEqual(scored, pool.slice(0, 20).map((item) => richText(item.label, item.file, 'alpha')));
+  const trainingSource = fs.readFileSync(path.join(__dirname, '../src/train-rank.js'), 'utf8');
+  assert(trainingSource.includes('rerankPool('));
+  assert(!trainingSource.includes('rerankCode('));
   const trace = {};
   const res = mk.search(home, q, { project: 'alpha', pool: true, learn: false, gate: 0, trace });
   assert(res && res.pool && res.pool.length, JSON.stringify(trace));

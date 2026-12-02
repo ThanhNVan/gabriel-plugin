@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Learner: the mistakes table supports mistake memory with `build-memory`, learned questions with `learn-dq`, and rank networks with `train-rank` and a code rank file. `mistakes --forget` clears learned mistake data; see [PRIVACY](docs/PRIVACY.md#deleting-everything). Held-out strict rose from 69/150 to 75/150 with the code network on. The doc network stayed off: 46/69 versus 48/69. Tests: `test/test-mistakes.js`, `test/test-memory.js`, `test/test-learn-dq.js`, `test/test-train-rank-mistakes.js`, `test/test-nn-rank.js`, `test/test-code-rank.js`, `test/test-privacy-learn.js`.
 - Retrieval precision (Makillez, 2026-11-30). The map never read `business-domain-docs/`: with `layout: 'auto'`, `listDocs()` reads only `technical-docs/` when that folder exists. Setting `layout: 'all-md'` and skipping `for-non-dev` in `projects.json` adds 38 business docs. Check half, run once: 85% strict (186/218), 92% right doc or code, workflow questions 34/41. Before: 77% strict on the old full set, workflow 21/83. Leaks are still high: 5/16 unrelated questions stay quiet. Record: `private/plans/2026-11-30-retrieval-precision-dev-log.md`.
 - Map: a weak match (best < 0.9) made of common dev words (specificity < 3 against the general docs) shows no project map (`genericGate()` in `src/mk.js`). Check half: 2 of 10 leaks fixed, 1 of 248 answers lost. Test: `test/test-specificity.js`.
 - Eval: a `none` case can set `notProject`. New flag `--session-gate`.

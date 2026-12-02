@@ -6,6 +6,7 @@
 //   load(home, project, kind)      { keys, vecs, dim } or null when the index is not built (the map then works without it)
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { dataDir } = require('./rules.js');
 const paths = require('./paths.js');
 const { embedModel, DEFAULT_EMBED_MODEL } = require('./projects.js');
@@ -17,20 +18,20 @@ const files = (home, project, kind = 'doc') => {
   const dir = dataDir(home);
   return { q: path.join(paths.privateDir(project), k.src), bin: path.join(dir, `${k.tag}.${project}.bin`), idx: path.join(dir, `${k.tag}.${project}.idx.json`) };
 };
-const cacheKey = (home, project, kind) => project + '|' + dataDir(home) + '|' + kind;
+const cacheKey = (home, project, kind) => project + '|' + dataDir(home) + '|' + kind + '|' + (process.env.GABRIEL_LEARNED_DQ === '0');
 const cache = new Map();   // key: project + data folder + kind; null = no index (checked once per process)
 
 async function embedAll(home, project, kind = 'doc', { embed } = {}) {
   const f = files(home, project, kind), learned = path.join(path.dirname(f.q), `learned-${KINDS[kind].src}`);
   const read = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } };
-  const qs = read(f.q);
-  if (process.env.GABRIEL_LEARNED_DQ !== '0') for (const [k, list] of Object.entries(read(learned))) qs[k] = [...(qs[k] || []), ...list];
+  const qs = read(f.q), base = Object.fromEntries(Object.entries(qs).map(([k, list]) => [k, new Set(list)]));
+  for (const [k, list] of Object.entries(read(learned))) qs[k] = [...(qs[k] || []), ...list];
   for (const [k, list] of Object.entries(qs)) qs[k] = [...new Set(list)];
-  const keys = [], texts = [];
-  for (const [k, list] of Object.entries(qs)) for (const t of list) { keys.push(k); texts.push(t); }
+  const keys = [], texts = [], learnedRows = [];
+  for (const [k, list] of Object.entries(qs)) for (const t of list) { if (!base[k]?.has(t)) learnedRows.push(keys.length); keys.push(k); texts.push(t); }
   if (!texts.length) {
     fs.rmSync(f.bin, { force: true }); fs.rmSync(f.idx, { force: true });
-    cache.delete(cacheKey(home, project, kind));
+    cache.clear();
     return { questions: 0, sections: 0, dim: 0 };
   }
   embed = embed || await require('./embed.js').getEmbedder(false);
@@ -38,8 +39,8 @@ async function embedAll(home, project, kind = 'doc', { embed } = {}) {
   const out = [];
   for (let i = 0; i < texts.length; i += 64) out.push(...(await embed(texts.slice(i, i + 64))));
   fs.mkdirSync(dataDir(home), { recursive: true });
-  const { dim } = writeVecIndex(f.bin, f.idx, keys, out, { model: embedModel() });
-  cache.delete(cacheKey(home, project, kind));
+  const { dim } = writeVecIndex(f.bin, f.idx, keys, out, { model: embedModel(), learned: learnedRows });
+  cache.clear();
   return { questions: texts.length, sections: Object.keys(qs).length, dim };
 }
 
@@ -77,7 +78,8 @@ async function learnDq(home, project, { minN = 2, dryRun = false, embed } = {}) 
     for (const target of mistake.targets || []) {
       const node = byKey.get(target);
       if (!node) continue;
-      const kind = target.startsWith('d|') ? 'doc' : target.startsWith('c|') ? 'code' : null;
+      const unprefixed = target.startsWith(`${project}:`) ? target.slice(project.length + 1) : target;
+      const kind = unprefixed.startsWith('d|') ? 'doc' : unprefixed.startsWith('c|') ? 'code' : null;
       if (!kind) continue;
       const key = kind === 'doc' ? target : node.label;
       if (kind === 'code') {
@@ -123,15 +125,20 @@ async function undoLearnedDq(home, project, { embed } = {}) {
 function writeVecIndex(binFile, idxFile, keys, vectors, extra = {}) {
   const dim = vectors[0]?.length || 0, all = new Float32Array(vectors.length * dim);
   vectors.forEach((v, i) => all.set(v, i * dim));
-  fs.writeFileSync(binFile, Buffer.from(all.buffer, all.byteOffset, all.byteLength));
-  fs.writeFileSync(idxFile, JSON.stringify({ keys, dim, ...extra }));
-  return { keys, vecs: all, dim, ...extra };
+  const stamp = crypto.randomBytes(8), binTmp = `${binFile}.${process.pid}.tmp`, idxTmp = `${idxFile}.${process.pid}.tmp`;
+  fs.writeFileSync(binTmp, Buffer.concat([Buffer.from(all.buffer, all.byteOffset, all.byteLength), stamp]));
+  fs.writeFileSync(idxTmp, JSON.stringify({ keys, dim, ...extra, stamp: stamp.toString('hex') }));
+  paths.moveIntoPlace(binTmp, binFile);
+  paths.moveIntoPlace(idxTmp, idxFile);
+  return { keys, vecs: all, dim, ...extra, stamp: stamp.toString('hex') };
 }
 
 function readVecIndex(binFile, idxFile) {
   try {
     const idx = JSON.parse(fs.readFileSync(idxFile, 'utf8')), b = fs.readFileSync(binFile);
-    const vecs = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    if (idx.stamp !== undefined && (typeof idx.stamp !== 'string' || !/^[0-9a-f]{16}$/.test(idx.stamp) || b.length < 8 || b.subarray(-8).toString('hex') !== idx.stamp)) return null;
+    const size = b.byteLength - (idx.stamp !== undefined ? 8 : 0);
+    const vecs = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + size));
     // An index from another meaning model is ignored until its source is embedded again.
     const sameModel = (idx.model || DEFAULT_EMBED_MODEL) === embedModel();
     return sameModel && vecs.length === idx.keys.length * idx.dim ? { ...idx, keys: idx.keys, vecs, dim: idx.dim } : null;
@@ -141,7 +148,12 @@ function readVecIndex(binFile, idxFile) {
 function load(home, project, kind = 'doc') {
   const key = cacheKey(home, project, kind);
   if (cache.has(key)) return cache.get(key);
-  const f = files(home, project, kind), loaded = readVecIndex(f.bin, f.idx);
+  const f = files(home, project, kind); let loaded = readVecIndex(f.bin, f.idx);
+  if (loaded && process.env.GABRIEL_LEARNED_DQ === '0' && Array.isArray(loaded.learned)) {
+    const excluded = new Set(loaded.learned), keys = [], vecs = [];
+    loaded.keys.forEach((k, i) => { if (!excluded.has(i)) { keys.push(k); vecs.push(...loaded.vecs.subarray(i * loaded.dim, (i + 1) * loaded.dim)); } });
+    loaded = { ...loaded, keys, vecs: new Float32Array(vecs) };
+  }
   cache.set(key, loaded);
   return loaded;
 }

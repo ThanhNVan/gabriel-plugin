@@ -100,10 +100,10 @@ async function rerankCode(res, q, score, { max = 6, rich = false, project: optPr
 
 // The main set and each also set, reranked. Same object when nothing changed.
 const LIVE_POOL = 20;   // live map: score the first 20 pool items. 50 q check half 2026-11-18: 20 = 22/50 at 0.8 s median, 30 = 23/50 at 2.1 s, 50 = 25/50 at about 3 s (map only 17/50)
+async function rerankPool(r, q, score) { const c = Array.isArray(r.pool) && r.pool.length > LIVE_POOL ? { ...r, pool: r.pool.slice(0, LIVE_POOL) } : r, o = await rerankCode(c, q, score, { rich: true }); return o === c ? r : o; }
 async function rerankSets(res, q, score) {
-  const one = async (r) => { const c = Array.isArray(r.pool) && r.pool.length > LIVE_POOL ? { ...r, pool: r.pool.slice(0, LIVE_POOL) } : r, o = await rerankCode(c, q, score, { rich: true }); return o === c ? r : o; };   // unchanged = the same object
-  const top = await one(res);
-  const also = await Promise.all((res.also || []).map(one));
+  const top = await rerankPool(res, q, score);
+  const also = await Promise.all((res.also || []).map((r) => rerankPool(r, q, score)));
   const pairs = [[res, top], ...(res.also || []).map((r, i) => [r, also[i]])];
   if (pairs.every(([old, neu]) => old === neu)) return res;
   for (const [old, neu] of pairs) {   // exact line numbers for the new items only
@@ -125,4 +125,4 @@ async function rerankMap(res, q, score, msLeft) {
   }
 }
 
-module.exports = { rerankModel, getReranker, rerankCode, rerankMap, richText, trimByScore, TRIM_FLOOR, TRIM_GAP, LIVE_POOL };
+module.exports = { rerankModel, getReranker, rerankCode, rerankPool, rerankMap, richText, trimByScore, TRIM_FLOOR, TRIM_GAP, LIVE_POOL };

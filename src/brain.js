@@ -744,9 +744,20 @@ const MODES = {
     },
   },
   'mistakes': {
-    args: '[--project <name>] [--min-n <n>]',
+    args: '[--project <name>] [--min-n <n>] [--forget]',
     run: async ({ home }) => {
       const project = flagValue('--project'), minN = Number(flagValue('--min-n')) || 1;
+      if (process.argv.includes('--forget')) {
+        const mk = require('./mk.js');
+        if (project && !mk.projectNames().includes(project)) { console.log(`unknown doc set: ${project}`); process.exitCode = 1; return; }
+        const result = mk.forgetMistakes(home, project);
+        for (const name of project ? [project] : mk.projectNames()) {
+          try { await require('./dq.js').undoLearnedDq(home, name); }
+          catch { console.log(`learned questions removed; run: node src/brain.js build-dq --project ${name}`); }
+        }
+        console.log(`forgot ${result.rows} mistake row(s) and ${result.files.length} file(s)`);
+        return;
+      }
       const rows = require('./mk.js').listMistakes(home, { project, minN, limit: 200 });
       if (!rows.length) { console.log('no mistakes recorded'); return; }
       for (const r of rows) console.log(`${r.n}x  ${new Date(r.t).toISOString().slice(0, 10)}  ${r.kind}  ${r.file}  "${r.prompt.slice(0, 80)}"`);

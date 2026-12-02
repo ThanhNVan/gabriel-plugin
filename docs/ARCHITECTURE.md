@@ -103,8 +103,10 @@ A "session gate" applies only to a project with `"sessionGate": true` in `projec
 - **Default.** Docs are ranked by their activation score.
 - **Trained weights (optional).** If a project has `private/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
 - **Picking.** With trained weights: at most 6 docs, at most 2 per file, one per section, and only docs within 3 points of the top score. Default: at most 6 docs, at most 2 per file, and none under 30 percent of the top score. Code names: at most 6, at most 2 types per file, with the same 30 percent rule.
-- **Training.** `node src/train-rank.js --project <name>` trains the weights from your own questions, for any doc set. See [EVAL](EVAL.md).
-- **Reranker (optional).** After the map search, an optional local reranker (`src/rerank.js`) can rescore the code candidate pool (up to 50 names, `POOL` in `src/mk.js`). It is off unless `rerankModel` is set in `projects.json` (or env `GABRIEL_RERANK_MODEL`); see [TUNING](TUNING.md) to train one.
+- **Training.** `node src/train-rank.js --project <name>` trains the weights from your own questions, for any doc set. `--model nn` trains a small network instead of linear weights (`rank.json` then has an `nn` key). `--kind code` trains the code ranker. See [EVAL](EVAL.md).
+- **Code ranker (optional).** If a project has `private/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off.
+- **Load check.** A rank file whose feature names, layer sizes or `mean`/`std` lengths do not match is ignored, and the plain order is used. `GABRIEL_RANK_NN=0` ignores a doc network file.
+- **Reranker (optional).** `rerankPool()` in `src/rerank.js` rescores up to 20 code candidates. It runs when `rerankModel` or `GABRIEL_RERANK_MODEL` is set. See [TUNING](TUNING.md).
 
 ## Routing and fallback
 
@@ -126,6 +128,15 @@ Learning links a prompt to the code you open next. It works like this:
 
 A learned link never starts a search and never passes the gate. It only adds a small push to nodes that already fit. Use `node src/brain.js learn-show` to see the strongest links. Use `node src/brain.js learn-reset [name]` to clear them. With a name, only that doc set's links go.
 
+### Learning from mistakes
+
+A mistake is a prompt whose map did not show the file you opened next. The hook saves it in the `mistakes` table, with up to 3 targets in that file. Targets are code types, or the doc sections that share the most prompt words. See `node src/brain.js mistakes`.
+
+- **Memory.** `node src/brain.js build-memory --project <name>` embeds the prompts seen 2 or more times into `mem.<name>.bin`. A new prompt close to one of them (0.82) pushes its targets. A very close one (0.92) can pass the gate. `GABRIEL_MEMORY=0` turns it off.
+- **Learned questions.** `node src/brain.js learn-dq --project <name>` adds those prompts to `learned-*-questions.json` and rebuilds the [question index](#question-index-optional). `GABRIEL_LEARNED_DQ=0` drops the learned rows at search time. `--undo` removes them.
+- **Rebuild.** A map rebuild drops targets that are gone and deletes rows older than 135 days (3 × 45) seen fewer than 3 times. If a row changes, the memory files are deleted until the next `build-memory`.
+- **Forget.** See [PRIVACY](PRIVACY.md) for the data removed by `mistakes --forget`.
+
 ## Dedupe
 
 An item sent once in a session is not sent again in that session.
@@ -138,6 +149,7 @@ An item sent once in a session is not sent again in that session.
 ## Question index (optional)
 
 The optional question index matches questions worded unlike the doc. Write questions per section in `private/<name>/doc-questions.json`. Then `node src/brain.js build-dq --project <name>` writes `dq.<name>.bin` and `dq.<name>.idx.json`. A project with the index adds its 15 closest sections to the candidates. A trained `rank.json` can use the match as one signal.
+
 ## Prompt history
 
 Each prompt that reaches the search (4 words or more, not a slash command, not automated) is saved. Secrets are cut out first by pattern. Similar earlier prompts (score 0.6 or more) can appear as "Earlier prompts of yours that look related". At most 2 appear. Details are in [PRIVACY](PRIVACY.md).
