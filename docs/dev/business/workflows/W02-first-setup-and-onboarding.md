@@ -15,7 +15,7 @@ Setup, in `src/setup.js` `run()`:
 5. **Meaning model.** `fetchModel()` downloads `Xenova/all-MiniLM-L6-v2` (about 23 MB) into `models/`. Skipped with `--skip-model`. See [R30](../02-business-rules.md#r30-nothing-leaves-the-machine-after-setup).
 6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/cli/migrate-data.js` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
 7. **Rules graph.** `src/brain.js build` writes the rules graph (`src/core/rules.js` `build()`).
-8. **Doc maps.** `src/brain.js build-mk <name>` for each doc set (`src/map/mk.js` `build()`).
+8. **Doc maps.** `src/brain.js build-mk <name>` for each doc set (`src/map/build.js` `build()`).
 9. **Tests.** `npm test`. A failure is printed and setup goes on.
 10. **Summary.** Data folder, doc sets and doc counts, and a note about the graphify skill.
 

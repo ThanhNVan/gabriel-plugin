@@ -29,11 +29,11 @@ flowchart TD
 | Part | Job | Owner files |
 |---|---|---|
 | Rules graph | Turns rule files and memory notes into nodes. Picks the few that match a prompt. | `src/core/rules.js` (`build`, `fresh`, `wordScores`, `rank`), `src/core/thesaurus.json` (synonyms) |
-| Doc-set map | Turns each doc set into doc and code nodes (neurons) with links (synapses). Searches them from a prompt. | `src/map/mk.js` (`build`, `search`, `searchAll`, `format`), `src/map/extract.js` (`extractText`) |
+| Doc-set map | Turns each doc set into doc and code nodes (neurons) with links (synapses). Searches them from a prompt. | `src/map/build.js` (`build`), `src/map/search.js` (`search`, `searchAll`), `src/map/format.js` (`format`), `src/map/extract.js` (`extractText`) |
 | Session pin | Limits one session to a list of doc sets (`gabriel use <set>`). Rules in [R35](02-business-rules.md#r35-session-pin). | `src/cli/pin.js` (`parsePin`, `getPins`, `setPins`), `src/brain.js` (`pinNote`) |
 | Doc-set config | Lists the doc sets, their folders, aliases and options. | `src/core/projects.js` (`loadConfig`, `getProject`), `src/core/paths.js` |
-| Code graph links | Reads `graphify-out/graph.json` made by `/graphify`. Links doc sections to code classes. Checks that the map matches the graph commit. | `src/map/mk.js` (`build`, `status`, `stale`, `sources`) |
-| Learning from use | Links the prompt's top parts to a file the user opens or edits after a map. Links fade with time. | `src/map/mk.js` (`remember`, `touched`, `learnShow`, `learnReset`), `src/brain.js` (`touchedHook`) |
+| Code graph links | Reads `graphify-out/graph.json` made by `/graphify`. Links doc sections to code classes. Checks that the map matches the graph commit. | `src/map/build.js` (`build`, `status`, `stale`, `sources`) |
+| Learning from use | Links the prompt's top parts to a file the user opens or edits after a map. Links fade with time. | `src/learn/mk-learn.js` (`remember`, `touched`, `learnShow`, `learnReset`), `src/brain.js` (`touchedHook`) |
 | Prompt history | Saves each prompt (redacted). Finds earlier prompts that look alike. Keeps a keyword graph of prompts. | `src/learn/history.js` (`append`, `redact`, `searchHistory`, `formatHistory`, `forget`), `src/learn/graphdb.js` |
 | Hosts | Adapts input and output for each tool: Claude Code, Codex, Gemini CLI, Copilot, generic. | `src/hosts/index.js` (`get`), `src/hosts/claude.js`, `codex.js`, `gemini.js`, `copilot.js`, `generic.js` |
 | Setup and onboarding | Installs packages, makes the data folder, fetches the meaning model, builds graphs and maps, adds doc sets, writes host hooks. | `src/setup.js` (`run`, `update`, `addDocs`, `hostSetup`), `src/cli/migrate-data.js`, `skills/setup/SKILL.md` |

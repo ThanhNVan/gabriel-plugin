@@ -9,7 +9,7 @@ Two events in order:
 
 ## Steps
 
-1. **Remember the seeds.** When a map block is made, `src/map/mk.js` `remember()` saves the prompt's top 10 seeds for this session in the `last` table. Learning later uses the first 8. The fallback doc set saves nothing.
+1. **Remember the seeds.** When a map block is made, `src/learn/mk-learn.js` `remember()` saves the prompt's top 10 seeds for this session in the `last` table. Learning later uses the first 8. The fallback doc set saves nothing.
 2. **Read the file.** `src/brain.js` `touchedHook()` reads the file path from the tool input (`src/hosts/claude.js` `readTouched`). It stops when there is no session id or no path.
 3. **Check the window.** `mk.js` `touched()` needs a `last` row for this session, made no more than 45 minutes ago (`LEARN_WINDOW_MS`). Otherwise it does nothing.
 4. **Check the file.** The file must be a file in that doc set's map (`mapFile()`). A file already counted for this map is skipped. A code file inside the set's repo that the map does not know is added to the session's miss list (`isRepoCodeFile()`, `noteMiss()`, see [R38](../02-business-rules.md#r38-miss-warning)).

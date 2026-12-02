@@ -46,7 +46,7 @@ flowchart TD
 
 Each prompt runs `brain.js hook`. Short prompts and slash commands get no context. Other prompts get rule notes, a map block and similar earlier prompts, minus items already sent this session.
 
-Code: `hook()`, `gather()`, `dedupe()` and `searchFull()` in `src/brain.js`. `readInput` and `writeOutput` in `src/hosts/*.js`. `searchAll()`, `search()` and `format()` in `src/map/mk.js`.
+Code: `hook()`, `gather()`, `dedupe()` and `searchFull()` in `src/brain.js`. `readInput` and `writeOutput` in `src/hosts/*.js`. `searchAll()` and `search()` in `src/map/search.js`, and `format()` in `src/map/format.js`.
 
 ```mermaid
 sequenceDiagram
@@ -85,7 +85,7 @@ sequenceDiagram
 
 ## 3. Learning from use
 
-When a map is shown, gabriel saves the prompt's strongest seeds. A file read or edited soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/map/mk.js`. `touchedHook()` and `noteMiss()` in `src/brain.js`. `readTouched` in `src/hosts/*.js`. The hook matchers are in `hooks/hooks.json`.
+When a map is shown, gabriel saves the prompt's strongest seeds. A file read or edited soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/learn/mk-learn.js`. `touchedHook()` and `noteMiss()` in `src/brain.js`. `readTouched` in `src/hosts/*.js`. The hook matchers are in `hooks/hooks.json`.
 
 ```mermaid
 flowchart TD
@@ -111,7 +111,7 @@ flowchart TD
 
 ## 4. Building a map
 
-A build reads one doc set and its optional `graph.json`, then writes a temp file. It copies only that set's rows into `mk.db` in one transaction. The old map serves until then. Code: `build()`, `chunkDoc()` and `integrate()` in `src/map/mk.js`. `extractText()` in `src/map/extract.js`. `build-mk` mode in `src/brain.js`. The question index is built by `embedAll()` in `src/map/dq.js`.
+A build reads one doc set and its optional `graph.json`, then writes a temp file. It copies only that set's rows into `mk.db` in one transaction. The old map serves until then. Code: `build()`, `chunkDoc()` and `integrate()` in `src/map/build.js`. `extractText()` in `src/map/extract.js`. `build-mk` mode in `src/brain.js`. The question index is built by `embedAll()` in `src/map/dq.js`.
 
 ```mermaid
 flowchart TD
@@ -142,7 +142,7 @@ flowchart TD
 
 ## 5. Add docs later
 
-You add or change doc files. Then you run `/gabriel:update`. It registers new folders, rebuilds stale maps, and suggests test questions for new sections. It never changes your saved questions. The hook often runs it for you in the background when it sees a new doc folder with files (`registerNewDocFolders()` in `src/brain.js`). After code changes, `/gabriel:refresh-docs` updates the graph and docs, runs this update, asks about retraining, and last runs `brain.js docs-checked <name>` (writes `docs-checked.json`; see [ARCHITECTURE](ARCHITECTURE.md)). Code: `update()` in `src/setup.js`. `newSuggestions()` in `eval/suggest-cases.js`. `stale()` and `hasMap()` in `src/map/mk.js`. `docs-checked` mode in `src/brain.js`.
+You add or change doc files. Then you run `/gabriel:update`. It registers new folders, rebuilds stale maps, and suggests test questions for new sections. It never changes your saved questions. The hook often runs it for you in the background when it sees a new doc folder with files (`registerNewDocFolders()` in `src/brain.js`). After code changes, `/gabriel:refresh-docs` updates the graph and docs, runs this update, asks about retraining, and last runs `brain.js docs-checked <name>` (writes `docs-checked.json`; see [ARCHITECTURE](ARCHITECTURE.md)). Code: `update()` in `src/setup.js`. `newSuggestions()` in `eval/suggest-cases.js`. `stale()` and `hasMap()` in `src/map/build.js`. `docs-checked` mode in `src/brain.js`.
 
 ```mermaid
 flowchart TD
@@ -165,7 +165,7 @@ flowchart TD
 
 ## 6. Measure and retrain
 
-Your saved questions measure the map. `retrain` trains new ranking weights from them. No name means the default doc set. It keeps the new weights only if the strict pass count does not fall (`--force` keeps them anyway). The old file goes to `rank.prev.json`. Code: `eval/suggest-cases.js`, `eval/eval-map.js`, `src/learn/train-rank.js` and `src/learn/retrain.js`. The weights are read by `loadRank()` and used by `rankDocs()` in `src/map/mk.js`.
+Your saved questions measure the map. `retrain` trains new ranking weights from them. No name means the default doc set. It keeps the new weights only if the strict pass count does not fall (`--force` keeps them anyway). The old file goes to `rank.prev.json`. Code: `eval/suggest-cases.js`, `eval/eval-map.js`, `src/learn/train-rank.js` and `src/learn/retrain.js`. The weights are read by `loadRank()` and used by `rankDocs()` in `src/map/rank.js`.
 
 ```mermaid
 flowchart TD

@@ -16,7 +16,7 @@ In `src/setup.js` `addDocs()`:
 6. **Find the code graph.** With `--code`, only `<repo>/graphify-out/graph.json` counts. If it is missing, the command stops before any write (no fallback). Without `--code`, it looks in the docs folder. `graphRel()` must reach the file on the same drive. With no graph but code files in the folder, it suggests `/graphify`. See [R33](../02-business-rules.md#r33-a-code-graph-must-exist-and-match-the-docs).
 7. **Copy (with `--copy` only).** Copies the files to `<data>/docs/<name>/`. A failed copy removes the new folder.
 8. **Write `projects.json`.** If the file does not exist yet, it starts from the folders under `docs/` that hold files (`src/core/projects.js` `hasFiles()`). Then it adds the new entry with its folder, its graph and its alias.
-9. **Build the map.** `src/brain.js build-mk <name>` runs `src/map/mk.js` `build()` in a child process. It runs after the write, so the child reads the new entry. The build prints a `warning:` line when almost no doc section links to the code.
+9. **Build the map.** `src/brain.js build-mk <name>` runs `src/map/build.js` `build()` in a child process. It runs after the write, so the child reads the new entry. The build prints a `warning:` line when almost no doc section links to the code.
 
 ### Relink (`--relink`)
 

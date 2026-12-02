@@ -4,7 +4,7 @@ The map scores for the Makillez doc set, and the baseline they are compared with
 
 ## Run 2026-11-30 (current baseline)
 
-The map reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/map/mk.js`). The Makillez doc set uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
+The map reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/map/build.js`). The Makillez doc set uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
 
 The cases have disjoint `tune` and `check` halves (`eval/split-halves.js`). All settings were picked on the tune half. The check half and `blind8` each ran once.
 

@@ -7,7 +7,7 @@ Each rule says what must hold, then where it is enforced. Workflows and states l
 ### R01 Hook never blocks a prompt
 Any error in the prompt hook prints nothing.
 - Where: `src/brain.js` `hook()` (catch-all) and `touchedHook()`.
-- Time limits: the hook timeout is 60 s (`hooks/hooks.json`). The map search is skipped after 11 s (`mapFor`, `MK_BUDGET_MS`). The meaning step gives up after 9 s (`EMBED_TIMEOUT`). A map read waits at most 1.5 s for a map writer, and all reads of one prompt share one deadline, 1.5 s before the map budget ends (`openRead()`, `READ_WAIT_MS` in `src/map/mk.js`; `deadline` in `mapFor`). After that, the search gives no map.
+- Time limits: the hook timeout is 60 s (`hooks/hooks.json`). The map search is skipped after 11 s (`mapFor`, `MK_BUDGET_MS`). The meaning step gives up after 9 s (`EMBED_TIMEOUT`). A map read waits at most 1.5 s for a map writer, and all reads of one prompt share one deadline, 1.5 s before the map budget ends (`openRead()`, `READ_WAIT_MS` in `src/map/shared.js`; `deadline` in `mapFor`). After that, the search gives no map.
 
 ### R02 Short and slash prompts get no context
 A harness or subagent message (`history.js` `isAutomated()`, for example `<agent-message`) gets nothing: no note, no hint, no history. A prompt that starts with `/` or has fewer than 4 words gets no rules, map or history. It may still get the setup hint or a tip. A pin command is checked before those two ([R35](#r35-session-pin)).
@@ -43,31 +43,31 @@ Each rule, map block or earlier prompt is sent once per session. A second copy i
 
 ### R08 Map block: at most 6 doc hits and 6 code hits, 2200 characters
 - Doc hits: `MAX_DOCS`, at most 2 per file, none under 30% of the best hit. Code hits: `MAX_CODE`, at most 2 types per file, same 30% rule. Each doc snippet: `DOC_CHARS` (210).
-- Named pairs: a shown `XCommand`, `XQuery` or `XRequest` gives its slot to its handler (the same name plus `Handler`) from the same folder, when that handler is not shown yet. The block does not grow. Strict exact on 100 private Makillez cases (2026-11-16): tune 17/50 -> 28/50, check 15/50 -> 23/50. Where: `src/map/mk.js` `pairHandlers()`, run after `addNamedCode()` in `search()`.
+- Named pairs: a shown `XCommand`, `XQuery` or `XRequest` gives its slot to its handler (the same name plus `Handler`) from the same folder, when that handler is not shown yet. The block does not grow. Strict exact on 100 private Makillez cases (2026-11-16): tune 17/50 -> 28/50, check 15/50 -> 23/50. Where: `src/map/search-code.js` `pairHandlers()`, run after `addNamedCode()` in `search()` (`src/map/search.js`).
 - Extra "2 links away" lines come on top, up to the set's `max` ([R34](#r34-two-links-away-code-names)). The size limit (`MAX_CHARS`) still applies to all lines.
 - The main block keeps room for its first 2 code lines (`CODE_KEEP`), so long doc lines cannot push them out. A doc line that does not fit is dropped instead.
-- Where: `src/map/mk.js` `format()`.
+- Where: `src/map/format.js` `format()`.
 
 ### R09 One doc set leads; a close second gets a short block
 - The doc set with the best score leads. A second doc set within 0.4 points gets a short block (1100 characters, 2 docs, 2 code lines).
-- Where: `src/map/mk.js` `searchAll()` (`ALSO_CLOSE`), `format()` (`ALSO_CHARS`).
+- Where: `src/map/search.js` `searchAll()` (`ALSO_CLOSE`), `src/map/format.js` `format()` (`ALSO_CHARS`). The constants are in `src/map/shared.js`.
 
 ### R10 General docs answer only when no doc set does
 The fallback doc set (public background docs) answers when no doc set matches. It leads only when it is far stronger than a weak doc-set match. Otherwise it adds a short block. The block says it is background reading, not a rule of this repo.
-- Where: `src/map/mk.js` `searchAll()` (`FALLBACK_IF_WEAKER_THAN`, `FALLBACK_FIRST`, `FALLBACK_MARGIN`), `format()`.
+- Where: `src/map/search.js` `searchAll()` (`FALLBACK_IF_WEAKER_THAN`, `FALLBACK_FIRST`, `FALLBACK_MARGIN` in `src/map/shared.js`), `src/map/format.js` `format()`.
 
 ### R11 Session gate (opt-in)
 When a doc set sets `sessionGate: true`, a weak match is dropped unless the prompt names the set or the working folder path contains its name. It also shows only when this session already had a map for that set. A set that is the only pin is not gated ([R35](#r35-session-pin)). Default: off.
-- Where: `src/map/mk.js` `searchAll()`, `hadMap()`, `SESSION_STRONG`; `src/core/projects.js` `DEFAULTS`.
+- Where: `src/map/search.js` `searchAll()`, `hadMap()`, `SESSION_STRONG`; `src/core/projects.js` `DEFAULTS`.
 
 ### R12 A named doc set gets the prompt first
 A prompt that names a doc set by one of its aliases adds 1.2 points to that set.
 - When one alias sits inside a longer alias that also matches (`gabriel` inside `gabriel-dev`), only the longer one counts.
-- Where: `src/map/mk.js` `searchAll()` (`named`, `ROUTE_NAMED`), `namedProjects()`. A `cwdHints` match in `projects.json` adds 0.3. `add-docs --code <repo>` sets `cwdHints` to the repo's lower-case name (or its git repo's name).
+- Where: `src/map/search.js` `searchAll()` (`named`, `ROUTE_NAMED` in `src/map/shared.js`), `namedProjects()`. A `cwdHints` match in `projects.json` adds 0.3. `add-docs --code <repo>` sets `cwdHints` to the repo's lower-case name (or its git repo's name).
 
 ### R13 A map is a lead, not proof
 The map block says to confirm in the code, and that the map can be old. The `map` skill tells the model to name the doc or file and check it. A `↔` line is a one-hop link with no direction.
-- Where: `src/map/mk.js` `format()`; `skills/map/SKILL.md`.
+- Where: `src/map/format.js` `format()`; `skills/map/SKILL.md`.
 
 ## Rules graph
 
@@ -85,11 +85,11 @@ The plugin's `defaults/preferences.md` is used only when the rules folder has no
 
 ### R16 A doc set map is rebuilt when its sources change
 A map is stale when the graph file, a doc file (its time and size), the map format version or the meaning model changed.
-- Where: `src/map/mk.js` `stale()`, `sources()`, `DB_VERSION`.
+- Where: `src/map/build.js` `stale()`, `sources()`; `src/map/shared.js` `DB_VERSION`.
 
 ### R17 The old map serves until the new one is ready
 A build writes a temp file. The new rows replace the old ones in one transaction. A failed build leaves the old map in place.
-- Where: `src/map/mk.js` `build()` (temp file), `integrate()` (`BEGIN IMMEDIATE`).
+- Where: `src/map/build.js` `build()` (temp file), `integrate()` (`BEGIN IMMEDIATE`).
 
 ### R18 Background builds: one at a time, checked each minute
 - The hook checks for stale maps at most once a minute, and starts the first stale doc set. A set whose graph file is missing is skipped.
@@ -118,15 +118,15 @@ A name uses lower-case letters, digits, `-` and `_`, up to 40 characters, and st
 ### R23 A learned link needs two confirmations and fades
 - A link is used in search only after 2 confirmations (`LEARN_MIN_N`). Its weight halves every 45 days (`HALF_LIFE_DAYS`).
 - A link under 0.02 is removed at the next map build (`LEARN_PRUNE`). A link adds at most 45% of a neuron's strongest unlearned score (`LEARN_CAP`).
-- Where: `src/map/mk.js` `search()`, `effective()`, `integrate()`.
+- Where: `src/map/search.js` `search()`, `src/learn/mk-learn.js` `effective()`, `src/map/build.js` `integrate()`.
 
 ### R24 Learned links never start a search
 Learned links only spread a search that words or meaning already started. They never pass the gate on their own.
-- Where: `src/map/mk.js` `search()` (comments at the learned-links step).
+- Where: `src/map/search.js` `search()` (comments at the learned-links step).
 
 ### R25 A file counts once per map, within 45 minutes
 A file opened or edited counts only if a map was shown in the same session no more than 45 minutes earlier and the file is in that map. Each file counts once per map.
-- Where: `src/map/mk.js` `touched()` (`LEARN_WINDOW_MS`, `done` list).
+- Where: `src/learn/mk-learn.js` `touched()` (`LEARN_WINDOW_MS`, `done` list).
 
 ## Eval and tuning
 
@@ -175,17 +175,17 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - `add-docs --code <repo>` needs `<repo>/graphify-out/graph.json`. With no file, it stops. It never falls back to the docs folder.
 - A build that finds almost no code (under 1% of doc sections link to it) prints a warning and still finishes. A section links by a cited file path or a backticked name (rule in [How matching works](../technical/05-matching.md#map-build)).
 - `add-docs <name> --code <repo> --relink` sets only that set's `graph` and rebuilds its map. `mk-status all` shows each graph path, and `GRAPH MISSING` when the file is gone.
-- Where: `src/map/mk.js` `build()`, `graphPathOf()`; `src/setup.js` `addDocs()`, `relinkDocs()`; `src/brain.js` `mk-status` mode.
+- Where: `src/map/build.js` `build()`, `src/map/shared.js` `graphPathOf()`; `src/setup.js` `addDocs()`, `relinkDocs()`; `src/brain.js` `mk-status` mode.
 
 ## Chain and session pin
 
 ### R34 Two links away: code names
-- After the one-hop `↔` lines, `src/map/mk.js` `search()` (block "Two hops out") adds code names reached by two strong links (each weight 0.6 or more) from the top code hits. The name must contain the hit's name stem: its first `stem` PascalCase parts, with a leading verb in `CHAIN_VERBS` and trailing role words in `CHAIN_ROLES` dropped. The stem parts must appear in order, with any text between them. `format()` marks such a line "2 links away".
+- After the one-hop `↔` lines, `src/map/search.js` `search()` (block "Two hops out") adds code names reached by two strong links (each weight 0.6 or more) from the top code hits. The name must contain the hit's name stem: its first `stem` PascalCase parts, with a leading verb in `CHAIN_VERBS` and trailing role words in `CHAIN_ROLES` dropped. The stem parts must appear in order, with any text between them. `format()` marks such a line "2 links away".
 - An event handler named `On<stem>...` is also found by name, with no graph path. Its command reaches it by no two-link path.
 - At most `max` such lines per search. A node with more than `SEED_HUB` links is never added.
 - Each doc set can set `chain` in `projects.json`: `seeds` (top code hits it starts from, 0 to 10), `max` (extra lines, 0 to 10), `stem` (name parts that must match, 1 to 6; higher is stricter). Defaults: 4, 3, 3 (`src/core/projects.js` `DEFAULTS`). Each field can be set on its own. A value that is not a number falls back to the set's value, then the default. A number out of range is clamped to its limit.
 - Test on 100 private chain cases (2026-11-16), halves of 50: tune 29/50 -> 31/50, check 21/50 -> 27/50 (after the stem and name change above). The defaults 4, 3, 3 were set on 18 cases and are not re-tested on the 100. Main gate 523/569 and quiet 30/31 were last run on 2026-11-14, before this change. Other values: `node eval/eval-map.js --chain <seeds>,<max>,<stem>`; one half: `--half tune|check`.
-- Where: `src/map/mk.js` `search()`, `CHAIN_VERBS`, `CHAIN_ROLES`, `CHAIN_DEFAULT`, `chainNum()`; `src/core/projects.js` `loadConfig()`; `eval/eval-map.js`.
+- Where: `src/map/search.js` `search()`; `src/map/shared.js` `CHAIN_VERBS`, `CHAIN_ROLES`, `CHAIN_DEFAULT`, `chainNum()`; `src/core/projects.js` `loadConfig()`; `eval/eval-map.js`.
 
 ### R35 Session pin
 - A pin is a list of doc sets for one session. The check runs before the [R02](#r02-short-and-slash-prompts-get-no-context) gate. The reply is a note only.
@@ -205,7 +205,7 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - Each prompt in a pinned session refreshes the file's time (`pin.js` `touchPin()`). So a pin ends 7 days after its last use, by the `seen/` cleanup in [R07](#r07-an-item-is-not-sent-twice-in-one-session).
 - An error or near-miss reply starts with the current 📌 line. A success reply names the new pins and has no 📌 line.
 - A set that was removed from `projects.json` drops out of the search and the 📌 line (`brain.js` `livePins()`). If no pinned set is left, the search runs as if nothing were pinned.
-- While pinned, `src/map/mk.js` `searchAll()` searches only the pinned sets:
+- While pinned, `src/map/search.js` `searchAll()` searches only the pinned sets:
   - The top set gets the full map block. Each other pinned set that matched gets a short block.
   - With 2 or more pins, the session gate hides each set it gates, from the top down. The other pinned sets still show.
   - With 1 pin, the session gate does not apply: the user chose that set.
@@ -216,7 +216,7 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - No session id: nothing is pinned or cleared, and the reply says so.
 - If the pin check fails with an error, the prompt goes on as an ordinary question.
 - Gaps: [findings](../technical/findings.md).
-- Where: `src/cli/pin.js` `parsePin()`, `getPins()`, `setPins()`, `touchPin()`, `nearName()`, `MAX_PINS`; `src/brain.js` `pinNote()`, `hook()`, `mapFor()`; `src/map/mk.js` `searchAll()` (`opts.pins`). Tests: `test/test-pin.js`, `test/test-map.js`, `test/test-workflow.js`, `test/test-brain.js`.
+- Where: `src/cli/pin.js` `parsePin()`, `getPins()`, `setPins()`, `touchPin()`, `nearName()`, `MAX_PINS`; `src/brain.js` `pinNote()`, `hook()`, `mapFor()`; `src/map/search.js` `searchAll()` (`opts.pins`). Tests: `test/test-pin.js`, `test/test-map.js`, `test/test-workflow.js`, `test/test-brain.js`.
 
 ## Exact lines
 
@@ -230,7 +230,7 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - Limits: at most 30 files, 2 MB each, 5 s per prompt (`BUDGET_MS`). A file past a limit keeps the graph's line. Any error keeps it too.
 - The repo folder comes from `add-docs --repo`, which checks it first: a git repo, the graph's commit in its history, and at least 80% of 200 sampled graph files in it.
 - Gaps: [findings](../technical/findings.md).
-- Where: `src/map/repo.js` `checkRepo()`, `exactLines()`, `defLine()`; `src/setup.js` `checkRepoArg()`; `src/map/mk.js` `search()` and `format()` (`where()`). Tests: `test/test-repo.js`, `test/test-map.js`, `test/test-workflow.js`.
+- Where: `src/map/repo.js` `checkRepo()`, `exactLines()`, `defLine()`; `src/setup.js` `checkRepoArg()`; `src/map/search.js` `search()` and `src/map/format.js` `format()` (`where()`). Tests: `test/test-repo.js`, `test/test-map.js`, `test/test-workflow.js`.
 
 ## Warnings
 
@@ -242,7 +242,7 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - `"tips": false` does not turn it off.
 - A background run writes the counts to `drift.json` at most once an hour (`brain.js drift`). It never blocks a prompt. `mk-status all` shows the counts on a `drift` line.
 - `docs-checked <name>` records the repo HEAD and its commit time in `docs-checked.json`. The refresh-docs skill runs it last.
-- Where: `src/brain.js` `driftNote()`, `readDocsChecked()`, `refreshMapInBackground()`, modes `drift` and `docs-checked`; `src/map/repo.js` `graphDrift()`, `lastCommitTime()`, `headCommit()`, `commitsSince()`; `src/map/mk.js` `codeFiles()`. Tests: `test/test-brain.js`, `test/test-repo.js`, `test/test-statusview.js`.
+- Where: `src/brain.js` `driftNote()`, `readDocsChecked()`, `refreshMapInBackground()`, modes `drift` and `docs-checked`; `src/map/repo.js` `graphDrift()`, `lastCommitTime()`, `headCommit()`, `commitsSince()`; `src/map/build.js` `codeFiles()`. Tests: `test/test-brain.js`, `test/test-repo.js`, `test/test-statusview.js`.
 
 ### R38 Miss warning
 - A warning, not a tip. Only touched code files count: a file inside the set's repo folder whose extension is used by the graph's code files. Other files (docs, temp files, files in other folders) are not counted. Counted misses are kept per session (at most 20). When 3 or more are kept, the hook note says once per session that the code graph may be old.
@@ -271,7 +271,7 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`. A failed
 - Test (2026-11-28, Makillez unless named), check half, off -> on: scenario 20/50 -> 23/50, AIPO scenario 7/26 -> 8/26, exact 19/35 and chain 23/38 unchanged, quiet unchanged. It stays off because the keep bar (+3 exact cases) was not met. Tune half: exact 17/33 -> 19/33, but one exact line was lost (EX-18).
 - Code questions: when the set also has a code question index (`node src/brain.js build-dq --project <name> --code`, from `code-questions.json`), a class also scores by its best question, times `CODE_Q_WEIGHT` (0.9). Test (2026-11-29, Makillez, 1038 classes with questions), check half, weight 0 -> 0.9: exact 19/35 -> 20/35, scenario 23/50 -> 25/50, main 343/447 -> 345/447, chain and quiet unchanged.
 - Other values: `node eval/eval-map.js --code-vec|--no-code-vec [--code-vec-floor <n>] [--code-vec-span <n>] [--code-vec-max <n>] [--code-q-weight <n>]`.
-- Where: `src/map/mk.js` `seedCodeByMeaning()`, `codeByLabel()`, `vecSims()`; `src/map/dq.js` (kind `code`); `src/core/projects.js`; `eval/eval-map.js`.
+- Where: `src/map/search-code.js` `seedCodeByMeaning()`, `codeByLabel()`, `vecSims()`; `src/map/dq.js` (kind `code`); `src/core/projects.js`; `eval/eval-map.js`.
 
 ### R42 Full-project preset
 - `/gabriel:setup --full-project` makes, for one code repo: the graph, a full docs set from the guides in `templates/full-project/guides/`, and 7 project skills. The steps are in `skills/setup/full-project.md`.

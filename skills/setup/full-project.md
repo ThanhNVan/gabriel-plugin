@@ -71,7 +71,7 @@ The AST graph misses links that need a compiler or a convention: events to handl
 6. Add each script to the manifest as `owned`. Write `technical/graph-passes.md`: one row for each pass with its link families, counts and command.
 7. Report suggestions you did not build: link families with a gap, and improvements found while you read the code. Put them in `technical/graph-passes.md` under "Next".
 
-Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/map/mk.js` names it (section 6).
+Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/map/shared.js` names it (section 6).
 
 ## 3. Coverage: everything in the graph
 

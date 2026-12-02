@@ -15,7 +15,7 @@ gabriel is a Node.js plugin (Node 22.5 or newer), with no server. For each promp
 | Rules graph | `src/core/rules.js` | Reads the rule files and memory notes, makes `graph.json`, scores prompts by words and synonyms. |
 | Meaning model | `src/core/embed.js` | Loads the local embedding model and reads and writes `vectors.json`. |
 | Prompt history | `src/learn/history.js`, `src/learn/graphdb.js` | Saves each prompt (with secrets hidden) and finds earlier similar prompts. |
-| Project map | `src/map/mk.js` | Builds `mk.db` from doc chunks and code nodes. Runs the spreading search. |
+| Project map | `src/map/` (`mk.js` is the facade; `build.js`, `search.js`, `search-code.js`, `rank.js`, `code-text.js`, `format.js`, `shared.js`), `src/learn/mk-learn.js` | Builds `mk.db` from doc chunks and code nodes. Runs the spreading search. |
 | Session pin | `src/cli/pin.js` | Reads `gabriel use ...` and keeps the session's pin list. The hook applies it ([R35](../business/02-business-rules.md#r35-session-pin)). |
 | Doc readers | `src/map/extract.js` | Turns doc files (Markdown, Word, PDF and more) into text for the map. |
 | Question index | `src/map/dq.js` | Optional. Embeds written questions per doc section. |
