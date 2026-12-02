@@ -13,6 +13,7 @@ Cases live in `eval-cases.json`. It holds a list of cases. Each case is one obje
 - `code`: a regular expression for a code name. Optional.
 - `any`: pass when the doc OR the code matches.
 - `none`: the question is unrelated. The map must return nothing.
+- `notProject` (with `none`): the question is not about this project. Only a block of this project is a leak; another map, such as the general tech docs, is allowed.
 - `set`: a group name, like `dev` or `held`. Training uses sets.
 - `tier`: `easy`, `middle` or `hard`. Optional.
 - `project`: the project the question is about. No value means the default project.
@@ -35,7 +36,12 @@ Run `node eval/eval-map.js --project <name>`. It runs every case and prints a su
 - `--route` lets the real router pick the project. An answer from another project counts as a miss. Add `--cwd <dir>` to route as if the prompt came from that folder (it uses `cwdHints`). A case can also set its own `"cwd"`.
 - `--rank <file>` scores other weights, like a candidate file.
 - `--chain <seeds>,<max>,<stem>` (for example `--chain 4,3,3`) tries the "two links away" step with these values. Without it, the project's `chain` setting is used (see [ADDING-DOCS](ADDING-DOCS.md), section 10).
-- `--half tune|check` runs only the cases with that `half` field. A case with no `half` runs in both. Tune settings on one half, then judge on the other.
+- `--half tune|check` runs only the cases with that `half` field. A case with no `half` runs in both. Tune settings on one half, then judge on the other. Run the check half once, at the end.
+  - To set the halves, run `node eval/split-halves.js <cases.json> --dry-run`, then `--write`. It splits each area in two, keeps a `half` that a case already has, and backs up the file first (`.bak-<time>`).
+- `--rerank` runs the local reranker after the search, the same way the prompt hook does (`pool: true`, then `rerankMap`). Without it, the eval scores the map before the rerank. Each `--json` row then also gets `topScore`, the highest reranker score in its code list.
+- `--session-gate` keeps the session gate of `searchAll()` on (by default the eval turns it off). Use it with `--route` and `--cwd <folder>`.
+- `GABRIEL_GENERIC_SPEC=0` (environment) turns off the generic-words rule in `search()`, to compare a run with and without it.
+- `--json <file>` writes one row per case. Each row has the status, `why`, the question `q`, the shown docs (`shown`: file, section, rank), the top 10 candidates (`cands`), the shown code (`codeShown`) and `noise`.
 - `--code-k <n>`, `--code-gap <g>`, `--code-sim <s>` try other values for the class names added by meaning: at most `n`, within `g` of the best, scoring at least `s`. Without them, the map's own values are used.
 - `--code-vec` turns on code meaning seeds ([R41](../repo-docs/business/02-business-rules.md#r41-code-meaning-seeds-opt-in)) for the run. `--no-code-vec` turns them off, even when the project has `codeVec` on. `--code-vec-floor <n>`, `--code-vec-span <n>`, `--code-vec-max <n>`, `--code-q-weight <n>` try other values.
 - `--report` writes `notes/EVAL-MK.md` in the project's private folder.
@@ -51,8 +57,19 @@ Run `node eval/eval-map.js --project <name>`. It runs every case and prints a su
 
 **Strict** means the right doc and the right section are in the map.
 **Right doc or code** means the doc is right, but the section may not be.
+**Noise** is the mean number of shown docs that are not the expected doc. It counts only positive questions that pass strict. The summary prints it as `noise: <mean> extra docs per shown map`.
 
 **Exact** is scored only for cases with `fn`. A case is exact when its code line for `fn` shows the line where `fn` is defined in the repo folder on disk now. With no repo folder, no case is exact. The summary prints it as `exact: <k>/<n>`.
+
+## Replay: learn, then score later questions
+
+`node eval/replay.js --project <name> --cases <file> [--half tune|check] [--learners a,b] [--refresh 25]` runs the cases in order.
+
+- Each case is searched and judged first. Only then does a missed case (DOC or FAIL) teach the learners. A case never sees its own lesson.
+- The learners refresh (rebuild what they need) after every `--refresh` lessons.
+- It runs in a copy of the data folder (`projects.json`, `mk.db`, the project's question indexes and private folder). It prints `REAL DATA CHANGED` and exits with 2 when a real file changed.
+- The search flags are the same as for `eval-map.js` (`--route`, `--session-gate`, `--cwd`, `--rerank`, `--learn`).
+- It prints `replay strict`, `right doc or code`, `rendered`, `quiet`, and `curve` (the strict count per block of 50 cases).
 
 ## Train the doc ranking
 

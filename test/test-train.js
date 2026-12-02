@@ -140,7 +140,7 @@ try {
   r = cli('eval/eval-map.js', ['--project', 'sample', '--why']);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /^why WHY-1 (section-rank|not-in-pool|wrong-doc|code-only-miss)$/m);
-  assert.match(r.stdout, /^why classes: section-rank \d+, not-in-pool \d+, wrong-doc \d+, code-only-miss \d+$/m);
+  assert.match(r.stdout, /^why classes: section-rank \d+, not-in-pool \d+, wrong-doc \d+, code-only-miss \d+, code-rank \d+, code-not-in-pool \d+$/m);
   assert.match(r.stdout, /section-rank\s+1/);
   step('eval-map --why: one class per miss, then the class counts');
 

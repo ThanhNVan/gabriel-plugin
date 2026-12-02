@@ -4,6 +4,7 @@
 //   node eval/eval-map.js --tier middle       only easy | middle | hard
 //   node eval/eval-map.js --area events       only one area (prefix of the id; the areas are the id prefixes in your cases file)
 //   node eval/eval-map.js --no-meaning        words and synonyms only
+//   node eval/eval-map.js --learn             learned links on, as in the hook; default off
 //   node eval/eval-map.js --fails             list every failing question (default: only the first 40)
 //   node eval/eval-map.js --report            also write EVAL-MK.md (every question with its result)
 //   node eval/eval-map.js --route             use the real router (every project in projects.json, and the general docs): an answer from the wrong project is a miss. Without it each question searches its own project (field `project`, default: the default project)
@@ -12,7 +13,8 @@
 //   node eval/eval-map.js --all                 every project that has an eval-cases.json, one block each
 //   node eval/eval-map.js --route --cwd <dir>   route as if the prompt came from that working folder (cwdHints); a case can set its own "cwd"
 //   node eval/eval-map.js --rank <rank.json>    test these doc ranking weights (from train-rank.js) instead of the project's rank file
-//   node eval/eval-map.js --why                 for each DOC or FAIL: its miss class (section-rank, not-in-pool, wrong-doc, code-only-miss), then the counts
+//   node eval/eval-map.js --code-rank <file>    use this code rank file for this eval run
+//   node eval/eval-map.js --why                 for each DOC or FAIL: its miss class (section-rank, not-in-pool, wrong-doc, code-only-miss, code-rank, code-not-in-pool), then the counts
 //   node eval/eval-map.js --chain 4,5,3         try the "two links away" step as seeds,max,stem (e.g. 4,5,3); default: the project's chain setting in projects.js
 //   --cases <file> overrides the cases file (one project only). No cases file: prints a note and exits 0. See docs/EVAL.md.
 //   --half tune|check           only the cases with that "half" (a case with no half runs in both): tune settings on one half, judge on the other
@@ -33,16 +35,20 @@ const paths = require('../src/paths.js');
 const mk = require('../src/mk.js');
 const { getEmbedder } = require('../src/embed.js');
 const { defLine } = require('../src/repo.js');
+const { loadCases } = require('./cases.js');
 
 const argv = process.argv.slice(2), flag = (n) => argv.includes(n), opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const codeOpt = { ...(opt('--code-k') ? { codeK: Number(opt('--code-k')) } : {}), ...(opt('--code-gap') ? { codeGap: Number(opt('--code-gap')) } : {}), ...(opt('--code-sim') ? { codeSim: Number(opt('--code-sim')) } : {}),
   ...(flag('--code-vec') ? { codeVec: true } : {}), ...(flag('--no-code-vec') ? { codeVec: false } : {}), ...(opt('--code-vec-floor') ? { codeVecFloor: Number(opt('--code-vec-floor')) } : {}), ...(opt('--code-vec-span') ? { codeVecSpan: Number(opt('--code-vec-span')) } : {}), ...(opt('--code-vec-max') ? { codeVecMax: Number(opt('--code-vec-max')) } : {}), ...(opt('--code-q-weight') ? { codeQWeight: Number(opt('--code-q-weight')) } : {}) };
 const chainOpt = opt('--chain') ? (([seeds, max, stem]) => ({ seeds, max, stem }))(opt('--chain').split(',').map((s) => (s.trim() === '' ? undefined : Number(s)))) : undefined;   // --chain 4,5,3 -> opts.chain; undefined = the project's own setting
 const rx = (s) => new RegExp(s, 'i');
+const SETS = ['dev', 'held', 'fresh', 'train2', 'blind', 'blind2', 'blind3', 'blind4', 'blind5', 'blind6', 'blind7', 'blind8'];   // one row each in the summary and the --report table
 const short = (f) => f.replace(/^technical-docs\/(for-dev\/)?/, '').replace(/\.md$/, '');
 
+// A "none" case with "notProject": "<name>" leaks only when that project's block shows (main or second). Other maps, such as the general tech docs, are allowed.
+const showsProject = (res, name) => !!res && (res.project === name || (res.also || []).some((a) => a.project === name));
 function judge(c, res) {
-  if (c.none) return res ? 'LEAK' : 'OK';
+  if (c.none) return (c.notProject ? showsProject(res, c.notProject) : res) ? 'LEAK' : 'OK';
   const docs = res ? res.docs : [], code = res ? res.code : [];
   const docFile = c.doc ? docs.some((d) => rx(c.doc).test(d.n.file)) : null;
   const docSec = c.doc ? docs.some((d) => rx(c.doc).test(d.n.file) && (!c.sec || rx(c.sec).test(d.n.section || ''))) : null;
@@ -53,10 +59,26 @@ function judge(c, res) {
   return lenient ? 'DOC' : 'FAIL';
 }
 
-// --why: the miss class of a DOC or FAIL. In order: the section is shown but the code name is missing; the section is a candidate but not shown;
+function rowExtra(c, res) {
+  return {
+    q: c.q,
+    shown: (res ? res.docs : []).map((d, i) => ({ file: d.n.file, section: d.n.section || '', rank: i + 1 })),
+    cands: (res && res.cands ? res.cands : []).slice(0, 10).map((x) => ({ file: x.file, section: x.sec || '' })),
+    codeShown: (res ? res.code : []).map((x) => x.n.label),
+  };
+}
+
+function noiseOf(c, res) {
+  if (c.none || !c.doc) return null;
+  const doc = rx(c.doc);
+  return (res ? res.docs : []).filter((d) => !doc.test(d.n.file)).length;
+}
+
+// --why: the miss class of a DOC or FAIL. A code case with no doc: code-rank (the code name is in res.pool but not shown) or code-not-in-pool.
+// Else, in order: the section is shown but the code name is missing; the section is a candidate but not shown;
 // a candidate or shown doc is the right file but no candidate has the section; anything else is the wrong doc.
 function whyOf(c, res) {
-  if (!c.doc) return 'wrong-doc';
+  if (!c.doc) return c.code ? ((res && res.pool || []).some((x) => rx(c.code).test(x.label)) && !(res ? res.code : []).some((x) => rx(c.code).test(x.n.label)) ? 'code-rank' : 'code-not-in-pool') : 'wrong-doc';
   const isDoc = (x) => rx(c.doc).test(x.file), isSec = (x) => isDoc(x) && (!c.sec || rx(c.sec).test(x.sec));
   const shown = (res ? res.docs : []).map((d) => ({ file: d.n.file, sec: d.n.section || '' }));
   const cands = res && res.cands ? res.cands : [];
@@ -105,20 +127,26 @@ function judgeRendered(c, res, root = res) {
 
 // One project's eval: prints its summary block. DEFAULT = the project under test (the name is kept from the one-project version).
 // Returns true only when --min is set and missed.
-async function evalProject(DEFAULT, casesFile, embed, rankOpt) {
-  const all = JSON.parse(fs.readFileSync(casesFile, 'utf8'));
+async function searchCase(c, { DEFAULT, embed, rankOpt = {}, rr = null, scorer = null, route = false, sessionGate = false, cwd = '', why = false, noRepo = false, learn = false } = {}) {
+  const pv = embed ? (await embed([c.q]))[0] : null;
+  const t0 = Date.now();
+  let res0 = route ? mk.searchAll(homeDir(), c.q, { pv, learn, strong: sessionGate ? undefined : 0, cwd: cwd || c.cwd || '', why, noRepo, chain: chainOpt, ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) }) : mk.search(homeDir(), c.q, { pv, learn, project: c.project || DEFAULT, why, noRepo, chain: chainOpt, ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) });
+  if (rr) res0 = await rr.rerankMap(res0, c.q, scorer, 30000);
+  const own = c.project || DEFAULT, res = route && res0 && !c.none ? (res0.project === own ? res0 : (res0.also || []).find((a) => a.project === own) || null) : res0;
+  return { res0, res, pv, ms: Date.now() - t0 };
+}
+
+async function evalProject(DEFAULT, casesFile, embed, rankOpt, rr, scorer) {
   const half = opt('--half');   // tune or check: one half of a split case file; a case with no half runs in both
-  const cases = all.filter((c) => (!opt('--set') || c.set === opt('--set')) && (!opt('--tier') || c.tier === opt('--tier')) && (!opt('--area') || c.id.toUpperCase().startsWith(opt('--area').toUpperCase())) && (!half || !c.half || c.half === half));
+  const cases = loadCases(casesFile, { set: opt('--set'), tier: opt('--tier'), area: opt('--area'), half });
   if (half) console.log(`half: ${half} (${cases.length} cases)`);
   for (const [k, v] of Object.entries(codeOpt)) console.log(`${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}: ${v}`);
   const rows = [];
   for (const c of cases) {
     const start = Date.now();
-    const pv = embed ? (await embed([c.q]))[0] : null;
-    // --route: the real router picks the project; an answer from the wrong project counts as no answer (a miss), and any answer to an unrelated question is a leak
-    const t0 = Date.now(), res0 = flag('--route') ? mk.searchAll(homeDir(), c.q, { pv, learn: false, strong: 0, cwd: opt('--cwd') || c.cwd || '', why: flag('--why'), noRepo: flag('--no-repo'), chain: chainOpt, ...codeOpt, ...rankOpt }) : mk.search(homeDir(), c.q, { pv, learn: false, project: c.project || DEFAULT, why: flag('--why'), noRepo: flag('--no-repo'), chain: chainOpt, ...codeOpt, ...rankOpt });
-    const own = c.project || DEFAULT, res = flag('--route') && res0 && !c.none ? (res0.project === own ? res0 : (res0.also || []).find((a) => a.project === own) || null) : res0;   // the right project's block may be the main one or a second, shorter one
-    rows.push({ c, status: judge(c, res), exact: exactOf(c, res, c.project || DEFAULT), renderedStatus: judgeRendered(c, res, res0), why: flag('--why') ? whyOf(c, res) : null, alsoN: res0 && res0.also ? res0.also.length : 0, blockN: res0 ? mk.format(res0).length : 0, ms: Date.now() - t0, totalMs: Date.now() - start, best: res ? res.best : 0, docs: res ? res.docs.map((d) => short(d.n.file) + ' > ' + (d.n.section || '').split(' > ').slice(-1)[0]) : [], code: res ? res.code.map((x) => x.n.label) : [], commit: res ? res.commit : null });
+    const { res0, res, ms: searchMs } = await searchCase(c, { DEFAULT, embed, rankOpt, rr, scorer, route: flag('--route'), sessionGate: flag('--session-gate'), cwd: opt('--cwd') || '', why: flag('--why'), noRepo: flag('--no-repo'), learn: flag('--learn') });
+    const scores = rr && res ? res.code.map((x) => x.rs).filter(Number.isFinite) : [];
+    rows.push({ c, status: judge(c, res), exact: exactOf(c, res, c.project || DEFAULT), renderedStatus: judgeRendered(c, res, res0), why: flag('--why') ? whyOf(c, res) : null, alsoN: res0 && res0.also ? res0.also.length : 0, blockN: res0 ? mk.format(res0).length : 0, ms: searchMs, totalMs: Date.now() - start, best: res ? res.best : 0, docs: res ? res.docs.map((d) => short(d.n.file) + ' > ' + (d.n.section || '').split(' > ').slice(-1)[0]) : [], code: res ? res.code.map((x) => x.n.label) : [], commit: res ? res.commit : null, ...rowExtra(c, res), noise: noiseOf(c, res), ...(rr ? { topScore: scores.length ? Math.max(...scores) : null } : {}) });
     if (rows.length % 25 === 0) console.log(`progress ${rows.length}/${cases.length}`);
   }
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(rows, null, 2) + '\n');
@@ -133,10 +161,12 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt) {
   const L = (require('../src/projects.js').getProject(DEFAULT) || {}).label || DEFAULT;   // the project's own label, e.g. "Notes"
   out(`${L} map eval: ${rows.length} questions (${pos.length} ${L}, ${neg.length} unrelated), ${embed ? 'with' : 'without'} meaning, learned links ignored`);
   out(`  ${(L + ' questions').padEnd(20)} strict ${rate(pos, strict)}   right doc or code ${rate(pos, lenient)}`);
+  const noiseRows = pos.filter((r) => r.status === 'OK' && r.noise !== null);   // this project's positive rows only, like the strict line
+  out(`  noise: ${noiseRows.length ? (noiseRows.reduce((sum, r) => sum + r.noise, 0) / noiseRows.length).toFixed(2) + ' extra docs per shown map' : '-'} (${noiseRows.length} positive OK rows)`);
   const exRows = rows.filter((r) => r.exact);   // fn cases: the printed line is the definition on disk
   if (exRows.length) out(`  exact: ${rate(exRows, (r) => r.exact.ok)}   (a fn case: the printed line is where the function is defined on disk now)`);
   out(`  unrelated questions  quiet ${rate(neg, strict)}   (a LEAK is a map shown for an unrelated question)`);
-  for (const s of ['dev', 'held', 'fresh', 'train2', 'blind', 'blind2', 'blind3', 'blind4', 'blind5', 'blind6']) { const p = pos.filter((r) => r.c.set === s); if (p.length) out(`  set ${s.padEnd(6)}           strict ${rate(p, strict)}   right doc or code ${rate(p, lenient)}`); }
+  for (const s of SETS) { const p = pos.filter((r) => r.c.set === s); if (p.length) out(`  set ${s.padEnd(6)}           strict ${rate(p, strict)}   right doc or code ${rate(p, lenient)}`); }
   for (const pj of [...new Set(others.map((r) => r.c.project))]) { const p = others.filter((r) => r.c.project === pj); if (p.length) out(`  project ${pj.padEnd(5)}         strict ${rate(p, strict)}   right doc or code ${rate(p, lenient)}`); }
   for (const t of ['easy', 'middle', 'hard']) { const p = pos.filter((r) => r.c.tier === t); if (p.length) out(`  tier ${t.padEnd(6)}          strict ${rate(p, strict)}   right doc or code ${rate(p, lenient)}`); }
   const areas = [...new Set(rows.map((r) => r.c.id.replace(/-\d+$/, '')))];
@@ -153,7 +183,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt) {
   if (flag('--why')) {
     const misses = pos.filter((r) => r.status === 'DOC' || r.status === 'FAIL'), n = (k) => misses.filter((r) => r.why === k).length;
     for (const r of misses) out(`why ${r.c.id} ${r.why}`);
-    out(`why classes: section-rank ${n('section-rank')}, not-in-pool ${n('not-in-pool')}, wrong-doc ${n('wrong-doc')}, code-only-miss ${n('code-only-miss')}`);
+    out(`why classes: section-rank ${n('section-rank')}, not-in-pool ${n('not-in-pool')}, wrong-doc ${n('wrong-doc')}, code-only-miss ${n('code-only-miss')}, code-rank ${n('code-rank')}, code-not-in-pool ${n('code-not-in-pool')}`);
   }
 
   if (flag('--report')) {
@@ -164,7 +194,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt) {
       `${rows.length} questions: ${pos.length} about the default project and ${neg.length} unrelated. Learned links are ignored, so the numbers do not depend on how the map was used.`, '',
       '## Summary', '', '| What | Strict | Right doc or code |', '|---|---|---|',
       `| All default-project questions | ${rate(pos, strict)} | ${rate(pos, lenient)} |`,
-      ...['dev', 'held', 'fresh', 'train2', 'blind', 'blind2', 'blind3', 'blind4', 'blind5', 'blind6'].filter((s) => pos.some((r) => r.c.set === s)).map((s) => `| Set \`${s}\`${{ dev: ' (used for tuning)', held: ' (failures were read, never tuned for)', fresh: ' (written after tuning, run once)', train2: ' (more data for the doc ranking weights)', blind: ' (run once, then used: its failures led to fixes and it joined the training)', blind2: ' (first run, before any fix: 48/59 strict = 81%, 54/59 right doc or code = 92%. The heading gate was added after that, so this row no longer counts as blind)', blind3: ' (written after round 3, first run: 53/61 strict = 87%, 55/61 right doc or code = 90%. The honest score for new questions. I read its failures, so it no longer counts as blind)', blind4: ' (written after round 4 from the doc headings, run once; the first-run score is in README.md. Once its failures are read it no longer counts as blind)', blind5: ' (written before the round-5 fixes from the doc headings, run once after them; the first-run score is in README.md)', blind6: ' (written before the question index was built, run once after it; the first-run score is in README.md)' }[s]} | ${rate(pos.filter((r) => r.c.set === s), strict)} | ${rate(pos.filter((r) => r.c.set === s), lenient)} |`),
+      ...SETS.filter((s) => pos.some((r) => r.c.set === s)).map((s) => `| Set \`${s}\`${{ dev: ' (used for tuning)', held: ' (failures were read, never tuned for)', fresh: ' (written after tuning, run once)', train2: ' (more data for the doc ranking weights)', blind: ' (run once, then used: its failures led to fixes and it joined the training)', blind2: ' (first run, before any fix: 48/59 strict = 81%, 54/59 right doc or code = 92%. The heading gate was added after that, so this row no longer counts as blind)', blind3: ' (written after round 3, first run: 53/61 strict = 87%, 55/61 right doc or code = 90%. The honest score for new questions. I read its failures, so it no longer counts as blind)', blind4: ' (written after round 4 from the doc headings, run once; the first-run score is in README.md. Once its failures are read it no longer counts as blind)', blind5: ' (written before the round-5 fixes from the doc headings, run once after them; the first-run score is in README.md)', blind6: ' (written before the question index was built, run once after it; the first-run score is in README.md)', blind7: ' (WF and other cases split into tune and check halves on 2026-11-30)', blind8: ' (written 2026-11-30 from the docs by a fresh agent that did not see the cases, run once)', noise1: ' (unrelated questions, added 2026-11-30)' }[s]} | ${rate(pos.filter((r) => r.c.set === s), strict)} | ${rate(pos.filter((r) => r.c.set === s), lenient)} |`),
       ...['easy', 'middle', 'hard'].map((t) => `| Tier \`${t}\` | ${rate(pos.filter((r) => r.c.tier === t), strict)} | ${rate(pos.filter((r) => r.c.tier === t), lenient)} |`),
       `| Unrelated questions kept quiet | ${rate(neg, strict)} | |`, '',
       '- **Strict:** the right doc and the right section (or the right code name) is in the map.',
@@ -193,8 +223,12 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt) {
 }
 
 async function main() {
-  const rankFile = opt('--rank'), rankOpt = rankFile ? { rankW: JSON.parse(fs.readFileSync(rankFile, 'utf8')).w } : {};   // no --rank: each project uses its own rank file
-  if (rankFile && !Array.isArray(rankOpt.rankW)) throw new Error(`no weights (w) in ${rankFile}`);
+  const rr = flag('--rerank') ? require('../src/rerank.js') : null;
+  const scorer = rr ? await rr.getReranker() : null;
+  if (rr) console.log(scorer ? 'rerank: on' : 'rerank: model not available, results are without rerank');
+  const rankFile = opt('--rank'), rankOpt = rankFile ? { rankW: mk.loadRankFile(rankFile, 'doc') } : {};   // no --rank: each project uses its own rank file
+  if (rankFile && !rankOpt.rankW) throw new Error(`no usable doc rank in ${rankFile}`);
+  if (opt('--code-rank')) process.env.GABRIEL_CODE_RANK_FILE = path.resolve(opt('--code-rank'));
   const casesOf = (name) => (!flag('--all') && opt('--cases')) || path.join(paths.privateDir(name), 'eval-cases.json');
   const names = flag('--all') ? mk.projectNames().filter((n) => fs.existsSync(casesOf(n))) : [opt('--project') || mk.defaultProject()];
   if (flag('--all') && !names.length) console.log('no eval cases in any project: see docs/EVAL.md');
@@ -203,10 +237,10 @@ async function main() {
   for (const name of names) {
     if (!fs.existsSync(casesOf(name))) { console.log(`no eval cases for ${name}: see docs/EVAL.md`); continue; }
     if (flag('--all')) console.log(`== project ${name}`);
-    failed = (await evalProject(name, casesOf(name), embed, rankOpt)) || failed;
+    failed = (await evalProject(name, casesOf(name), embed, rankOpt, rr, scorer)) || failed;
   }
   process.exit(failed ? 1 : 0);
 }
 
-module.exports = { judge, judgeRendered };
+module.exports = { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, SETS };
 if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });

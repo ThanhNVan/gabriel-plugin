@@ -4,12 +4,28 @@ const fs = require('fs');
 const path = require('path');
 const paths = require('./paths.js');
 const { rerankModel, getProject } = require('./projects.js');
-const { codeText, richText } = require('./mk.js');
+const mk = require('./mk.js');
+const { codeText, richText } = mk;
 const { withTimeout } = require('./embed.js');
 const { exactLines } = require('./repo.js');
 
+const envNumber = (name, fallback) => process.env[name] === undefined || Number.isNaN(Number(process.env[name])) ? fallback : Number(process.env[name]);
+const TRIM_FLOOR = envNumber('GABRIEL_TRIM_FLOOR', -Infinity);
+const TRIM_GAP = envNumber('GABRIEL_TRIM_GAP', Infinity);
 const LOCAL_ID = /^local\/[a-z0-9][a-z0-9_-]{0,63}$/i;   // a tuned model: <modelsDir>/local/<name>/, read from disk only (same rule as embed.js)
 const rerankers = new Map();                             // dir|model -> scorer promise (one load per model per process)
+const codeRankCache = new Map();                         // project|file|mtime -> validated code rank file
+
+function loadCodeRank(project) {
+  if (!project || process.env.GABRIEL_CODE_RANK === '0') return null;
+  const override = process.env.GABRIEL_CODE_RANK_FILE;
+  const file = override ? path.resolve(override) : mk.codeRankFile(project);
+  let mtime = 0;
+  try { mtime = fs.statSync(file).mtimeMs; } catch { return null; }
+  const key = `${project}|${file}|${mtime}`;
+  if (!codeRankCache.has(key)) codeRankCache.set(key, mk.loadRankFile(file, 'code'));
+  return codeRankCache.get(key);
+}
 
 function getReranker(model = rerankModel(), dir = paths.modelsDir()) { // scorer = async (q, texts) => number[]; null when not usable
   if (!model) return Promise.resolve(null);
@@ -30,6 +46,18 @@ function getReranker(model = rerankModel(), dir = paths.modelsDir()) { // scorer
   return rerankers.get(key);
 }
 
+function trimByScore(items, { floor, gap }) {
+  const kept = [];
+  let previous, stopped = false;
+  for (const item of items) {
+    if (typeof item.rs !== 'number' || Number.isNaN(item.rs)) { kept.push(item); continue; }
+    if (stopped || item.rs < floor || (previous !== undefined && previous - item.rs > gap)) { stopped = true; continue; }
+    kept.push(item);
+    previous = item.rs;
+  }
+  return kept;
+}
+
 // richText lives in mk.js (re-exported below for the callers that import it from here)
 async function rerankCode(res, q, score, { max = 6, rich = false, project: optProject } = {}) {   // returns a new object; the input is never changed
   if (!res || !Array.isArray(res.pool) || !res.pool.length || typeof score !== 'function') return res;
@@ -38,11 +66,20 @@ async function rerankCode(res, q, score, { max = 6, rich = false, project: optPr
     const texts = res.pool.map((p) => (rich ? richText(p.label, p.file, project, cache) : codeText(p.label, p.file)));
     const s = await score(q, texts);
     if (!Array.isArray(s) || s.length !== texts.length || !s.every(Number.isFinite)) return res;   // a bad scorer output keeps today's list
-    const order = res.pool.map((_, i) => i).sort((a, b) => (s[b] - s[a]) || (a - b)).slice(0, max);   // ties keep pool order
+    const ranks = res.pool.map((_, i) => i).sort((a, b) => (s[b] - s[a]) || (a - b));
+    const rankIndex = new Map(ranks.map((i, rank) => [i, rank]));
+    const pool = res.pool.map((item, i) => {
+      const g = Array.isArray(item.g) ? item.g.slice() : [];
+      g[10] = s[i];
+      g[11] = rankIndex.get(i) / res.pool.length;
+      return { ...item, rs: s[i], g };
+    });
+    const rank = loadCodeRank(project);
+    const order = pool.map((_, i) => i).sort((a, b) => rank ? (mk.rowScore(rank, pool[b].g) - mk.rowScore(rank, pool[a].g)) || (a - b) : (s[b] - s[a]) || (a - b)).slice(0, max);   // ties keep pool order
     const old = new Map((res.code || []).filter((c) => !c.chain).map((c) => [c.n.label, c]));
     const picked = order.map((i) => {
       const p = res.pool[i], prev = old.get(p.label);
-      return prev ? { ...prev, a: s[i] } : { a: s[i], n: { label: p.label, file: p.file, kind: 'code' } };
+      return prev ? { ...prev, a: s[i], rs: s[i] } : { a: s[i], rs: s[i], n: { label: p.label, file: p.file, kind: 'code' } };
     });
     // a chain item follows the hit it came after (its source) when that hit is picked; the rest go last. A picked label never shows twice.
     const pickedLabels = new Set(picked.map((c) => c.n.label)), after = new Map(), rest = [];
@@ -52,7 +89,10 @@ async function rerankCode(res, q, score, { max = 6, rich = false, project: optPr
       if (pickedLabels.has(c.n.label)) continue;
       if (src && pickedLabels.has(src)) (after.get(src) || after.set(src, []).get(src)).push(c); else rest.push(c);
     }
-    return { ...res, code: [...picked.flatMap((c) => [c, ...(after.get(c.n.label) || [])]), ...rest] };
+    const code = [...picked.flatMap((c) => [c, ...(after.get(c.n.label) || [])]), ...rest];
+    let trimmed = code;
+    try { trimmed = trimByScore(code, { floor: TRIM_FLOOR, gap: TRIM_GAP }); } catch { /* keep the untrimmed list */ }
+    return { ...res, code: trimmed, pool };
   } catch {
     return res;
   }
@@ -85,4 +125,4 @@ async function rerankMap(res, q, score, msLeft) {
   }
 }
 
-module.exports = { rerankModel, getReranker, rerankCode, rerankMap, richText };
+module.exports = { rerankModel, getReranker, rerankCode, rerankMap, richText, trimByScore, TRIM_FLOOR, TRIM_GAP, LIVE_POOL };

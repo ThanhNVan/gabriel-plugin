@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "eval/eval-map.js": {
-    "mtime": 1795930732.4754336,
-    "seen": 1795938867.355526,
-    "ast_hash": "ce119ac875e0f46ec62ded91b569a87c",
+    "mtime": 1796031968.19608,
+    "seen": 1796032081.7332969,
+    "ast_hash": "4ead745ab6d9fffdfba2dea33ae9deea",
     "semantic_hash": ""
   },
   "eval/eval-model.js": {
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795939767.626855,
-    "seen": 1795951367.0488393,
-    "ast_hash": "06b1d0531b2d20babcd1e55e13223ad5",
+    "mtime": 1796032016.8590133,
+    "seen": 1796032081.733471,
+    "ast_hash": "ce8592ebadb2b0785f1a49974817c354",
     "semantic_hash": ""
   },
   "README.md": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "docs/EVAL.md": {
-    "mtime": 1795931253.407521,
-    "seen": 1795938867.3556685,
-    "ast_hash": "56305e4b0b1e80a42515759216b46f38",
+    "mtime": 1796032000.6174595,
+    "seen": 1796032081.7334812,
+    "ast_hash": "2c718569a6463e78f8e59de19d6ea4f8",
     "semantic_hash": ""
   },
   "docs/HOSTS.md": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "repo-docs/README.md": {
-    "mtime": 1795869281.0235786,
-    "seen": 1795938867.355676,
-    "ast_hash": "46ac965379313690cdf2889952183e67",
+    "mtime": 1795951450.8587766,
+    "seen": 1796032081.7334914,
+    "ast_hash": "f645423ddd987a6fd5317ec63f7f6004",
     "semantic_hash": ""
   },
   "repo-docs/business/01-domain-map.md": {
@@ -828,9 +828,9 @@
     "semantic_hash": ""
   },
   "src/rerank.js": {
-    "mtime": 1795011383.1560142,
-    "seen": 1795011478.8906388,
-    "ast_hash": "d5b43d4b3e0e7e3ebc67663d66f75623",
+    "mtime": 1796030654.4107964,
+    "seen": 1796032081.733354,
+    "ast_hash": "1dc1bb989a0ea237adc5d1fce25954ca",
     "semantic_hash": ""
   },
   "src/tune/code-desc.js": {
@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "repo-docs/technical/04-eval-results.md": {
-    "mtime": 1795420117.1816807,
-    "seen": 1795421968.2737796,
-    "ast_hash": "44e96d566d7342da2b336ef41d10e415",
+    "mtime": 1796032056.0789988,
+    "seen": 1796032081.7335162,
+    "ast_hash": "14659ee9d4a78d7848f45abf7bb30a8b",
     "semantic_hash": ""
   },
   "src/tune/hard_negs.py": {
@@ -1173,6 +1173,30 @@
     "mtime": 1795939268.2470832,
     "seen": 1795951367.0487976,
     "ast_hash": "c39f2a74cdff072d339bc76a8fd48d5f",
+    "semantic_hash": ""
+  },
+  "eval/split-halves.js": {
+    "mtime": 1796028601.0715024,
+    "seen": 1796032081.7333071,
+    "ast_hash": "1176ef80dce13b5c3deee3f7a7e32cc9",
+    "semantic_hash": ""
+  },
+  "test/test-eval-map.js": {
+    "mtime": 1796029126.8653386,
+    "seen": 1796032081.7333958,
+    "ast_hash": "ec2c25a8ca0d43520faf0b1a9f43a16c",
+    "semantic_hash": ""
+  },
+  "test/test-rerank-trim.js": {
+    "mtime": 1796030703.512834,
+    "seen": 1796032081.7334247,
+    "ast_hash": "63da134f28bdd7c81af5c43396b1de82",
+    "semantic_hash": ""
+  },
+  "test/test-split-halves.js": {
+    "mtime": 1796028627.509928,
+    "seen": 1796032081.7334359,
+    "ast_hash": "a03696168ce7ed3ab0f286af73ba65fb",
     "semantic_hash": ""
   },
   "package-lock.json": {

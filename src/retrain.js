@@ -26,6 +26,11 @@ if (require.main !== module) { module.exports = { keepNew, reason }; return; }
 
 const named = !!(process.argv[2] && !process.argv[2].startsWith('--'));
 const force = process.argv.includes('--force');   // keep the new weights even when strict falls
+const kindAt = process.argv.indexOf('--kind'), kind = kindAt >= 0 ? process.argv[kindAt + 1] : 'doc';
+const modelAt = process.argv.indexOf('--model'), model = modelAt >= 0 ? process.argv[modelAt + 1] : 'linear';
+const withMistakes = process.argv.includes('--with-mistakes');
+if (!['doc', 'code'].includes(kind)) throw new Error('--kind must be doc or code');
+if (!['linear', 'nn'].includes(model)) throw new Error('--model must be linear or nn');
 const name = named ? process.argv[2] : mk.defaultProject();
 const P = getProject(name);
 if (!P) throw new Error('unknown project: ' + name);
@@ -62,13 +67,15 @@ const show = (label, s) => (s ? `${label}: strict ${s.n}/${s.t}` : `${label}: no
   }
   const build = await runNode('src/brain.js', ['build-mk', name], 'building map', 1, 4);
   if (!build.ok) { console.error(build.out.trim()); console.error(`map not built for ${name}: no retrain`); process.exitCode = 1; return; }
-  const before = await runNode('eval/eval-map.js', ['--project', name], 'scoring current weights', 2, 4);
+  const rankFile = kind === 'code' ? mk.codeRankFile(name) : P.rank;
+  const before = await runNode('eval/eval-map.js', ['--project', name, ...(kind === 'code' ? ['--rerank'] : [])], 'scoring current weights', 2, 4);
   if (!before.ok) { console.error(before.out.trim()); process.exitCode = 1; return; }
   const oldS = strictOf(before.out);
-  console.log(show(`current weights (${fs.existsSync(P.rank) ? P.rank : 'no rank file: plain order'})`, oldS));
-  const tmp = path.join(os.tmpdir(), `retrain-${name}-${process.pid}.json`);
+  console.log(show(`current weights (${fs.existsSync(rankFile) ? rankFile : 'no rank file: plain order'})`, oldS));
+  const tmp = path.join(os.tmpdir(), `retrain-${kind}-${name}-${process.pid}.json`);
   try {
-    const trained = await runNode('src/train-rank.js', ['--project', name, '--out', tmp], 'training new weights', 3, 4);
+    const trainArgs = ['--project', name, '--kind', kind, '--model', model, '--out', tmp, ...(withMistakes ? ['--with-mistakes'] : [])];
+    const trained = await runNode('src/train-rank.js', trainArgs, 'training new weights', 3, 4);
     if (!trained.ok && /needs the local meaning model/.test(trained.out)) {   // not a failure: no model installed, so nothing to train
       console.log(`meaning model is missing (train-rank needs it): no training; kept the current weights`); return;
     }
@@ -76,18 +83,19 @@ const show = (label, s) => (s ? `${label}: strict ${s.n}/${s.t}` : `${label}: no
       console.error(`training failed; kept the current weights\n${trained.out.trim().split('\n').slice(-3).join('\n')}`);
       process.exitCode = 1; return;
     }
-    const after = await runNode('eval/eval-map.js', ['--project', name, '--rank', tmp], 'scoring new weights', 4, 4);
+    const afterArgs = ['--project', name, ...(kind === 'code' ? ['--rerank', '--code-rank', tmp] : ['--rank', tmp])];
+    const after = await runNode('eval/eval-map.js', afterArgs, 'scoring new weights', 4, 4);
     if (!after.ok) { console.error(after.out.trim()); process.exitCode = 1; return; }
     const newS = strictOf(after.out);
     console.log(show('new weights', newS));
     if (keepNew(oldS, newS, force)) {
-      fs.mkdirSync(path.dirname(P.rank), { recursive: true });
-      const prev = path.join(path.dirname(P.rank), 'rank.prev.json');
-      if (fs.existsSync(P.rank)) { fs.copyFileSync(P.rank, prev); console.log(`old weights saved: ${prev}`); }
-      fs.copyFileSync(tmp, P.rank);
+      fs.mkdirSync(path.dirname(rankFile), { recursive: true });
+      const prev = path.join(path.dirname(rankFile), kind === 'code' ? 'code-rank.prev.json' : 'rank.prev.json');
+      if (fs.existsSync(rankFile)) { fs.copyFileSync(rankFile, prev); console.log(`old weights saved: ${prev}`); }
+      fs.copyFileSync(tmp, rankFile);
       const fell = oldS && newS && newS.n < oldS.n;
       if (force && fell) console.log(`--force: kept the new weights although strict fell ${oldS.n} -> ${newS.n}`);
-      console.log(`kept the new weights: ${P.rank}`);
+      console.log(`kept the new weights: ${rankFile}`);
     } else {
       console.log(`kept the current weights: ${reason(oldS, newS)}`);
     }

@@ -68,8 +68,9 @@ async function mapFor(home, text, pv, started, session, cwd = '', scoreFn) {
     const left = () => MK_BUDGET_MS - 1500 - (Date.now() - started);
     const score = scoreFn === undefined ? (left() > 0 ? await withTimeout(rr.getReranker(), left()).catch(() => null) : null) : scoreFn;   // a slow cold load must not stall the hook
     res = await rr.rerankMap(res, text, score, left());   // the reranker keeps today's list on any problem
-    if (res && session) mk.remember(home, session, res);   // remembers res.seedKeys (the search seeds); the rerank does not change them, so learning uses the pre-rerank seeds
-    return mk.format(res);
+    const out = mk.format(res);
+    if (session) mk.remember(home, session, res, Date.now(), { prompt: text, printed: res ? res.printed : [], project: res ? undefined : mk.cwdProject(cwd) || undefined });   // remembers the prompt and files shown with the pre-rerank seeds
+    return out;
   } catch (e) { debug('mapFor', e); return ''; }
 }
 
@@ -624,6 +625,30 @@ const MODES = {
       try { const r = await require('./dq.js').embedAll(home, project, kind); console.log(`${kind} question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + e.message); process.exitCode = 1; }
     },
   },
+  'learn-dq': {
+    args: '[--project <name>] [--min-n 2] [--dry-run] [--undo]',
+    run: async ({ home }) => {
+      const mk = require('./mk.js'), dq = require('./dq.js'), project = flagValue('--project') || mk.defaultProject(), minN = Number(flagValue('--min-n')) || 2;
+      try {
+        if (process.argv.includes('--undo')) { await dq.undoLearnedDq(home, project); console.log(`removed learned questions (${project})`); return; }
+        const result = await dq.learnDq(home, project, { minN, dryRun: process.argv.includes('--dry-run') });
+        const counts = {};
+        for (const item of result.added) counts[item.kind] = (counts[item.kind] || 0) + 1;
+        for (const [kind, count] of Object.entries(counts)) console.log(`${count} ${kind} question(s) added (${project})`);
+        const reasons = {};
+        for (const item of result.skipped) reasons[item.why] = (reasons[item.why] || 0) + 1;
+        for (const [why, count] of Object.entries(reasons)) console.log(`${count} skipped: ${why}`);
+        if (!result.added.length && !result.skipped.length) console.log(`no questions learned (${project})`);
+      } catch (e) { console.error('learn-dq failed: ' + e.message); process.exitCode = 1; }
+    },
+  },
+  'build-memory': {
+    args: '[--project <name>]',
+    run: async ({ home }) => {
+      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] : require('./mk.js').defaultProject();
+      try { const r = await require('./memory.js').buildMemory(home, project); console.log(`memory: ${r.prompts} prompts (${project})`); } catch (e) { console.error('build-memory failed: ' + e.message); process.exitCode = 1; }
+    },
+  },
   // build a project's map from its docs folder (projects.json); about a minute
   'build-mk': {
     args: '[<project name>|all]',
@@ -716,6 +741,15 @@ const MODES = {
     run: async ({ arg, home }) => {
       const r = require('./mk.js').learnShow(home, Number(arg) || 15);
       console.log(`${r.total} learned link(s)`); for (const l of r.lines) console.log(l);
+    },
+  },
+  'mistakes': {
+    args: '[--project <name>] [--min-n <n>]',
+    run: async ({ home }) => {
+      const project = flagValue('--project'), minN = Number(flagValue('--min-n')) || 1;
+      const rows = require('./mk.js').listMistakes(home, { project, minN, limit: 200 });
+      if (!rows.length) { console.log('no mistakes recorded'); return; }
+      for (const r of rows) console.log(`${r.n}x  ${new Date(r.t).toISOString().slice(0, 10)}  ${r.kind}  ${r.file}  "${r.prompt.slice(0, 80)}"`);
     },
   },
   // node brain.js learn-reset [name]: forget what the map learned from use (the docs and graph are untouched); a name limits it to one doc set

@@ -2,6 +2,39 @@
 
 The map scores for the Makillez doc set, and the baseline they are compared with. The eval is `eval/eval-map.js` (see [docs/EVAL.md](../../docs/EVAL.md)).
 
+## Run 2026-11-30 (current baseline)
+
+The map now reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/mk.js`). The Makillez doc set now uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
+
+The cases have disjoint `tune` and `check` halves (`eval/split-halves.js`). All settings were picked on the tune half. The check half and `blind8` each ran once.
+
+| Measure (`--rerank`, the hook's path) | Check half | `blind8` (new, unseen) |
+|---|---|---|
+| Strict | 186/218 (85%) | 26/30 (87%) |
+| Right doc or code | 200/218 (92%) | 27/30 (90%) |
+| Workflow (WF) | 34/41 | — |
+| CODE | 13/22 | — |
+| Noise (extra docs per shown map) | 2.24 | 2.96 |
+| Unrelated questions quiet | 5/16 | — |
+
+- Commands: `node eval/eval-map.js --project makillez --half check --why --rerank`, and `--set blind8` for the new set.
+- The 2026-11-23 numbers below used all 447 cases without halves and without `--rerank`. Compare with care.
+- Open: unrelated questions often get a map (11 of 16 leak). A higher gate and the reranker score both trade one real answer for one leak.
+
+### Noise follow-up, 2026-11-30
+
+The `noise1` set now says what a leak is. 22 general coding questions must not get a Makillez map (`notProject`). 8 off-topic questions must get no map. Runs use `--route --session-gate`.
+
+| Check half | Rule off | Rule on (generic words) |
+|---|---|---|
+| Strict, prompt in a Makillez folder | 211/248 | 210/248 |
+| Unrelated quiet, prompt in a Makillez folder | 6/16 | 8/16 |
+| Noise quiet, prompt in another folder | 13/15 | 13/15 |
+
+- Outside a Makillez folder, the existing session gate already stops most leaks.
+- Inside a Makillez folder, most leaks stay: their words (`docker`, `codex`, `aipo`) are real Makillez words.
+- Record of each step: `private/plans/2026-11-30-retrieval-precision-dev-log.md`.
+
 ## Run 2026-11-23
 
 Makillez scores 77% strict (342/447) and 80% right doc or code (359/447). Strict means the right doc and section.
@@ -44,7 +77,37 @@ ARCH 25/29, CTX 15/16, EVT 23/24, AUTH 26/26, GW 12/12, FE 17/17, DEP 18/20, WF 
 
 ## Baseline
 
-The baseline is the best result on the current 447-question set: 343/447 strict (77%), from 2026-11-19, after the tuned meaning model was kept.
+The baseline is the run of 2026-11-30, with the generic-words rule on. Compare a new run with the same command and the same half.
+
+| Measure | Command | Baseline |
+|---|---|---|
+| Strict, check half | `--half check --route --session-gate --cwd <Makillez folder>` | 210/248 (85%) |
+| Right doc or code, check half | same | 225/248 (91%) |
+| Unrelated quiet, check half | same | 8/16 |
+| Noise quiet, prompt from another folder | `--set noise1 --half check --route --session-gate --cwd <other folder>` | 13/15 |
+| Strict, `blind8` (first run, `--rerank`) | `--set blind8 --why --rerank` | 26/30 (87%) |
+
+All commands start with `node eval/eval-map.js --project makillez`. The check half is for a final check only: tune on the tune half.
+
+### All Makillez question files, 2026-11-30
+
+Each file, both halves, prompt in a Makillez folder. Command: `--cases <private>/makillez/<file> --route --session-gate --cwd <Makillez folder>`. The code-only files add `--rerank`, as the hook reranks the code list.
+
+| File | Type | Strict |
+|---|---|---|
+| `eval-cases.json` | docs and code | 406/477 (85%); unrelated quiet 19/33 |
+| `eval-cases.suggested.json` | docs (made from the docs, not reviewed) | 147/148 (99%) |
+| `eval-cases-exact.json` | code (`--rerank`) | 48/68 (71%) |
+| `eval-cases-chain.json` | code (`--rerank`) | 54/73 (74%) |
+| `eval-cases-scenario.json` | code (`--rerank`) | 58/101 (57%) |
+| `eval-cases-written.json` | code (`--rerank`) | 68/200 (34%) |
+
+- No earlier score exists for the 4 code files. This is their first baseline.
+- Code is the weak area: 228 of 442 code questions (52%).
+
+### Old baseline (447 questions, before the halves)
+
+343/447 strict (77%), from 2026-11-19, after the tuned meaning model was kept.
 
 | Run (447 questions) | Strict | Right doc or code |
 |---|---|---|

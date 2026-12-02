@@ -13,6 +13,7 @@ const paths = require('./paths.js');
 const { debug } = require('./debuglog.js');
 const { extSet, isDocName, extractText } = require('./extract.js');
 const repo = require('./repo.js');
+const nnRank = require('./nn-rank.js');
 
 const DB_VERSION = 7;     // 2 = stable node keys + learning tables; 3 = plural stems (ies -> y) and heading words ('#word') in the word index; 6 = class-name text has folders; 7 = handler table
 const READ_WAIT_MS = 1500;
@@ -27,6 +28,9 @@ const DECAY = 0.55, ROUNDS = 3, FRONTIER = 300, HUB = 600;     // spreading: dam
 const SEED_DOCS = 30, SEED_CODE = 30, SEED_HUB = 800;          // seeds kept per layer; code nodes with more links than SEED_HUB are never seeds
 // codeVec seeds: best of 9 settings on the tune half (2026-11-28): exact 17->19/33, chain 22->24/35, scenario 20->22/51
 const CODE_VEC_FLOOR = 0.4, CODE_VEC_SPAN = 0.1, CODE_VEC_MAX = 6, CODE_Q_WEIGHT = 0.9;   // CODE_Q_WEIGHT: weight of a code question's meaning (dqc index) vs the class-name row; 0.9 best of 0/0.8/0.9/1.0/1.2 on the tune half (2026-11-29)
+const CODE_NAMES = ['activation', 'shown code', 'meaning neighbour', 'name meaning', 'label word overlap', 'path word overlap', 'log degree', 'named in shown doc', 'code question match', 'learned push', 'cross-encoder', 'cross-encoder rank'];
+const NAMES = ['activation', 'words', 'heading words', 'meaning', 'heading meaning', 'word coverage', 'heading coverage', 'file size', 'first chunk of file', 'depth', 'meaning vs best', 'heading meaning vs best', 'coverage vs best', 'findings or backlog doc', 'non-developer or README', 'best meaning in section', 'query share of chunk', 'file best meaning vs best', 'file word share', 'problem question and findings doc', 'core doc', 'question meaning', 'question meaning vs best'];
+const NN_GAP = 3;
 const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.js
 const SIM_FLOOR = 0.2, SIM_SPAN = 0.35, SIM_GATE = 0.3;         // meaning score of a doc chunk, same calibration as brain.js
 const HEAD_GATE = 0.52;   // a question this close in meaning to a section title passes the gate on its own
@@ -199,19 +203,54 @@ const META_Q = new Set(['disagree', 'drift', 'mismatch', 'differ', 'contradict',
 let mkSynCache;
 const mkSynonyms = () => (mkSynCache ||= MK_SYNONYMS.map((g) => g.map((w) => [...tokens(w)][0]).filter(Boolean)));
 const rankCache = new Map();   // file path -> weights for the doc ranking (the project's rank.json); null = none, the plain activation order is used
+function codeRankFile(project) {
+  const configured = (getProject(project) || {}).codeRank;
+  return configured ? (path.isAbsolute(configured) ? configured : path.resolve(paths.dataDir(), configured)) : path.join(paths.privateDir(project), 'code-rank.json');
+}
+function loadRankFile(file, kind = 'doc') {
+  try {
+    const rank = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (rank.nn) {
+      if (kind === 'doc' && process.env.GABRIEL_RANK_NN === '0') return null;
+      if (rank.nn.kind !== kind || JSON.stringify(rank.nn.names) !== JSON.stringify(kind === 'code' ? CODE_NAMES : NAMES)) throw new Error('rank feature names do not match');
+      return { nn: rank.nn };
+    }
+    if (JSON.stringify(rank.names) !== JSON.stringify(kind === 'code' ? CODE_NAMES : NAMES)) throw new Error('rank feature names do not match');
+    if (!Array.isArray(rank.w)) return null;
+    return rank;
+  } catch (error) {
+    if (error.message === 'rank feature names do not match') console.error(`ignoring rank file ${file}: ${error.message}`);
+    return null;
+  }
+}
+const nnModels = new WeakMap();   // nn object of a loaded rank file -> its parsed networks
+function rowScore(rank, f) {
+  if (!rank) return 0;
+  if (Array.isArray(rank)) return f.reduce((sum, value, i) => sum + value * (rank[i] || 0), 0);
+  const values = rank.mean && rank.std ? f.map((value, i) => Number.isFinite(value) ? (value - rank.mean[i]) / (rank.std[i] || 1) : 0) : f;
+  if (rank.nn) {
+    const nn = rank.nn, normalized = f.map((value, i) => Number.isFinite(value) ? (value - nn.mean[i]) / (nn.std[i] || 1) : 0);
+    try {
+      if (!nnModels.has(nn)) nnModels.set(nn, { members: nn.members.map(nnRank.fromJSON) });   // parse once per loaded file, not once per row
+      const score = nnRank.scoreNet(nnModels.get(nn), normalized); return Number.isFinite(score) ? score : 0;
+    } catch { return 0; }
+  }
+  return values.reduce((sum, value, i) => sum + value * ((rank.w && rank.w[i]) || 0), 0);
+}
 function loadRank(project) {
   const file = (getProject(project) || {}).rank;
   if (!file) return null;
-  if (!rankCache.has(file)) { let w = null; try { w = JSON.parse(fs.readFileSync(file, 'utf8')).w ?? null; } catch { /* no file: plain order */ } rankCache.set(file, w); }
-  return rankCache.get(file);
+  if (!rankCache.has(file)) rankCache.set(file, loadRankFile(file, 'doc'));
+  const rank = rankCache.get(file);
+  return process.env.GABRIEL_RANK_NN === '0' && rank && rank.nn ? null : rank;
 }
 
 function rankDocs(rows, weights, max = MAX_DOCS) {
-  const scored = rows.map((r) => ({ ...r, z: r.f.reduce((s, v, i) => s + v * (weights[i] || 0), 0) })).sort((a, b) => b.z - a.z);
+  const scored = rows.map((r) => ({ ...r, z: rowScore(weights, r.f) })).sort((a, b) => b.z - a.z);
   const picked = [], per = new Map(), sections = new Set();
   for (const r of scored) {
     const key = r.n.file + '::' + r.n.section;
-    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= 2 || r.z < scored[0].z - 3) continue;
+    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= 2 || r.z < scored[0].z - (weights && weights.nn ? NN_GAP : 3)) continue;
     sections.add(key); per.set(r.n.file, (per.get(r.n.file) || 0) + 1); picked.push(r);
   }
   return picked;
@@ -461,6 +500,7 @@ async function build(home = homeDir(), opts = {}) {
 
 // ---- learning: one store (this file), keyed by stable names, merged on every rebuild ----
 const effective = (w, t, now) => w * Math.pow(0.5, Math.max(0, now - t) / (HALF_LIFE_DAYS * 86400000)); // a learned link fades by half every HALF_LIFE_DAYS
+const MISTAKES_SQL = 'CREATE TABLE IF NOT EXISTS mistakes(id INTEGER PRIMARY KEY, project TEXT, pkey TEXT, prompt TEXT, file TEXT, kind TEXT, targets TEXT, shown TEXT, sessions TEXT, n INTEGER, t INTEGER, UNIQUE(project, pkey, file))';
 
 // ---- one file for all projects ----
 // Every table carries a `project` tag (kw, kw2, vec, vech, df, df2, comm, meta, nodes). Edges and learned links need none: ids are unique, and keys of the other projects start with "<project>:".
@@ -500,8 +540,9 @@ function openMain(home) {
     CREATE INDEX IF NOT EXISTS kw_node ON kw(node); CREATE INDEX IF NOT EXISTS kw2_node ON kw2(node);
     CREATE INDEX IF NOT EXISTS edges_a ON edges(a); CREATE INDEX IF NOT EXISTS nodes_p ON nodes(project, kind); CREATE INDEX IF NOT EXISTS nodes_file ON nodes(file, project); CREATE INDEX IF NOT EXISTS nodes_label ON nodes(label, project);
     CREATE INDEX IF NOT EXISTS vec_p ON vec(project); CREATE INDEX IF NOT EXISTS vech_p ON vech(project);`);
+  db.exec(MISTAKES_SQL);
   if (carry) {
-    const put = db.prepare('INSERT OR REPLACE INTO learn VALUES(?,?,?,?,?)'), putLast = db.prepare('INSERT OR REPLACE INTO last VALUES(?,?,?,?)');
+    const put = db.prepare('INSERT OR REPLACE INTO learn(ka, kb, w, n, t) VALUES(?,?,?,?,?)'), putLast = db.prepare('INSERT OR REPLACE INTO last(session, t, seeds, done) VALUES(?,?,?,?)');
     db.exec('BEGIN');
     for (const r of carry.learn) put.run(r.ka, r.kb, r.w, r.n, r.t);
     for (const r of carry.last) putLast.run(r.session, r.t, r.seeds, r.done);
@@ -556,15 +597,36 @@ const openRw = (home) => {
   // learn and last got a project tag later; rows from before the tag belong to the legacy project (when the config names one)
   const legacy = legacyProject();
   for (const t of ['learn', 'last']) if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'project')) db.exec(`ALTER TABLE ${t} ADD COLUMN project TEXT DEFAULT ${legacy ? `'${paths.checkName(legacy)}'` : 'NULL'}`);
+  for (const c of ['prompt', 'printed']) if (!db.prepare('PRAGMA table_info(last)').all().some((x) => x.name === c)) db.exec(`ALTER TABLE last ADD COLUMN ${c} TEXT`);
+  db.exec(MISTAKES_SQL);
   return db;
 };
 
 // Called by the hook after a map was shown: remember this prompt's strongest seeds for this session.
-function remember(home, session, res, now = Date.now()) {
-  const project = res && res.project || defaultProject();
-  if (!session || !res || !res.seedKeys || !res.seedKeys.length || isFallback(project)) return false;   // the general docs have no code to learn from
+function remember(home, session, res, now = Date.now(), extra = {}) {
+  const project = res && res.project || extra.project || defaultProject();
+  if (!session || isFallback(project) || (!res && !extra.project)) return false;   // a no-map prompt counts only inside a project folder (mapFor passes cwdProject)
+  const prompt = require('./history.js').redact(extra.prompt || '').slice(0, require('./history.js').MAX_SAVED);
+  const printed = Array.isArray(extra.printed) ? JSON.stringify(extra.printed) : '[]';
+  if (!res || !res.seedKeys || !res.seedKeys.length) {
+    if (!extra.prompt) return false;
+    let db; try { db = openRw(home); } catch { return false; }
+    try { db.prepare('INSERT OR REPLACE INTO last(session, t, seeds, done, project, prompt, printed) VALUES(?,?,?,?,?,?,?)').run(session, now, '[]', '[]', project, prompt, printed); return true; } catch { return false; } finally { try { db.close(); } catch { /* closed */ } }
+  }
   let db; try { db = openRw(home); } catch { return false; }
-  try { db.prepare('INSERT OR REPLACE INTO last(session, t, seeds, done, project) VALUES(?,?,?,?,?)').run(session, now, JSON.stringify(res.seedKeys), '[]', project); return true; } catch { return false; } finally { try { db.close(); } catch { /* closed */ } }
+  try { db.prepare('INSERT OR REPLACE INTO last(session, t, seeds, done, project, prompt, printed) VALUES(?,?,?,?,?,?,?)').run(session, now, JSON.stringify(res.seedKeys), '[]', project, prompt, printed); return true; } catch { return false; } finally { try { db.close(); } catch { /* closed */ } }
+}
+
+function recordMistake(db, m, now = Date.now()) {
+  const pkey = [...words(m.prompt)].join(' ').toLowerCase();
+  const get = db.prepare('SELECT id, sessions, n FROM mistakes WHERE project = ? AND pkey = ? AND file = ?');
+  const old = get.get(m.project, pkey, m.file);
+  const sessions = old ? JSON.parse(old.sessions || '[]') : [];
+  if (!sessions.includes(m.session)) sessions.push(m.session);
+  const kept = sessions.slice(-20), n = old ? old.n + (sessions.length > JSON.parse(old.sessions || '[]').length ? 1 : 0) : 1;
+  if (!old) db.prepare('INSERT INTO mistakes(project,pkey,prompt,file,kind,targets,shown,sessions,n,t) VALUES(?,?,?,?,?,?,?,?,?,?)').run(m.project,pkey,m.prompt,m.file,m.kind,JSON.stringify(m.targets),JSON.stringify(m.shown),JSON.stringify(kept),n,now);
+  else db.prepare('UPDATE mistakes SET prompt=?,kind=?,targets=?,shown=?,sessions=?,n=?,t=? WHERE id=?').run(m.prompt,m.kind,JSON.stringify(m.targets),JSON.stringify(m.shown),JSON.stringify(kept),n,now,old.id);
+  return { id: old ? old.id : db.prepare('SELECT last_insert_rowid() AS id').get().id, n };
 }
 
 // The map stores code files relative to a project folder (some projects: under src/, others: the repo root).
@@ -583,17 +645,29 @@ function touched(home, session, file, opts = {}) {
   let db; try { db = openRw(home); } catch { return { ignored: 'no map' }; }
   try {
     const row = session === '*'   // '*' = the newest map of any session (used after a Codex step, run from a shell that has no session id)
-      ? db.prepare('SELECT session, t, seeds, done, project FROM last ORDER BY t DESC LIMIT 1').get()
-      : db.prepare('SELECT session, t, seeds, done, project FROM last WHERE session = ?').get(session);
+      ? db.prepare('SELECT session, t, seeds, done, project, prompt, printed FROM last ORDER BY t DESC LIMIT 1').get()
+      : db.prepare('SELECT session, t, seeds, done, project, prompt, printed FROM last WHERE session = ?').get(session);
     if (!row || now - row.t > LEARN_WINDOW_MS) return { ignored: 'no recent map' };
     const project = row.project || defaultProject(), rel = mapFile(db, project, file);
-    if (!rel) return { ignored: 'file not in the map', project };
+    const sid = row.session, printed = JSON.parse(row.printed || '[]'), mistake = !!row.prompt;
+    if (!rel) {
+      const normalized = String(file).replace(/\\/g, '/');
+      if (mistake && row.seeds !== '[]' && !printed.some((p) => normalized.endsWith('/' + p) || normalized === p)) try { recordMistake(db, { project, session: sid, prompt: row.prompt, file: normalized, kind: 'unknown', targets: [], shown: printed }, now); } catch { /* learning must continue */ }
+      return { ignored: 'file not in the map', project };
+    }
     const done = JSON.parse(row.done || '[]');
     if (done.includes(rel)) return { ignored: 'already counted' };
     const base = path.basename(rel).replace(/\.[^.]+$/, '');
     const targets = db.prepare("SELECT key, label FROM nodes WHERE project = ? AND kind = 'code' AND file = ? AND deg <= ? ORDER BY (label = ?) DESC, deg DESC LIMIT 12").all(project, rel, HUB, base)
       .filter((n) => !n.label.startsWith('.') && n.label.length >= 4 && !GENERIC.has(n.label)).slice(0, LEARN_TARGETS);
-    if (!targets.length) return { ignored: 'no named code in the file' };
+    if (!targets.length) {
+      const docs = db.prepare("SELECT key FROM nodes WHERE project = ? AND file = ? AND kind = 'doc' ORDER BY id LIMIT ?").all(project, rel, LEARN_TARGETS);
+      if (docs.length && mistake && !printed.includes(rel)) try { recordMistake(db, { project, session: sid, prompt: row.prompt, file: rel, kind: 'doc', targets: docs.map((d) => d.key), shown: printed }, now); } catch { /* learning must continue */ }
+      done.push(rel); db.prepare('UPDATE last SET done = ? WHERE session = ?').run(JSON.stringify(done), sid);
+      return { ignored: 'no named code in the file' };
+    }
+    if (mistake && !printed.includes(rel)) try { recordMistake(db, { project, session: sid, prompt: row.prompt, file: rel, kind: 'code', targets: targets.map((t) => t.key), shown: printed }, now); } catch { /* learning must continue */ }
+    if (row.seeds === '[]') { done.push(rel); db.prepare('UPDATE last SET done = ? WHERE session = ?').run(JSON.stringify(done), sid); return { learned: 0, file: rel, mistake: true }; }
     const inFile = new Set(db.prepare('SELECT key FROM nodes WHERE project = ? AND file = ?').all(project, rel).map((r) => r.key));
     const seeds = JSON.parse(row.seeds).filter(([k]) => !inFile.has(k)).slice(0, LEARN_SEEDS);
     const get = db.prepare('SELECT w, n, t FROM learn WHERE ka = ? AND kb = ?'), put = db.prepare('INSERT OR REPLACE INTO learn(ka, kb, w, n, t, project) VALUES(?,?,?,?,?,?)');
@@ -620,6 +694,18 @@ function learnShow(home, limit = 15, now = Date.now()) {
     const name = (l, s, f) => (l && l.startsWith('doc ') ? `${l} > ${s || f}` : `${l} (${f})`);
     return { total: rows.length, lines: rows.slice(0, limit).map((r) => `${r.eff.toFixed(2)} (x${r.n})  ${name(r.la, r.sa, r.fa)}  <->  ${name(r.lb, '', r.fb)}`) };
   } finally { db.close(); }
+}
+
+function listMistakes(home, { project, minN = 1, limit = 50 } = {}) {
+  try {
+    const db = openRw(home);
+    try {
+      const rows = project
+        ? db.prepare('SELECT * FROM mistakes WHERE project = ? AND n >= ? ORDER BY t DESC LIMIT ?').all(project, minN, limit)
+        : db.prepare('SELECT * FROM mistakes WHERE n >= ? ORDER BY t DESC LIMIT ?').all(minN, limit);
+      return rows.map((r) => ({ ...r, targets: JSON.parse(r.targets || '[]'), shown: JSON.parse(r.shown || '[]'), sessions: JSON.parse(r.sessions || '[]') }));
+    } finally { db.close(); }
+  } catch { return []; }
 }
 
 // Forget learned links. With no project: all of them. With a project: only the links whose from-neuron belongs to that doc set. Returns the number of learn rows deleted.
@@ -772,14 +858,44 @@ function seedByMeaning(S) {
   }
 }
 
+// Similar missed prompts add ranking weight and can pass the gate only at high similarity.
+function memorySeeds(S) {
+  const { db, project, opts, home, seeds } = S, M = require('./memory.js');
+  if (!M.enabled(opts) || !opts.pv || isFallback(project)) return;
+  try {
+    const index = M.load(home, project);
+    if (!index || index.dim !== opts.pv.length) return;
+    const matches = [];
+    for (let i = 0; i < index.keys.length; i++) {
+      let cos = 0; const off = i * index.dim;
+      for (let j = 0; j < index.dim; j++) cos += index.vecs[off + j] * opts.pv[j];
+      if (cos >= (opts.memorySim ?? M.MEMORY_SIM)) matches.push({ i, cos });
+    }
+    matches.sort((a, b) => b.cos - a.cos);
+    const ids = new Map(db.prepare('SELECT id, key, kind FROM nodes WHERE project = ?').all(project).map((r) => [r.key, r]));
+    S.memSeed = new Map();
+    for (const match of matches.slice(0, M.MEMORY_K)) {
+      for (const key of index.targets[match.i] || []) {
+        const node = ids.get(key); if (!node) continue;
+        if (match.cos >= M.MEMORY_PASS) S.memPass = true;   // only a target still in the map can pass the gate
+        const weight = (opts.memoryW ?? M.MEMORY_W) * match.cos;
+        const old = seeds.get(node.id) || { kind: node.kind, s: 0 };
+        old.s += weight; seeds.set(node.id, old);
+        S.memSeed.set(node.id, (S.memSeed.get(node.id) || 0) + weight);
+      }
+    }
+  } catch { /* a missing or stale memory index does not stop search */ }
+}
+
 // search() step 3: the gate, act and seedKeys. Returns giveUp() (null) to stop the search.
 function gateAndNormalize(S) {
   const { db, opts, trace, seeds, giveUp } = S;
   if (!seeds.size) return giveUp('no-seeds');
   // the best seed must be clearly matched, or the prompt is not about this system
-  const best = Math.max(0, ...[...seeds.values()].map((o) => o.s));
+  let best = Math.max(0, ...[...seeds].map(([id, o]) => o.s - (S.memSeed?.get(id) || 0)));
   if (trace) { trace.best = best; trace.gate = opts.gate ?? GATE; }
-  if (best < (opts.gate ?? GATE)) return giveUp('below-gate');     // the owner's eval (private, ~160 questions): project questions score 0.55 to over 2, unrelated ones 0 to 0.7; a missing map costs more than an extra one
+  if (best < (opts.gate ?? GATE) && !S.memPass) return giveUp('below-gate');     // memory pass needs a close prompt match
+  if (best < (opts.gate ?? GATE)) best = opts.gate ?? GATE;
   const act = new Map();
   for (const kind of ['doc', 'code']) {
     const t = [...seeds].filter(([, o]) => o.kind === kind).sort((a, b) => b[1].s - a[1].s).slice(0, kind === 'doc' ? SEED_DOCS : SEED_CODE);
@@ -791,6 +907,37 @@ function gateAndNormalize(S) {
   const now = opts.now ?? Date.now(), keyOf = db.prepare('SELECT key FROM nodes WHERE id = ?');
   const seedKeys = [...act].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, a]) => [keyOf.get(id).key, Math.round(a * 100) / 100]);
   S.best = best; S.act = act; S.nSeeds = nSeeds; S.now = now; S.seedKeys = seedKeys;
+}
+
+// Specificity of a question for a project: the sum, over its words, of the positive log-odds that a doc section of the project
+// holds the word, against a section of the general docs. Project words (vessel, ticket) score high; common dev words (master, docker) score low.
+function specificity(words, dfOf, nProject, nGeneral) {
+  let s = 0;
+  for (const w of words) {
+    const [a, b] = dfOf(w);
+    if (!a) continue;
+    const lo = Math.log(((a + 0.5) / nProject) / ((b + 0.5) / nGeneral));
+    if (lo > 0) s += lo;
+  }
+  return s;
+}
+
+// search() step 3b: a weak match made of common dev words is not about this project (2026-11-30 tune half: specificity < 3 and best < 0.9
+// fixed 3 of 9 Makillez leaks inside a Makillez folder and lost 1 of 197 good answers). Off for the general docs, and when they have no map.
+const GENERIC_SPEC = Number(process.env.GABRIEL_GENERIC_SPEC ?? 3), GENERIC_BEST = 0.9;   // GABRIEL_GENERIC_SPEC=0 turns the rule off (eval compare runs)
+function genericGate(S) {
+  const { db, project, opts, qw, N, best, giveUp } = S;
+  if (S.memPass) return; // a close missed prompt already identifies this project
+  if (isFallback(project) || best >= (opts.genericBest ?? GENERIC_BEST)) return;
+  const fb = loadProjects().find((p) => p.fallback);
+  if (!fb) return;
+  const nGeneral = Number((db.prepare("SELECT v FROM meta WHERE project = ? AND k = 'nDoc'").get(fb.name) || {}).v);
+  if (!nGeneral || !N.doc) return;
+  const df = db.prepare("SELECT n FROM df WHERE word = ? AND project = ? AND kind = 'doc'");
+  const words = [...qw].filter(([w, wt]) => wt === 1 && w[0] !== '#').map(([w]) => w);
+  const s = specificity(words, (w) => [(df.get(w, project) || { n: 0 }).n, (df.get(w, fb.name) || { n: 0 }).n], N.doc, nGeneral);
+  if (S.trace) S.trace.spec = s;
+  if (s < (opts.genericSpec ?? GENERIC_SPEC)) return giveUp('generic-words');
 }
 
 // search() step 4: learned links, both directions.
@@ -1005,7 +1152,7 @@ function rankDocRows(S) {
       if (W) {
         const picked = rankDocs(rows, W).map((r) => ({ a: r.z, n: r.n }));
         if (picked.length) S.docs = picked;
-        if (opts.why) S.why = rows.map((r) => ({ r, z: r.f.reduce((s, v, i) => s + v * (W[i] || 0), 0) })).sort((a, b) => b.z - a.z).slice(0, 40).map(({ r }) => ({ file: r.n.file, sec: r.n.section || '' }));
+        if (opts.why) S.why = rows.map((r) => ({ r, z: rowScore(W, r.f) })).sort((a, b) => b.z - a.z).slice(0, 40).map(({ r }) => ({ file: r.n.file, sec: r.n.section || '' }));
       }
     } catch { /* keep the plain ranking */ }
   }
@@ -1126,11 +1273,13 @@ function addExactLines(S) {
 function codePool(S) {
   const { db, project, opts, info } = S;
   const pool = [], seen = new Set();
-  const push = (label, file, a) => { if (pool.length < POOL && !seen.has(label)) { seen.add(label); pool.push({ label, file, a }); } };
-  for (const c of S.code) push(c.n.label, c.n.file, c.a);
+  const push = (label, file, a, source, id) => { if (pool.length < POOL && !seen.has(label)) { seen.add(label); pool.push({ label, file, a, source, id }); } };
+  for (const c of S.code) push(c.n.label, c.n.file, c.a, 'shown', c.n.id);
+  const meanings = new Map();
   if (opts.pv) {
     try {
       const near = vecSims(S).slice();   // a copy: the sort below must not reorder the shared list
+      for (const [label, sim] of near) meanings.set(label, sim);
       near.sort((a, b) => b[1] - a[1]);
       const byLabel = codeByLabel(db);
       let added = 0;
@@ -1138,7 +1287,7 @@ function codePool(S) {
         if (added >= POOL_NEAR || pool.length >= POOL) break;
         if (seen.has(label)) continue;
         const row = byLabel.get(label, project), n = row && info.get(row.id);
-        if (n && n.deg <= SEED_HUB) { push(label, n.file, s); added++; }
+        if (n && n.deg <= SEED_HUB) { push(label, n.file, s, 'meaning', row.id); added++; }
       }
     } catch { /* a map without class-name numbers */ }
   }
@@ -1146,7 +1295,33 @@ function codePool(S) {
     if (pool.length >= POOL) break;
     const n = info.get(id);
     if (!n || n.kind === 'doc' || n.deg > HUB || !n.file || n.label.length < 4 || GENERIC.has(n.label) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n.label)) continue;
-    push(n.label, n.file, a);
+    push(n.label, n.file, a, 'ranked', id);
+  }
+  const ranked = new Map(S.ranked), acts = S.act || new Map(), qwords = new Set(S.qw.keys());
+  const learnedPush = new Map();
+  for (const [id, edges] of (S.learned || new Map())) if (acts.has(id)) for (const [other, w] of edges) learnedPush.set(other, (learnedPush.get(other) || 0) + w);
+  const splitWords = (value) => String(value || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean).map((word) => word.toLowerCase());
+  const overlap = (parts) => parts.length ? parts.filter((word) => qwords.has(word)).length / parts.length : 0;
+  let questions = null;
+  if (opts.pv) try {
+    const index = require('./dq.js').load(S.home, project, 'code');
+    if (index && index.dim === opts.pv.length) {
+      questions = new Map();
+      for (let i = 0; i < index.keys.length; i++) {
+        let sim = 0, offset = i * index.dim;
+        for (let j = 0; j < index.dim; j++) sim += index.vecs[offset + j] * opts.pv[j];
+        questions.set(index.keys[i], Math.max(questions.get(index.keys[i]) || 0, sim));
+      }
+    }
+  } catch { /* no code question index */ }
+  const docText = S.docs.map((d) => d.n.text || d.n.chunk || '');
+  for (const item of pool) {
+    const node = info.get(item.id) || {};
+    const docMatch = docText.some((text) => text.toLowerCase().includes(item.label.toLowerCase())) ? 1 : 0;
+    item.g = [ranked.get(item.id) || 0, item.source === 'shown' ? 1 : 0, item.source === 'meaning' ? 1 : 0,
+      meanings.get(item.label) || 0, overlap(splitWords(item.label)), overlap(splitWords(item.file.replace(/[\\/]/g, '/'))),
+      Math.log(1 + (node.deg || 0)), docMatch, questions ? (questions.get(item.label) || 0) : 0,
+      learnedPush.get(item.id) || 0, 0, 0];
   }
   S.pool = pool;
 }
@@ -1169,7 +1344,9 @@ function search(home, text, opts = {}) {
     const S = { db, project, opts, trace, giveUp, home, text, qw, N, why: null };
     seedByWords(S);
     seedByMeaning(S);
+    memorySeeds(S); // missed prompts add candidates before the usual gate
     if (gateAndNormalize(S) !== undefined) return null;   // giveUp() returns null: the search stops here
+    if (genericGate(S) !== undefined) return null;
     seedCodeByMeaning(S);
     loadLearned(S);
     spread(S);
@@ -1184,7 +1361,7 @@ function search(home, text, opts = {}) {
     // --why only: the candidate sections in rank order (the ranked list when no rank file is used)
     const cands = opts.why ? (why || ranked.filter(([id]) => info.get(id)?.kind === 'doc').slice(0, 40).map(([id]) => ({ file: info.get(id).file, sec: info.get(id).section || '' }))) : undefined;
     if (trace) trace.reason = 'shown';
-    return { project, docs, code, commit: meta.commit, built: Number(meta.built), seeds: nSeeds, best, seedKeys, learned: learned.size, feat, cands, pool: opts.pool ? pool : undefined };
+    return { project, docs, code, commit: meta.commit, built: Number(meta.built), seeds: nSeeds, best, seedKeys, learned: learned.size, feat, cands, pool: opts.pool ? pool : undefined, memoryPass: !!S.memPass }; // expose memory gate for multi-project routing
   } catch (e) { debug('search', e); return giveUp('error'); } finally { try { db.close(); } catch { /* already closed */ } }
 }
 
@@ -1204,6 +1381,10 @@ function namedProjects(projects, lc) {
   const hits = projects.map((p) => ({ p, a: (p.aliases || []).map((a) => a.toLowerCase()).filter((a) => new RegExp('\\b' + esc(a) + '\\b').test(lc)) })).filter((x) => x.a.length);
   return hits.filter((x) => !x.a.every((a) => hits.some((y) => y !== x && y.a.some((b) => b.length > a.length && b.includes(a))))).map((x) => x.p.name);
 }
+// True when the working folder names the project (its name or a cwdHints entry). The router gives such a project a bonus.
+const inCwd = (p, cwd) => [p.name, ...(p.cwdHints || [])].some((h) => cwd.includes(h.toLowerCase()));
+// The project whose folder the prompt came from, or null. remember() stores a no-map prompt only for such a project.
+function cwdProject(cwd) { const lc = String(cwd || '').toLowerCase(); const p = lc && loadProjects().find((x) => !x.fallback && inCwd(x, lc)); return p ? p.name : null; }
 function searchAll(home, text, opts = {}) {
   const lc = String(text || '').toLowerCase(), cwd = String(opts.cwd || '').toLowerCase();
   const outTrace = opts.trace && typeof opts.trace === 'object' ? opts.trace : null, record = (name, t) => { if (outTrace) (outTrace.sets ||= {})[name] = { reason: t.reason, best: t.best || 0, gate: t.gate ?? GATE }; };   // opts.trace: per doc set, why it gave no map (search() fills a fresh object for each set)
@@ -1217,13 +1398,13 @@ function searchAll(home, text, opts = {}) {
   for (const p of main) {   // file order; a tie keeps the earlier project
     const tr = outTrace ? {} : undefined, r = search(home, text, { ...opts, project: p.name, learn: p.learn ? opts.learn : false, trace: tr });
     if (tr) record(p.name, tr);
-    if (r) hits.push({ r, score: r.best + p.prior + (named.includes(p.name) ? ROUTE_NAMED : 0) + ([p.name, ...(p.cwdHints || [])].some((h) => cwd.includes(h.toLowerCase())) ? 0.3 : 0) });
+    if (r) hits.push({ r, score: r.best + p.prior + (named.includes(p.name) ? ROUTE_NAMED : 0) + (inCwd(p, cwd) ? 0.3 : 0) });
   }
   hits.sort((a, b) => b.score - a.score);
   // Session gate: off-topic prompts (job tips, questions about this brain) scored 0.68-1.40 here while real unnamed questions have a median of 1.68
   // (2026-11-09 measurement). So a weak, unnamed match outside the repo folder shows a map only when this session already had one for that project.
   // Opt-in per project (projects.json "sessionGate": true). Off by default.
-  const gated = (h) => (getProject(h.r.project) || {}).sessionGate && !named.includes(h.r.project) && !cwd.includes(h.r.project) && h.r.best < (opts.strong ?? SESSION_STRONG) && !hadMap(home, opts.session, h.r.project, opts);   // is this set cut by the session gate?
+  const gated = (h) => !h.r.memoryPass && (getProject(h.r.project) || {}).sessionGate && !named.includes(h.r.project) && !cwd.includes(h.r.project) && h.r.best < (opts.strong ?? SESSION_STRONG) && !hadMap(home, opts.session, h.r.project, opts);   // a memory pass is strong enough for session routing
   if (pins.length >= 2) { while (hits[0] && gated(hits[0])) { if (outTrace) { outTrace.sessionGate = true; outTrace.gated ??= hits[0].r.project; } hits.shift(); } }   // 2+ pins: drop each gated set from the top, the other pinned sets still show
   else if (pins.length !== 1 && hits[0] && gated(hits[0])) { if (outTrace) { outTrace.sessionGate = true; outTrace.gated ??= hits[0].r.project; } hits.length = 0; }   // one pin: the user chose this set, so the gate does not hide it
   const top = hits[0], also = [];
@@ -1253,6 +1434,7 @@ const where = (n, file, withLine) => n.exact === true ? `${file}:${n.loc.replace
     : `${file}${withLine && n.loc ? ':' + n.loc.replace(/^L/, '') : ''}`;
 function format(res, lim = {}) {   // lim: a shorter block (max characters, number of docs and code lines) for a second project
   if (!res) return '';
+  const printed = [];
   const pj = res.project || defaultProject(), P = getProject(pj) || {}, pn = P.label || pj;
   let out = P.fallback
     ? `${pn} (general programming and architecture, from public docs; built ${new Date(res.built).toISOString().slice(0, 10)}; background reading, not a rule of this repo):\n`
@@ -1263,16 +1445,18 @@ function format(res, lim = {}) {   // lim: a shorter block (max characters, numb
   const add = (s) => { if (out.length - nbUsed + s.length + 1 <= (lim.max ?? MAX_CHARS) - keep) out += s + '\n'; };
   let nbUsed = 0;   // neighbor lines have their own budget, so they never push a code hit out
   const addNb = (s) => { if (nbUsed + s.length + 1 <= NB_CHARS) { out += s + '\n'; nbUsed += s.length + 1; } };
-  for (const d of res.docs.slice(0, lim.docs ?? 99)) add(`- doc ${d.n.file.replace(/^technical-docs\//, '')}${d.n.loc ? ':' + d.n.loc.replace(/^L/, '') : ''} > ${d.n.section || '(top)'}: ${d.n.text.length > DOC_CHARS ? d.n.text.slice(0, DOC_CHARS) + '...' : d.n.text}`);
+  for (const d of res.docs.slice(0, lim.docs ?? 99)) { const before = out.length; add(`- doc ${d.n.file.replace(/^technical-docs\//, '')}${d.n.loc ? ':' + d.n.loc.replace(/^L/, '') : ''} > ${d.n.section || '(top)'}: ${d.n.text.length > DOC_CHARS ? d.n.text.slice(0, DOC_CHARS) + '...' : d.n.text}`); if (out.length !== before) printed.push(d.n.file); }
   keep = 0;
   for (const c of codes) {
     const before = out.length;
     add(codeLine(c));
     if (out.length === before) continue;   // the code line did not fit: show no orphan neighbor lines
+    printed.push(c.n.file);
     if (!lim.max) for (const x of c.nb || []) addNb(`    ↔ ${x.label} (${where(x, x.file || 'external', false)}) ${x.w >= 1 ? 'calls/implements' : x.w >= 0.7 ? 'method' : 'defines/related'}`);
   }
-  if (!lim.max) for (const a of res.also || []) out += format(a, { max: ALSO_CHARS, docs: 2, code: 2 });   // a second project: short
+  if (!lim.max) for (const a of res.also || []) { out += format(a, { max: ALSO_CHARS, docs: 2, code: 2 }); printed.push(...(a.printed || [])); }
+  res.printed = [...new Set(printed)];
   return out;
 }
 
-module.exports = { defaultProject, projectNames, dbFile, docsRoot, graphPathOf, build, stale, hasMap, search, searchAll, namedProjects,format, chunkDoc, listDocs, rankDocs, remember, touched, learnShow, learnReset, status, codeFiles, pairHandlers, codeText, richText, commentOf, codeLabels, resetCodeDesc };
+module.exports = { CODE_NAMES, NAMES, NN_GAP, rowScore, loadRankFile, codeRankFile, cwdProject, specificity, defaultProject, projectNames, dbFile, docsRoot, graphPathOf, build, stale, hasMap, search, searchAll, namedProjects,format, chunkDoc, listDocs, rankDocs, remember, touched, recordMistake, listMistakes, learnShow, learnReset, status, codeFiles, pairHandlers, codeText, richText, commentOf, codeLabels, resetCodeDesc };

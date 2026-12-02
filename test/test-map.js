@@ -666,6 +666,85 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       assert.strictEqual(await brain.mapFor(home, text, null, Date.now(), '', cwd, broken), plain, 'a scorer error keeps the same text');
     }
 
+    // ---- mistake log (plan 2026-12-01, Task 1) ----
+    {
+      const T = T0 + 7 * 86400000;
+      const r = mk.search(home, Q, { now: T, learn: false });   // learn: false — the links learned above must not print the chosen file
+      mk.format(r);
+      // a code file of alpha that this map did not print (InvoiceWriter left the map in the rebuild above)
+      const mRow = (() => { const d = new (require('node:sqlite').DatabaseSync)(mk.dbFile(home), { readOnly: true }); try { return d.prepare("SELECT file FROM nodes WHERE project = 'alpha' AND kind = 'code' AND file IS NOT NULL AND length(label) >= 4 ORDER BY (label = 'ExtraThing') DESC, id").all().find((x) => !r.printed.includes(x.file)); } finally { d.close(); } })();
+      assert.ok(mRow, 'the fixture has a code file that this map did not print');
+      const mFile = 'C:\\work\\Alpha\\src\\' + mRow.file.replace(/\//g, '\\'), mBase = path.basename(mRow.file).replace(/\.[^.]+$/, ''), mRx = new RegExp(mBase);
+      assert.ok(Array.isArray(r.printed) && r.printed.length > 0, 'format records printed paths');
+      assert.ok(r.printed.every((f) => [...r.docs, ...r.code].some((x) => x.n.file === f)), 'printed paths belong to rows');
+
+      const cut = { ...r, docs: Array.from({ length: 30 }, (_, i) => ({ n: { file: 'cut-' + i + '.md', loc: 'L1', section: 'S', text: 'x'.repeat(400) } })), code: [] };
+      mk.format(cut);
+      assert.ok(cut.printed.length < 30 && !cut.printed.includes('cut-29.md'), 'rows cut by the text budget are not printed');
+
+      const mistakeRows = () => mk.listMistakes(home, { project: 'alpha' }).filter((x) => mRx.test(x.file));
+      assert.strictEqual(mk.remember(home, 'm1', r, T, { prompt: Q, printed: r.printed }), true);
+      mk.touched(home, 'm1', mFile, { now: T });
+      let rows = mistakeRows();
+      assert.strictEqual(rows.length, 1);
+      assert.strictEqual(rows[0].n, 1);
+      assert.strictEqual(rows[0].kind, 'code');
+      assert.ok(rows[0].targets.length > 0 && rows[0].targets.every((k) => /^c\|/.test(k)), 'targets are code node keys of the file');
+
+      mk.remember(home, 'm2', r, T, { prompt: Q, printed: r.printed });
+      mk.touched(home, 'm2', mFile, { now: T });
+      rows = mistakeRows();
+      assert.strictEqual(rows[0].n, 2);
+      assert.ok(rows[0].sessions.includes('m1') && rows[0].sessions.includes('m2'));
+
+      mk.remember(home, 'm1', r, T, { prompt: Q, printed: r.printed });
+      mk.touched(home, 'm1', mFile, { now: T });
+      assert.strictEqual(mistakeRows()[0].n, 2, 'a session counts once');
+
+      const c = r.code[0], count = mk.listMistakes(home, { project: 'alpha' }).length;
+      mk.remember(home, 'm6', r, T, { prompt: Q, printed: r.printed });
+      mk.touched(home, 'm6', 'C:\\work\\Alpha\\src\\' + c.n.file.replace(/\//g, '\\'), { now: T });
+      assert.strictEqual(mk.listMistakes(home, { project: 'alpha' }).length, count, 'a printed code file is not a mistake');
+
+      mk.remember(home, 'm7', r, T + 1, { prompt: Q, printed: r.printed });
+      mk.touched(home, '*', mFile, { now: T + 1 });
+      rows = mk.listMistakes(home, { project: 'alpha', limit: 500 });
+      assert.ok(rows.every((x) => !x.sessions.includes('*')));
+      assert.ok(mistakeRows()[0].sessions.includes('m7'));
+
+      assert.strictEqual(mk.remember(home, 'm8x', null, T, { prompt: 'zz unrelated words qq', printed: [] }), false, 'a no-map prompt outside every project folder is not stored');
+      assert.strictEqual(mk.cwdProject('C:\\repos\\Alpha\\src'), 'alpha', 'cwdHints name the project of a folder');
+      assert.strictEqual(mk.cwdProject('C:\\elsewhere'), null);
+      assert.strictEqual(mk.remember(home, 'm8', null, T, { prompt: 'zz unrelated words qq', printed: [], project: 'alpha' }), true);
+      const unknownBefore = mk.listMistakes(home, { project: 'alpha', limit: 500 }).filter((x) => x.kind === 'unknown').length;
+      mk.touched(home, 'm8', 'C:\\work\\Alpha\\src\\Services\\Nope\\Missing.cs', { now: T });
+      assert.strictEqual(mk.listMistakes(home, { project: 'alpha', limit: 500 }).filter((x) => x.kind === 'unknown').length, unknownBefore, 'a no-map row never records a file outside the map');
+      const t8 = mk.touched(home, 'm8', mFile, { now: T });
+      assert.ok(!(t8.learned > 0));
+      assert.ok(mk.listMistakes(home, { project: 'alpha' }).some((x) => x.prompt === 'zz unrelated words qq' && mRx.test(x.file)));
+
+      const secret = 'abcd1234efgh5678ijkl';
+      mk.remember(home, 'm9', r, T, { prompt: 'fix the order handler, api_key=' + secret, printed: r.printed });
+      mk.touched(home, 'm9', mFile, { now: T });
+      const redacted = mistakeRows().find((x) => x.sessions.includes('m9'));
+      assert.ok(redacted.prompt.includes('[hidden]') && !redacted.prompt.includes(secret));
+
+      assert.strictEqual(mk.remember(home, 'm10', { ...r, project: 'ref' }, T, { prompt: Q, printed: [] }), false);
+
+      const db = new (require('node:sqlite').DatabaseSync)(mk.dbFile(home));
+      try {
+        for (const sql of ['DROP TABLE IF EXISTS mistakes', 'ALTER TABLE last DROP COLUMN prompt', 'ALTER TABLE last DROP COLUMN printed']) {
+          try { db.exec(sql); } catch { /* older SQLite or schema */ }
+        }
+      } finally { db.close(); }
+      const learnCount = () => { const d = new (require('node:sqlite').DatabaseSync)(mk.dbFile(home)); try { return d.prepare('SELECT count(*) AS n FROM learn').get().n; } finally { d.close(); } };
+      const priorLearnCount = learnCount();
+      mk.remember(home, 'm11', r, T, { prompt: Q, printed: r.printed });
+      mk.touched(home, 'm11', mFile, { now: T });
+      assert.ok(mk.listMistakes(home, { project: 'alpha' }).some((x) => x.sessions.includes('m11') && mRx.test(x.file)));
+      assert.ok(learnCount() >= priorLearnCount, 'lazy migration keeps learned rows');
+    }
+
     // a broken map file never throws
     fs.writeFileSync(mk.dbFile(home), 'not a database');
     assert.strictEqual(mk.search(home, 'how does the order handler save an order'), null, 'a broken file must give null');
