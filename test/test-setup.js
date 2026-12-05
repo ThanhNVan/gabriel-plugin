@@ -1,8 +1,12 @@
 // Tests for src/setup.js. Every run uses a temp data folder and a temp rules home; the model is never downloaded.
-const assert = require('node:assert'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
-const { spawnSync } = require('child_process');
+import assert from 'node:assert';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const SETUP = path.join(ROOT, 'src', 'setup.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-test-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));

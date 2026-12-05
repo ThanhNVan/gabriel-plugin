@@ -1,12 +1,13 @@
 // Offline A/B experiment. No hook settings or active model files are changed.
 // node eval-rerank.js [--set dev] [--cases file.json] [--json result.json] [--download]
-const fs = require('node:fs');
-const path = require('node:path');
-const mk = require('../src/map/mk');
-const { homeDir } = require('../src/core/rules');
-const paths = require('../src/core/paths');
-const { getEmbedder } = require('../src/core/embed');
-const { judge, judgeRendered } = require('../eval/eval-map.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import * as mk from '../src/map/mk.ts';
+import { homeDir } from '../src/core/rules.ts';
+import * as paths from '../src/core/paths.ts';
+import { getEmbedder } from '../src/core/embed.ts';
+import { judge, judgeRendered } from '../eval/eval-map.js';
 const argv = process.argv.slice(2);
 const opt = (name) => argv.includes(name) ? argv[argv.indexOf(name) + 1] : null;
 
@@ -33,7 +34,6 @@ async function main() {
     }
     return out;
   };
-  const assert = require('node:assert/strict');
   const probe = await score('How many people live in Berlin?', ['Berlin has a population of 3,520,031 registered inhabitants.', 'New York City is famous for its museums.']);
   assert.ok(probe[0] > probe[1], 'the model must rank the relevant passage higher');
   console.log(`model ready in ${loadMs} ms; relevance self-check passed`);

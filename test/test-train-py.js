@@ -1,12 +1,11 @@
-'use strict';
 // Runs the Python self-test of src/tune/hard_negs.py (hard negative mining, no model). Needs the tune venv (private-data/tune-venv).
 // Without the venv this test prints a skip line and exits 0.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const PY = process.platform === 'win32'
   ? path.join(ROOT, 'private-data', 'tune-venv', 'Scripts', 'python.exe')
   : path.join(ROOT, 'private-data', 'tune-venv', 'bin', 'python');

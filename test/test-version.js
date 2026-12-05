@@ -1,10 +1,9 @@
-'use strict';
 // Release check: package.json and the plugin manifest share one version, and CHANGELOG.md has a heading for it.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const pkg = read('package.json'), plugin = read('.claude-plugin/plugin.json'), market = read('.claude-plugin/marketplace.json');
 

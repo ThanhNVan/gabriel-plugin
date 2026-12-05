@@ -1,9 +1,8 @@
-'use strict';
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawn } = require('child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-lock-test-'));
 const home = path.join(tmp, 'home'), root = path.join(tmp, 'docs');
@@ -19,7 +18,7 @@ fs.writeFileSync(path.join(root, 'technical-docs', 'for-dev', '01-orders.md'),
   '# Orders\n\n## Order handler\n\nThe order handler saves an order for billing.\n');
 fs.writeFileSync(path.join(root, 'technical-docs', 'for-dev', '02-filler.md'),
   '# Filler\n\n' + Array.from({ length: 120 }, (_, i) => `Filler note ${i} about subject${i} and gadget${i}.\n`).join('\n'));
-const mk = require('../src/map/mk.js');
+const mk = await import('../src/map/mk.ts');
 
 function lock(ms) {
   const script = "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('BEGIN EXCLUSIVE'); console.log('LOCKED'); setTimeout(() => { db.exec('COMMIT'); db.close(); }, Number(process.argv[2]));";
@@ -59,7 +58,7 @@ function write(ms) {
 (async () => {
   try {
     await mk.build(home, { root, noEmbed: true });
-    const { DatabaseSync } = require('node:sqlite');
+    const { DatabaseSync } = await import('node:sqlite');
     const probe = new DatabaseSync(mk.dbFile(home), { readOnly: true });
     assert.strictEqual(probe.prepare('PRAGMA journal_mode').get().journal_mode, 'wal', 'the built map must be WAL');
     // loadLearned() joins learn to nodes by key: without this index each prompt scans every node (21 s on a 215k-node map)

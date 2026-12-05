@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/brain.js\" hook",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/brain.ts\" hook",
             "timeout": 60
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/brain.js\" touched",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/brain.ts\" touched",
             "timeout": 5
           }
         ]

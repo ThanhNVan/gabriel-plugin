@@ -1,10 +1,14 @@
 // Edge cases for the plugin-cache check (paths.insidePluginCache, setup.js pluginPathRefusal) and brain.js isRepoCodeFile.
 // Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
 // A block that fails prints "FAILS: <block>: <actual vs expected>" and the others still run. Any failure: exit 1.
-const assert = require('node:assert'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync, execFileSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-cache-test-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -23,7 +27,7 @@ const writeFiles = (dir, files) => {
   for (const [rel, body] of Object.entries(files)) { const p = path.join(dir, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); }
   return dir;
 };
-const git = (cwd, ...args) => require('node:child_process').execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8' });
+const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8' });
 
 // fixtures (same shape as test-add-docs.js)
 const bikes = '# Bikes\n\n## Fix a flat tire\n\nRemove the wheel, find the hole, patch the inner tube, pump it up.\n';
@@ -48,8 +52,8 @@ const block = (name, fn) => {
 const outside = (out, msg) => assert.ok(out.includes(msg), `expected "${msg}" in output: ${out.slice(0, 400)}`);
 
 // 1: insidePluginCache true
+const { insidePluginCache } = await import('../src/core/paths.ts');
 block('1 insidePluginCache true cases', () => {
-  const { insidePluginCache } = require('../src/core/paths.js');
   const base = path.join(tmp, '.claude', 'plugins', 'cache', 'x');
   assert.strictEqual(insidePluginCache(base + path.sep), true, 'trailing slash');
   const rel = path.relative(process.cwd(), base);
@@ -67,7 +71,6 @@ block('1 insidePluginCache true cases', () => {
 
 // 2: insidePluginCache false cases
 block('2 insidePluginCache false cases', () => {
-  const { insidePluginCache } = require('../src/core/paths.js');
   assert.strictEqual(insidePluginCache(path.join(tmp, '.claude', 'plugins')), false, '.claude/plugins itself');
   assert.strictEqual(insidePluginCache(path.join(tmp, '.claude', 'plugins', 'cache-old', 'x')), false, 'cache-old');
   assert.strictEqual(insidePluginCache(path.join(tmp, 'claude', 'plugins', 'cache', 'x')), false, 'no dot before claude');

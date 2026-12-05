@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { judge, rowExtra, noiseOf, whyOf } from '../eval/eval-map.js';
+
+const res = {
+  docs: [
+    { n: { file: 'W01-a.md', section: 'First > Detail' } },
+    { n: { file: 'W07-b.md' } },
+    { n: { file: 'X.md', section: 'Other' } },
+  ],
+  cands: Array.from({ length: 12 }, (_, i) => ({ file: `file-${i}`, sec: i ? `section-${i}` : '' })),
+  code: [{ n: { label: 'Example.method()' } }],
+};
+const extra = rowExtra({ q: 'A question' }, res);
+assert.equal(extra.q, 'A question');
+assert.deepEqual(extra.shown, [
+  { file: 'W01-a.md', section: 'First > Detail', rank: 1 },
+  { file: 'W07-b.md', section: '', rank: 2 },
+  { file: 'X.md', section: 'Other', rank: 3 },
+]);
+assert.deepEqual(extra.cands, res.cands.slice(0, 10).map((x) => ({ file: x.file, section: x.sec })));
+assert.deepEqual(extra.codeShown, ['Example.method()']);
+assert.deepEqual(rowExtra({ q: 'Empty' }, null), { q: 'Empty', shown: [], cands: [], codeShown: [] });
+assert.equal(noiseOf({ doc: 'W0[1-3]' }, res), 2);
+assert.equal(noiseOf({ none: true, doc: 'W01' }, res), null);
+assert.equal(noiseOf({}, res), null);
+
+const ranked = { docs: [...res.docs, { n: { file: 'other.md', section: '' } }, { n: { file: 'target.md', section: 'Right section' } }], code: [] };
+assert.equal(judge({ doc: 'target', sec: 'Right section' }, ranked), 'OK');
+assert.equal(judge({ doc: 'target', sec: 'Wrong section' }, ranked), 'DOC');
+// notProject: only that project's block is a leak; other maps are allowed.
+const notMk = { none: true, notProject: 'makillez' };
+assert.equal(judge(notMk, null), 'OK');
+assert.equal(judge(notMk, { project: 'tech', docs: [], code: [] }), 'OK');
+assert.equal(judge(notMk, { project: 'makillez', docs: [], code: [] }), 'LEAK');
+assert.equal(judge(notMk, { project: 'tech', docs: [], code: [], also: [{ project: 'makillez' }] }), 'LEAK');
+assert.equal(judge({ none: true }, { project: 'tech', docs: [], code: [] }), 'LEAK');
+
+assert.equal(typeof whyOf, 'function');
+assert.equal(whyOf({ code: '^Foo$' }, { docs: [], code: [{ n: { label: 'Bar' } }], pool: [{ label: 'Bar' }, { label: 'Foo' }] }), 'code-rank');
+assert.equal(whyOf({ code: '^Foo$' }, { docs: [], code: [], pool: [{ label: 'Bar' }] }), 'code-not-in-pool');
+assert.equal(whyOf({ code: '^Foo$' }, null), 'code-not-in-pool');
+assert.equal(whyOf({ doc: 'W01', code: '^Foo$' }, { docs: [{ n: { file: 'W01-a.md', section: 'S' } }], code: [], cands: [], pool: [{ label: 'Foo' }] }), 'code-only-miss');
+assert.equal(whyOf({ doc: 'Z9' }, { docs: [], code: [], cands: [] }), 'wrong-doc');
+
+console.log('ALL PASSED');

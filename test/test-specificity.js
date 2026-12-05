@@ -1,6 +1,5 @@
-'use strict';
-const assert = require('node:assert/strict');
-const { specificity } = require('../src/map/mk.js');
+import assert from 'node:assert/strict';
+import { specificity } from '../src/map/mk.ts';
 // df per word: [project sections, general sections]; project has 100 sections, general 10000.
 const df = { vessel: [20, 1], master: [5, 2000], none: [0, 50] };
 const of = (w) => df[w] || [0, 0];

@@ -12,7 +12,7 @@
 //   node eval/eval-map.js --project <name>      one project (default: the default project). Cases: <private>/<name>/eval-cases.json
 //   node eval/eval-map.js --all                 every project that has an eval-cases.json, one block each
 //   node eval/eval-map.js --route --cwd <dir>   route as if the prompt came from that working folder (cwdHints); a case can set its own "cwd"
-//   node eval/eval-map.js --rank <rank.json>    test these doc ranking weights (from train-rank.js) instead of the project's rank file
+//   node eval/eval-map.js --rank <rank.json>    test these doc ranking weights (from train-rank.ts) instead of the project's rank file
 //   node eval/eval-map.js --code-rank <file>    use this code rank file for this eval run
 //   node eval/eval-map.js --why                 for each DOC or FAIL: its miss class (section-rank, not-in-pool, wrong-doc, code-only-miss, code-rank, code-not-in-pool), then the counts
 //   node eval/eval-map.js --chain 4,5,3         try the "two links away" step as seeds,max,stem (e.g. 4,5,3); default: the project's chain setting in projects.js
@@ -28,14 +28,15 @@
 // in the set's repo folder (projects.json repo). No repo folder: not exact. Prints "exact: k/n" when a case has fn.
 // Results: OK = right doc and section (or right code); DOC = right doc, wrong section; FAIL = nothing right; LEAK = an unrelated question got a map.
 // Learned links are ignored here, so the numbers do not depend on how you worked.
-const fs = require('fs');
-const path = require('path');
-const { homeDir } = require('../src/core/rules.js');
-const paths = require('../src/core/paths.js');
-const mk = require('../src/map/mk.js');
-const { getEmbedder } = require('../src/core/embed.js');
-const { defLine } = require('../src/map/repo.js');
-const { loadCases } = require('./cases.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import { homeDir } from '../src/core/rules.ts';
+import * as paths from '../src/core/paths.ts';
+import * as mk from '../src/map/mk.ts';
+import { getEmbedder } from '../src/core/embed.ts';
+import { defLine } from '../src/map/repo.ts';
+import { getProject } from '../src/core/projects.ts';
+import { loadCases } from './cases.js';
 
 const argv = process.argv.slice(2), flag = (n) => argv.includes(n), opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const codeOpt = { ...(opt('--code-k') ? { codeK: Number(opt('--code-k')) } : {}), ...(opt('--code-gap') ? { codeGap: Number(opt('--code-gap')) } : {}), ...(opt('--code-sim') ? { codeSim: Number(opt('--code-sim')) } : {}),
@@ -92,7 +93,7 @@ function whyOf(c, res) {
 // fn cases: exact when a code line for fn (in the file regex) prints the line where fn is defined on disk now in the set's repo folder. Returns { ok, why } or null.
 function exactOf(c, res, project) {
   if (!c.fn) return null;
-  const P = require('../src/core/projects.js').getProject(project) || {};
+  const P = getProject(project) || {};
   if (!P.repo) return { ok: false, why: 'no repo folder for this set (add-docs --repo)' };
   if (!res) return { ok: false, why: 'no map' };
   const nm = new RegExp(`^\\.?${c.fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\(\\))?$`);
@@ -112,7 +113,7 @@ function exactOf(c, res, project) {
 
 function judgeRendered(c, res, root = res) {
   if (!res) return judge(c, res);
-  const project = res.project || mk.defaultProject(), P = require('../src/core/projects.js').getProject(project) || {};
+  const project = res.project || mk.defaultProject(), P = getProject(project) || {};
   const heading = (P.label || project) + (P.fallback ? ' (' : ' map (');
   const lines = [];
   let own = false;
@@ -158,7 +159,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt, rr, scorer) {
   const strict = (r) => r.status === 'OK', lenient = (r) => r.status === 'OK' || r.status === 'DOC';
   const lines = [];
   const out = (s = '') => { lines.push(s); console.log(s); };
-  const L = (require('../src/core/projects.js').getProject(DEFAULT) || {}).label || DEFAULT;   // the project's own label, e.g. "Notes"
+  const L = (getProject(DEFAULT) || {}).label || DEFAULT;   // the project's own label, e.g. "Notes"
   out(`${L} map eval: ${rows.length} questions (${pos.length} ${L}, ${neg.length} unrelated), ${embed ? 'with' : 'without'} meaning, learned links ignored`);
   out(`  ${(L + ' questions').padEnd(20)} strict ${rate(pos, strict)}   right doc or code ${rate(pos, lenient)}`);
   const noiseRows = pos.filter((r) => r.status === 'OK' && r.noise !== null);   // this project's positive rows only, like the strict line
@@ -223,7 +224,7 @@ async function evalProject(DEFAULT, casesFile, embed, rankOpt, rr, scorer) {
 }
 
 async function main() {
-  const rr = flag('--rerank') ? require('../src/learn/rerank.js') : null;
+  const rr = flag('--rerank') ? await import('../src/learn/rerank.ts') : null;
   const scorer = rr ? await rr.getReranker() : null;
   if (rr) console.log(scorer ? 'rerank: on' : 'rerank: model not available, results are without rerank');
   const rankFile = opt('--rank'), rankOpt = rankFile ? { rankW: mk.loadRankFile(rankFile, 'doc') } : {};   // no --rank: each project uses its own rank file
@@ -242,5 +243,5 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-module.exports = { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, SETS };
-if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });
+export { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, SETS };
+if (import.meta.main) main().catch((e) => { console.error(e); process.exitCode = 1; });

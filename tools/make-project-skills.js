@@ -1,9 +1,8 @@
-'use strict';
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const paths = require('../src/core/paths.js');
-const manifest = require('../src/core/manifest.js');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as paths from '../src/core/paths.ts';
+import * as manifest from '../src/core/manifest.ts';
 // Parse the command line into flags and positional arguments.
 function parse(argv) {
   const opts = { positional: [], force: false, dryRun: false };
@@ -72,5 +71,5 @@ function main(argv) {
     console.log(`skills: ${skills.length} written`); return 0;
   } catch (error) { console.error(error.message); return 1; }
 }
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { main };
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+export { main };

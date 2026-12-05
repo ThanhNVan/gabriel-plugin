@@ -1,11 +1,10 @@
-'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { assignHalf, splitCases } = require('../eval/split-halves.js');
-const script = path.resolve(__dirname, '../eval/split-halves.js');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { assignHalf, splitCases } from '../eval/split-halves.js';
+const script = path.resolve(import.meta.dirname, '../eval/split-halves.js');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'split halves '));
 
 try {

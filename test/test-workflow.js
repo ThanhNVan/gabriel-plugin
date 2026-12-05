@@ -1,13 +1,15 @@
-'use strict';
 // End-to-end test of a new user's full journey: setup, add a doc folder, the prompt hook for Claude and Codex,
 // the generic `context` command, updating the maps, the eval loop, and the Codex hook file.
 // Every child process runs in a temp HOME with its own data folder. The real ~/.claude and ~/.codex are never touched.
-const assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { spawnSync, execFileSync } = require('node:child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync, execFileSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
-const RETRAIN = path.join(ROOT, 'src', 'learn', 'retrain.js'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.js');
+const RETRAIN = path.join(ROOT, 'src', 'learn', 'retrain.ts'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.js');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gabriel-workflow-'));
 const HOME = path.join(TMP, 'home');
@@ -180,13 +182,13 @@ try {
     assert.ok(fs.existsSync(file), 'hooks.json not written');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
     const cmds = (ev) => ((cfg.hooks && cfg.hooks[ev]) || []).flatMap((g) => g.hooks.map((h) => h.command));
-    assert.ok(cmds('UserPromptSubmit').some((c) => /brain\.js" hook --host codex/.test(c)), JSON.stringify(cfg));
-    assert.ok(cmds('PostToolUse').some((c) => /brain\.js" touched --host codex/.test(c)), JSON.stringify(cfg));
+    assert.ok(cmds('UserPromptSubmit').some((c) => /brain\.ts" hook --host codex/.test(c)), JSON.stringify(cfg));
+    assert.ok(cmds('PostToolUse').some((c) => /brain\.ts" touched --host codex/.test(c)), JSON.stringify(cfg));
     const backups = fs.readdirSync(CODEX_HOME).filter((f) => f.includes('gabriel-backup'));
     assert.deepStrictEqual(backups, [], 'no backup expected when no file existed before');
     const rm = node(SETUP, ['--remove-host', 'codex', '--apply']);
     assert.strictEqual(rm.status, 0, show(rm));
-    assert.ok(!fs.readFileSync(file, 'utf8').includes('brain.js'), 'gabriel entries still in hooks.json');
+    assert.ok(!/brain\.(js|ts)/.test(fs.readFileSync(file, 'utf8')), 'gabriel entries still in hooks.json');
   });
 
   // 12
@@ -250,7 +252,7 @@ try {
   });
 
   // 13
-  // Several pins (src/cli/pin.js, plan Task 3). notes2 is a copy of notes with its own bikes.md text, so both sets answer PROMPT.
+  // Several pins (src/cli/pin.ts, plan Task 3). notes2 is a copy of notes with its own bikes.md text, so both sets answer PROMPT.
   // (Identical text would be dropped by dedupe: the second block would vanish.) Runs after step 12.
   step('several pins: list, +add, dedupe, limit, unknown name, real question, both maps shown', () => {
     const NOTES2 = path.join(TMP, 'notes2');

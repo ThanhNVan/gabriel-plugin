@@ -3,12 +3,12 @@
 // It builds a map in %TEMP%\mk-model-<name> with that model, runs the written-down questions (eval-mk-cases.json)
 // for several similarity floors, and prints strict pass rates per set. Pick the floor on `dev` only.
 // Gate = floor + 0.1 and span = 0.35, the same shape as the live calibration (mk.js SIM_FLOOR/SIM_GATE/SIM_SPAN).
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const mk = require('../src/map/mk.js');
-const { dataDir } = require('../src/core/rules.js');
-const paths = require('../src/core/paths.js');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as mk from '../src/map/mk.ts';
+import { dataDir } from '../src/core/rules.ts';
+import * as paths from '../src/core/paths.ts';
 
 const Q_BGE = 'Represent this sentence for searching relevant passages: ';
 const MODELS = {

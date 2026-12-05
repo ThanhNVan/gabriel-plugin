@@ -1,6 +1,9 @@
 // Tests for the suggested cases: a section is new only when no reviewed or suggested case covers it (same rule as the eval).
 // Temp GABRIEL_DATA with one doc set. The real data folder is never read.
-const assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suggest-test-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -14,7 +17,7 @@ fs.writeFileSync(path.join(docs, 'bikes.md'), '# Bikes\n\n## Fix a flat tire\n\n
 fs.writeFileSync(path.join(docs, 'cooking.md'), '# Cooking\n\n## Boil pasta\n\nBring a big pot of salted water to a boil.\n');
 fs.writeFileSync(path.join(data, 'projects.json'), JSON.stringify({ version: 1, projects: [{ name: 'notes', root: 'docs/notes' }] }));
 
-const { covered, newSuggestions, sectionCases } = require('../eval/suggest-cases.js');
+const { covered, newSuggestions, sectionCases } = await import('../eval/suggest-cases.js');
 
 // 1: covered() follows the eval rule
 const cand = { file: 'bikes.md', section: 'Fix a flat tire' };

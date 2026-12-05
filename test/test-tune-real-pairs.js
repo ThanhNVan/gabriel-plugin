@@ -1,7 +1,6 @@
-'use strict';
-const assert = require('node:assert');
-const { realPairs } = require('../src/tune/real-pairs.js');
-const { codeText } = require('../src/map/mk.js');
+import assert from 'node:assert';
+import { realPairs } from '../src/tune/real-pairs.ts';
+import { codeText } from '../src/map/mk.ts';
 
 const pool = [
   { label: 'Alpha', file: 'src/a/Alpha.cs' },

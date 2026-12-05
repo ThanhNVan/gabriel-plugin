@@ -3,11 +3,11 @@
 // review the file, rewrite each question in your own words (not the heading), then save it as eval-cases.json. This script never writes eval-cases.json.
 //   node eval/suggest-cases.js --project <name>     (default: the default project)
 // sectionCases() is shared with `node src/setup.js --update` (new sections only).
-const fs = require('fs');
-const path = require('path');
-const mk = require('../src/map/mk.js');
-const paths = require('../src/core/paths.js');
-const { getProject } = require('../src/core/projects.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import * as mk from '../src/map/mk.ts';
+import * as paths from '../src/core/paths.ts';
+import { getProject } from '../src/core/projects.ts';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -69,9 +69,9 @@ function newSuggestions(project, reviewed, old) {
   return { fresh, cases: [...old, ...fresh] };
 }
 
-module.exports = { sectionCases, covered, newSuggestions, esc };
+export { sectionCases, covered, newSuggestions, esc };
 
-if (require.main === module) {
+if (import.meta.main) {
   const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
   const PROJECT = opt('--project', mk.defaultProject());
   const dir = paths.privateDir(PROJECT), file = path.join(dir, 'eval-cases.suggested.json');

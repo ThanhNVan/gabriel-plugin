@@ -1,6 +1,20 @@
-const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-')); delete process.env.BRAIN_DATA; process.env.GABRIEL_DATA = dir;
-const P = () => { for (const m of ['../src/core/paths.js', '../src/core/projects.js']) delete require.cache[require.resolve(m)]; return require('../src/core/projects.js'); };
+const modulePath = JSON.stringify(path.join(import.meta.dirname, '..', 'src', 'core', 'projects.ts'));
+const runFresh = (code) => {
+  const r = spawnSync(process.execPath, ['-e', code], { env: { ...process.env }, encoding: 'utf8', cwd: import.meta.dirname });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return JSON.parse(r.stdout);
+};
+const P = () => new Proxy({}, { get: (_, name) => (...args) => {
+  const result = runFresh(`const p = require(${modulePath}); try { console.log(JSON.stringify({ value: p[${JSON.stringify(name)}](...${JSON.stringify(args)}) })); } catch (e) { console.log(JSON.stringify({ error: e.message })); }`);
+  if (result.error) throw new Error(result.error);
+  return result.value;
+} });
 const W = (j) => fs.writeFileSync(path.join(dir, 'projects.json'), JSON.stringify(j));
 // 1: no file -> one project per folder under docs/, defaults applied, no legacy tag, default rule files
 fs.mkdirSync(path.join(dir, 'docs', 'recipes'), { recursive: true });
@@ -42,8 +56,10 @@ W({ version: 9, projects: [] }); assert.throws(() => P().loadProjects(), /projec
 // 5: empty list -> []
 W({ version: 1, projects: [] }); assert.deepStrictEqual(P().loadProjects(), []);
 // 6: cache: same mtime -> same array object; rewrite -> new data
-W({ version: 1, projects: [{ name: 'a', root: 'a' }] }); const m = P(); const x1 = m.loadProjects(); assert.strictEqual(m.loadProjects(), x1);
-const later = new Date(Date.now() + 5000); W({ version: 1, projects: [{ name: 'c', root: 'c' }] }); fs.utimesSync(path.join(dir, 'projects.json'), later, later);
-assert.deepStrictEqual(m.loadProjects().map((p) => p.name), ['c']);
+W({ version: 1, projects: [{ name: 'a', root: 'a' }] });
+runFresh(`const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const m = require(${modulePath}); const x1 = m.loadProjects(); assert.strictEqual(m.loadProjects(), x1);
+const later = new Date(Date.now() + 5000); fs.writeFileSync(path.join(${JSON.stringify(dir)}, 'projects.json'), JSON.stringify({ version: 1, projects: [{ name: 'c', root: 'c' }] })); fs.utimesSync(path.join(${JSON.stringify(dir)}, 'projects.json'), later, later);
+assert.deepStrictEqual(m.loadProjects().map((p) => p.name), ['c']); console.log(JSON.stringify(true));`);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('ALL PASSED');

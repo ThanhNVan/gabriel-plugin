@@ -1,9 +1,7 @@
 // Split eval cases into tune and check halves.
 // Keep each area balanced and preserve existing halves.
-'use strict';
-
-const crypto = require('node:crypto');
-const fs = require('node:fs');
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 function hash(id) { return crypto.createHash('sha1').update(id).digest('hex'); }
 function assignHalf(id) { return parseInt(hash(id).slice(0, 2), 16) % 2 === 0 ? 'tune' : 'check'; }
@@ -58,8 +56,8 @@ function main(args) {
   return 0;
 }
 
-module.exports = { assignHalf, splitCases };
-if (require.main === module) {
+export { assignHalf, splitCases };
+if (import.meta.main) {
   try { process.exitCode = main(process.argv.slice(2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

@@ -10,7 +10,7 @@ Before step 1, read `${CLAUDE_PLUGIN_ROOT}/docs/user/AGENT-GUIDE.md`: the rules,
 Run this command with the arguments the user gave:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/src/tune/tune.js" $ARGUMENTS
+node "${CLAUDE_PLUGIN_ROOT}/src/tune/tune.ts" $ARGUMENTS
 ```
 
 Report the before and after table. Say whether the tuned model was kept or rolled back, and which numbers fell.

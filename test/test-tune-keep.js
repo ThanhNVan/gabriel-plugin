@@ -1,13 +1,12 @@
-'use strict';
-// The "kept" branch of the tune run (src/tune/tune.js keepModel), without training: a real tune run keeps a model only when it wins,
+// The "kept" branch of the tune run (src/tune/tune.ts keepModel), without training: a real tune run keeps a model only when it wins,
 // which a test cannot force. A copy of the base ONNX model stands in for the tuned one. Temp data folder only.
 // Needs the base model in private/models/Xenova (installed by setup); without it this test prints a skip line and exits 0.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const outer = process.env.GABRIEL_DATA || process.env.BRAIN_DATA || path.join(ROOT, 'private-data');
 const BASE = path.join(outer, 'models', 'Xenova', 'all-MiniLM-L6-v2');
 if (!fs.existsSync(path.join(BASE, 'onnx', 'model_quantized.onnx'))) { console.log('tune keep test skipped (no base model installed)'); process.exit(0); }
@@ -22,7 +21,7 @@ delete process.env.BRAIN_DATA; delete process.env.GABRIEL_EMBED_MODEL;
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, projects: [{ name: 'fx', root: 'docs/fx' }] }));
     fs.cpSync(BASE, path.join(T, 'models', 'local', 'gabriel-tuned'), { recursive: true });
-    const { keepModel } = require('../src/tune/tune.js');
+    const { keepModel } = await import('../src/tune/tune.ts');
 
     keepModel(T, ['fx']);   // fx has no doc-questions.json: no question index to rebuild
     const cfg = JSON.parse(fs.readFileSync(path.join(DATA, 'projects.json'), 'utf8'));
@@ -31,7 +30,7 @@ delete process.env.BRAIN_DATA; delete process.env.GABRIEL_EMBED_MODEL;
     assert.ok(fs.existsSync(path.join(DATA, 'models', 'local', 'gabriel-tuned', 'onnx', 'model_quantized.onnx')));
     console.log('  ok: kept: embedModel set, model copied into the data folder, projects unchanged');
 
-    const { getEmbedder } = require('../src/core/embed.js');
+    const { getEmbedder } = await import('../src/core/embed.ts');
     const emb = await getEmbedder(false, 'local/gabriel-tuned');
     assert.ok(emb, 'the kept model loads from disk');
     const [vec] = await emb(['hello']);

@@ -98,7 +98,7 @@ def export_rerank(model: Path, out: Path) -> None:
     print("step 5/5 check: onnxruntime 8 bit output vs torch output on 4 pairs", flush=True)
     sess = ort.InferenceSession(str(q8), providers=["CPUExecutionProvider"])
     got = sess.run(None, feed)[0]
-    # only the order of the logits is used (rerank.js sorts by them), and 8 bit moves logits that span ~15 points by up to ~0.7,
+    # only the order of the logits is used (rerank.ts sorts by them), and 8 bit moves logits that span ~15 points by up to ~0.7,
     # so the check is: same order as torch, and the largest shift under 10% of the logit range
     diff = float(np.abs(ref - got).max())
     span = float(ref.max() - ref.min()) or 1.0

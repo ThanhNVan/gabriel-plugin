@@ -1,8 +1,12 @@
 // Tests for `node src/setup.js --host <name>` and `--remove-host <name> --apply`. Temp HOME and USERPROFILE: the real ~/.codex and ~/.gemini are never touched.
-const assert = require('node:assert'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const SETUP = path.join(ROOT, 'src', 'setup.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-hosts-test-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -15,7 +19,7 @@ const text = (r) => `${r.stdout || ''}${r.stderr || ''}`;
 const hash = (f) => (fs.existsSync(f) ? crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') : 'no file');
 const backups = (f) => fs.readdirSync(path.dirname(f)).filter((n) => n.startsWith(path.basename(f) + '.gabriel-backup-'));
 const write = (f, obj) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)); };
-const gabrielCommands = (cfg) => Object.values(cfg.hooks || {}).flat().flatMap((g) => g.hooks || []).map((h) => h.command).filter((c) => /brain\.js/.test(c));
+const gabrielCommands = (cfg) => Object.values(cfg.hooks || {}).flat().flatMap((g) => g.hooks || []).map((h) => h.command).filter((c) => /brain\.(js|ts)/.test(c));
 
 // fixture: codex already has one hook of its own and a setting that must survive
 const otherCodex = { model: 'kept', hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo other-tool', timeout: 10 }] }] } };
@@ -44,8 +48,8 @@ const originalHash = hash(codexFile);
   assert.strictEqual(cfg.hooks.UserPromptSubmit.length, 2);
   assert.ok(cfg.hooks.PostToolUse, 'PostToolUse added');
   const cmds = gabrielCommands(cfg);
-  assert.ok(cmds.some((c) => /brain\.js" hook --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
-  assert.ok(cmds.some((c) => /brain\.js" touched --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
+  assert.ok(cmds.some((c) => /brain\.ts" hook --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
+  assert.ok(cmds.some((c) => /brain\.ts" touched --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
   assert.strictEqual(cfg.hooks.UserPromptSubmit[1].hooks[0].timeout, 60, 'codex timeouts are seconds');
   const bk = backups(codexFile);
   assert.strictEqual(bk.length, 1, 'one backup');
@@ -90,6 +94,36 @@ const originalHash = hash(codexFile);
   assert.strictEqual(run(['--host', 'gemini', '--apply']).status, 0);
   assert.strictEqual(hash(geminiFile), again, 'second gemini apply changes nothing');
   console.log('gemini apply: other settings and hooks kept, ms timeouts, no duplicates');
+}
+
+// An existing TypeScript hook is found.
+{
+  write(codexFile, { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node "some dir/src/brain.ts" hook --host codex' }] }] } });
+  const r = run(['--remove-host', 'codex', '--apply']);
+  assert.strictEqual(r.status, 0, text(r));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(codexFile, 'utf8')).hooks, {});
+  console.log('typescript hook: existing hook found');
+}
+
+// An install over an old brain.js hook or a brain.ts hook ends with one gabriel hook per event, naming brain.ts; a removal removes both forms.
+for (const old of ['brain.js', 'brain.ts']) {
+  write(codexFile, { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: `node "some dir/src/${old}" hook --host codex`, timeout: 60 }] }] } });
+  const r = run(['--host', 'codex', '--apply']);
+  assert.strictEqual(r.status, 0, text(r));
+  const cmds = gabrielCommands(JSON.parse(fs.readFileSync(codexFile, 'utf8')));
+  const hooks = cmds.filter((c) => /" hook --host codex/.test(c));
+  assert.strictEqual(hooks.length, 1, `${old}: one hook command: ${cmds.join(' | ')}`);
+  assert.match(hooks[0], /brain\.ts" hook --host codex/, `${old}: the hook names brain.ts`);
+}
+{
+  write(codexFile, { hooks: { UserPromptSubmit: [{ hooks: [
+    { type: 'command', command: 'node "some dir/src/brain.js" hook --host codex' },
+    { type: 'command', command: 'node "some dir/src/brain.ts" hook --host codex' },
+  ] }] } });
+  const r = run(['--remove-host', 'codex', '--apply']);
+  assert.strictEqual(r.status, 0, text(r));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(codexFile, 'utf8')).hooks, {});
+  console.log('old and new hooks: install ends with one brain.ts hook, removal removes both');
 }
 
 // 6: a broken file is never touched

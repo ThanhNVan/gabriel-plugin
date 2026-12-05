@@ -1,8 +1,8 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const mk = require('../src/map/mk.js');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as mk from '../src/map/mk.ts';
 
 async function main() {
   const only = process.argv[2];
@@ -18,7 +18,7 @@ async function main() {
     assert.ok(fenced.some((c) => c.section === 'Features > Supplier' && c.text.includes('tickets documents')), 'fenced reference text must be searchable');
   }
   if (!only || only === 'selection') {
-    const { judge, judgeRendered } = require('../eval/eval-map.js');
+    const { judge, judgeRendered } = await import('../eval/eval-map.js');
     assert.equal(typeof judgeRendered, 'function', 'accuracy must also check what fits in the hook output');
     const hidden = { project: 'alpha', built: Date.now(), docs: [{ n: { file: 'answer.md', section: 'x'.repeat(2400), text: 'answer' } }], code: [] };
     assert.equal(judge({ doc: 'answer' }, hidden), 'OK');

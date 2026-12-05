@@ -1,19 +1,23 @@
-'use strict';
-
-const fs = require('node:fs');
-const path = require('node:path');
-const os = require('node:os');
-const crypto = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import * as mk from '../src/map/mk.ts';
+import { homeDir } from '../src/core/rules.ts';
+import { dataDir } from '../src/core/paths.ts';
+import { buildMemory } from '../src/learn/memory.ts';
+import { learnDq } from '../src/map/dq.ts';
 
 const LEARNERS = {};
 
-function makeLinksLearner({ mk = require('../src/map/mk.js'), home = require('../src/core/rules.js').homeDir(), nodes = null, now = () => Date.now() } = {}) {
+function makeLinksLearner({ mk: map = mk, home = homeDir(), nodes = null, now = () => Date.now() } = {}) {
+  const mk = map;
   let loadedNodes = nodes;
   return {
     init(ctx) {
       if (loadedNodes !== null) return;
-      const { DatabaseSync } = require('node:sqlite');
       const db = new DatabaseSync(mk.dbFile(home), { readOnly: true });
       try { loadedNodes = db.prepare('SELECT key, kind, label, file, section FROM nodes WHERE project = ?').all(ctx.DEFAULT); }
       finally { db.close(); }
@@ -32,15 +36,15 @@ function makeLinksLearner({ mk = require('../src/map/mk.js'), home = require('..
 }
 LEARNERS.links = () => makeLinksLearner();
 // memory: the same lesson (touched() records the mistake), then refresh rebuilds the memory index from the mistakes table
-function makeMemoryLearner({ home = require('../src/core/rules.js').homeDir(), minN = 1, embed } = {}) {
+function makeMemoryLearner({ home = homeDir(), minN = 1, embed } = {}) {
   const links = makeLinksLearner({ home });
-  const rebuild = (ctx) => require('../src/learn/memory.js').buildMemory(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
+  const rebuild = (ctx) => buildMemory(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
   return { init: async (ctx) => { links.init(ctx); await rebuild(ctx); }, teach: (ctx, c, res) => links.teach(ctx, c, res), refresh: rebuild };
 }
 LEARNERS.memory = (o) => makeMemoryLearner(o);
-function makeDqLearner({ home = require('../src/core/rules.js').homeDir(), minN = 2, embed } = {}) {
+function makeDqLearner({ home = homeDir(), minN = 2, embed } = {}) {
   const links = makeLinksLearner({ home });
-  const rebuild = (ctx) => require('../src/map/dq.js').learnDq(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
+  const rebuild = (ctx) => learnDq(home, ctx.DEFAULT, { minN, embed: embed || ctx.embed || undefined });
   return { init: async (ctx) => { links.init(ctx); await rebuild(ctx); }, teach: (ctx, c, res) => links.teach(ctx, c, res), refresh: rebuild };
 }
 LEARNERS.dq = (o) => makeDqLearner(o);
@@ -93,7 +97,6 @@ function copyData(srcDir, dstDir, project) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     if (path.basename(src) === 'mk.db') {
       try {
-        const { DatabaseSync } = require('node:sqlite');
         const quoted = dst.replace(/\\/g, '/').replace(/'/g, "''");
         const db = new DatabaseSync(src, { readOnly: true });
         try { db.exec(`VACUUM INTO '${quoted}'`); } finally { db.close(); }
@@ -111,34 +114,34 @@ function copyData(srcDir, dstDir, project) {
   return copied;
 }
 
-module.exports = { replay, resolveTargets, copyData, LEARNERS, makeLinksLearner, makeMemoryLearner, makeDqLearner };
+export { replay, resolveTargets, copyData, LEARNERS, makeLinksLearner, makeMemoryLearner, makeDqLearner };
 
-if (require.main === module) {
+if (import.meta.main) {
   (async () => {
     const args = process.argv.slice(2), has = (x) => args.includes(x), opt = (x) => { const i = args.indexOf(x); return i < 0 ? null : args[i + 1]; };
     if (!has('--child')) {
-      const project = opt('--project') || require('../src/map/mk.js').defaultProject();
-      const src = require('../src/core/paths.js').dataDir();
+      const project = opt('--project') || mk.defaultProject();
+      const src = dataDir();
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gabriel-replay-'));
       const files = copyData(src, tmp, project);
       const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
       const before = new Map(files.filter((f) => fs.statSync(f).isFile()).map((f) => [f, hash(f)]));
       for (const [file, digest] of before) console.log(`${digest} ${file}`);
       const childArgs = args.concat('--child');
-      const child = spawnSync(process.execPath, [__filename, ...childArgs], { env: { ...process.env, GABRIEL_DATA: tmp }, stdio: 'inherit' });
+      const child = spawnSync(process.execPath, [import.meta.filename, ...childArgs], { env: { ...process.env, GABRIEL_DATA: tmp }, stdio: 'inherit' });
       let changed = false;
       for (const [file, digest] of before) if (hash(file) !== digest) { console.error(`REAL DATA CHANGED: ${file}`); changed = true; }
       if (!has('--keep')) fs.rmSync(tmp, { recursive: true, force: true });
       process.exitCode = changed ? 2 : (child.status == null ? 1 : child.status);
       return;
     }
-    const project = opt('--project') || require('../src/map/mk.js').defaultProject();
-    const evalMap = require('./eval-map.js');
+    const project = opt('--project') || mk.defaultProject();
+    const evalMap = await import('./eval-map.js');
     const casesFile = opt('--cases');
-    const cases = require('./cases.js').loadCases(casesFile, { set: opt('--set'), half: opt('--half') });
-    const embed = has('--no-meaning') ? null : await require('../src/core/embed.js').getEmbedder(false);
+    const cases = (await import('./cases.js')).loadCases(casesFile, { set: opt('--set'), half: opt('--half') });
+    const embed = has('--no-meaning') ? null : await (await import('../src/core/embed.ts')).getEmbedder(false);
     let rr = null, scorer = null;
-    if (has('--rerank')) { rr = require('../src/learn/rerank.js'); scorer = await rr.getReranker(); }
+    if (has('--rerank')) { rr = await import('../src/learn/rerank.ts'); scorer = await rr.getReranker(); }
     const learnerNames = (opt('--learners') || '').split(',').filter(Boolean), learners = [];
     if (learnerNames.includes('links') && !has('--learn')) console.error('note: links needs --learn to have an effect');
     for (const name of learnerNames) {

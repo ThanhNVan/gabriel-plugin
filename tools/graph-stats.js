@@ -1,8 +1,7 @@
-'use strict';
 // Graph check: counts nodes and links, then flags dangling links, excluded nodes and a graph built at another commit. Never prints the graph.
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const DEFAULT_EXCLUDE = 'private/,private-data/,work/,node_modules/,graphify-out/';
 

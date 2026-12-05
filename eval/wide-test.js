@@ -1,7 +1,12 @@
 // Wide test of the brain (run: node wide-test.js). Fresh prompts from many fields. Real rules read-only; history and hook runs use a THROWAWAY home.
-const fs = require('fs'), os = require('os'), path = require('path'), { spawn, spawnSync } = require('child_process');
-const BRAINDIR = path.join(__dirname, '..', 'src'), REAL = require('../src/core/paths.js').rulesHome(); // src folder; the real rules home (~/.claude unless BRAIN_HOME is set)
-const brain = require(path.join(BRAINDIR, 'brain.js')), history = require(path.join(BRAINDIR, 'history.js'));
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import * as paths from '../src/core/paths.ts';
+import * as brain from '../src/brain.js';
+import * as history from '../src/learn/history.ts';
+const BRAINDIR = path.join(import.meta.dirname, '..', 'src'), REAL = paths.rulesHome(); // src folder; the real rules home (~/.claude unless BRAIN_HOME is set)
 const pct = (a, b) => `${a}/${b} = ${b ? Math.round(100 * a / b) : 0}%`;
 const hr = (t) => console.log('\n' + '='.repeat(8) + ' ' + t);
 
@@ -103,8 +108,8 @@ const FILL = []; FILL_S.forEach((s, i) => FILL.push(FILL_T[i % 4].replace('{s}',
   // ----- history layer in a throwaway home -----
   hr('PART 3  history: crowded history (30 topics + ' + FILL.length + ' fillers), real model');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wide-')); fs.mkdirSync(path.join(home, 'brain'), { recursive: true });
-  const tf = require('module').createRequire(BRAINDIR + path.sep)('@huggingface/transformers');
-  const dir = require('../src/core/paths.js').modelsDir(); tf.env.cacheDir = dir; tf.env.localModelPath = dir; tf.env.allowLocalModels = true; tf.env.allowRemoteModels = false;
+  const tf = await import('@huggingface/transformers');
+  const dir = paths.modelsDir(); tf.env.cacheDir = dir; tf.env.localModelPath = dir; tf.env.allowLocalModels = true; tf.env.allowRemoteModels = false;
   const ext = await tf.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'q8', local_files_only: true });
   const embMany = async (a) => (await ext(a, { pooling: 'mean', normalize: true })).tolist();
   const emb = async (t) => (await embMany([t]))[0];

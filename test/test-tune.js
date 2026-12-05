@@ -1,19 +1,18 @@
-'use strict';
 // Fixture test for the optional embedding fine-tune (src/tune). Runs tune.js end to end on a small temp project:
 // the 5 steps, the keep-or-roll-back result, the tuned model when kept, and --rollback.
 // Needs the tune venv: env GABRIEL_TUNE_VENV, else <plugin>/private-data/tune-venv. Without a venv it prints a skip line and exits 0.
 // Temp data folder and temp home only. The base model is copied (not linked) from private-data/models/Xenova.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
+const { parseArgs, stage } = await import('../src/tune/tune.ts');
 
 // Unit checks (no venv needed): parseArgs --train, and stage() with a live model.
 function unitChecks() {
-  const { parseArgs, stage } = require(path.join(ROOT, 'src', 'tune', 'tune.js'));
   assert.deepStrictEqual(parseArgs(['--train', '--hard-negs 1 --stages 2']).train, ['--hard-negs', '1', '--stages', '2']);
   assert.deepStrictEqual(parseArgs([]).train, []);
   assert.throws(() => parseArgs(['--train']), /--train needs/);
@@ -48,7 +47,7 @@ if (!fs.existsSync(venvPy)) {
   process.exit(0);
 }
 
-const TUNE = path.join(ROOT, 'src', 'tune', 'tune.js');
+const TUNE = path.join(ROOT, 'src', 'tune', 'tune.ts');
 const BRAIN = path.join(ROOT, 'src', 'brain.js');
 const BASE_SRC = path.join(ROOT, 'private-data', 'models', 'Xenova');
 const TUNED = 'local/gabriel-tuned';
@@ -134,7 +133,7 @@ function runStreamed(args) {
       assert.ok(fs.existsSync(path.join(MODEL_DIR, 'onnx', 'model_quantized.onnx')), 'tuned model file exists');
       console.log(`  ok: projects.json embedModel is ${TUNED}, model file exists`);
 
-      const { getEmbedder } = require(path.join(ROOT, 'src', 'core', 'embed.js'));
+      const { getEmbedder } = await import('../src/core/embed.ts');
       const emb = await getEmbedder(false, TUNED);
       assert.ok(emb, 'the tuned model loads');
       const [vec] = await emb(['hello']);

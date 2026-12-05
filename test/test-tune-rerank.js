@@ -1,15 +1,14 @@
-'use strict';
 // Smoke test for the reranker fine-tune (src/tune/train_rerank.py) and its ONNX export (export_onnx.py --kind rerank).
 // Runs only when env GABRIEL_RERANK_SMOKE=1 and a tune venv exists. Venv: env GABRIEL_TUNE_VENV, else
 // private-data/tune-venv-xpu-old, else private-data/tune-venv. Otherwise it prints a skip line and exits 0.
 // Synthetic rows in a temp folder only. The base model comes from Hugging Face on the first run.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const TUNE_DIR = path.join(ROOT, 'src', 'tune');
 
 function venvPython() {

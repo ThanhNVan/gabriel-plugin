@@ -1,10 +1,9 @@
-'use strict';
 // Rules under an "Always" heading go out on every prompt, even when no prompt word matches. Temp home only.
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { build, rank } = require('../src/core/rules.js');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { build, rank } from '../src/core/rules.ts';
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-always-'));
 try {

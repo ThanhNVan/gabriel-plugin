@@ -1,8 +1,7 @@
-'use strict';
 // Claim checker: backticked paths, function names, constants and flags in docs must exist in the code. Prints file:line per hit.
-const fs = require('node:fs');
-const path = require('node:path');
-const { CODE_EXTS, UNCHECKED_EXTS, listRepoFiles } = require('../src/map/repo-files.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import { CODE_EXTS, UNCHECKED_EXTS, listRepoFiles } from '../src/map/repo-files.ts';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out']);
 const PATH_EXT = /\.[A-Za-z]{1,5}$/;

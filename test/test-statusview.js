@@ -1,6 +1,5 @@
-'use strict';
-const assert = require('node:assert');
-const { statusBlock } = require('../src/cli/statusview.js');
+import assert from 'node:assert';
+import { statusBlock } from '../src/cli/statusview.ts';
 const built = Date.UTC(2026, 10, 14, 9, 12);
 assert.deepStrictEqual(statusBlock({ label: 'Alpha', name: 'alpha', s: { nCode: 12, nDoc: 34, built, mapCommit: 'f59545cd1234', stale: false }, graphPath: '/x/graphify-out/graph.json', graphExists: true, repo: '/x/code', repoExists: true, fix: null }), [
   'Alpha  ok',

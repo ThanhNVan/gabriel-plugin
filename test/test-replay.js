@@ -1,10 +1,9 @@
-'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { replay, resolveTargets, copyData, makeLinksLearner, LEARNERS } = require('../eval/replay.js');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { replay, resolveTargets, copyData, makeLinksLearner, LEARNERS } from '../eval/replay.js';
 
 (async () => {
   const log = [];

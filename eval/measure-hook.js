@@ -1,13 +1,13 @@
 // Cold-process timing of the real hook against the selected BRAIN_HOME.
 // Prompts: measure-prompts.json in the private data folder of the default project when it exists (a list of {prompt, cwd}),
 // else 3 generic prompts. With the owner's list, the first 3 prompts must get a map.
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const paths = require('../src/core/paths.js');
-const mk = require('../src/map/mk.js');
-const SRC = path.join(__dirname, '..', 'src');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import * as paths from '../src/core/paths.ts';
+import * as mk from '../src/map/mk.ts';
+const SRC = path.join(import.meta.dirname, '..', 'src');
 
 const GENERIC = [
   { prompt: 'How do I add a new page to the docs site?', cwd: process.cwd() },

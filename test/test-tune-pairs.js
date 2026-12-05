@@ -1,13 +1,13 @@
-'use strict';
-// Tests for src/tune/export-pairs.js: one pair per case, split by doc file (no held-out file in training), same seed = same split,
+// Tests for src/tune/export-pairs.ts: one pair per case, split by doc file (no held-out file in training), same seed = same split,
 // different seed = different split, held-out cases file, and the refusal with too few cases. Temp data folder; no model needed.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tune-pairs-test-'));
 const DATA = path.join(base, 'data'), DOCS = path.join(base, 'docs'), HOME = path.join(base, 'home');
 process.env.GABRIEL_DATA = DATA;
@@ -31,7 +31,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, projects: [{ name: 'demo', root: DOCS, layout: 'all-md', graph: null }] }));
 
     // the map (no meaning numbers: noEmbed), then the eval cases: one per section
-    const mk = require(path.join(ROOT, 'src', 'map', 'mk.js'));
+    const mk = await import('../src/map/mk.ts');
     await mk.build(undefined, { project: 'demo', noEmbed: true });
     const cases = [];
     for (let i = 0; i < NF; i++) for (let k = 1; k <= NS; k++) {
@@ -40,7 +40,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     fs.mkdirSync(path.join(DATA, 'private', 'demo'), { recursive: true });
     fs.writeFileSync(path.join(DATA, 'private', 'demo', 'eval-cases.json'), JSON.stringify(cases));
 
-    const { exportPairs } = require(path.join(ROOT, 'src', 'tune', 'export-pairs.js'));
+    const { exportPairs } = await import('../src/tune/export-pairs.ts');
 
     // 1: one pair per case; the split is by file; held-out files never reach training
     const outA = path.join(base, 'out-a');
@@ -83,15 +83,15 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     assert.throws(() => exportPairs({ out: path.join(base, 'out-x'), min: 1000 }),
       /too few cases: add or review more in eval-cases\.json \(have \d+, need 1000\)/);
     assert.ok(!fs.existsSync(path.join(base, 'out-x')), 'nothing written on refusal');
-    const cli = spawnSync(process.execPath, [path.join(ROOT, 'src', 'tune', 'export-pairs.js'), '--min', '1000', '--out', path.join(base, 'out-y')],
+    const cli = spawnSync(process.execPath, [path.join(ROOT, 'src', 'tune', 'export-pairs.ts'), '--min', '1000', '--out', path.join(base, 'out-y')],
       { encoding: 'utf8', env: process.env });
     assert.strictEqual(cli.status, 1, cli.stdout + cli.stderr);
     assert.match(cli.stderr, /too few cases: add or review more in eval-cases\.json \(have \d+, need 1000\)/);
     console.log('  ok: too few cases -> exit 1 with the message');
 
-    // 4: code pairs (src/tune/code-pairs.js): anchors from code names, positive = codeText(label, file)
-    const { codePairs } = require(path.join(ROOT, 'src', 'tune', 'code-pairs.js'));
-    const { codeText } = require(path.join(ROOT, 'src', 'map', 'mk.js'));
+    // 4: code pairs (src/tune/code-pairs.ts): anchors from code names, positive = codeText(label, file)
+    const { codePairs } = await import('../src/tune/code-pairs.ts');
+    const { codeText } = await import('../src/map/mk.ts');
     const DEL = { label: 'DeleteProjectCommandHandler', file: 'Services/Vessels/Vessels.Application/Commands/Project/Delete/DeleteProjectCommandHandler.cs' };
     const EVT = { label: 'OnVesselCreated', file: 'Services/Vessels/Vessels.Application/Events/OnVesselCreated.cs' };
     const REPO = { label: 'CompanyRepository', file: 'Services/Companies/Companies.Infrastructure/Repositories/CompanyRepository.cs' };
@@ -115,7 +115,6 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     // 5: a project with code in the map but no eval-cases.json still gets code pairs; its case questions stay out
     fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, projects: [
       { name: 'demo', root: DOCS, layout: 'all-md', graph: null }, { name: 'other', root: DOCS, layout: 'all-md', graph: null }] }));
-    const { DatabaseSync } = require('node:sqlite');
     const db = new DatabaseSync(mk.dbFile());
     const ins = db.prepare("INSERT INTO nodes(kind, label, file, deg, project) VALUES ('code', ?, ?, 1, 'other')");
     ins.run(DEL.label, DEL.file); ins.run(EVT.label, EVT.file);
@@ -186,7 +185,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     console.log('  ok: --templates caps template pairs per project');
 
     // CLI flags
-    const { parseArgs } = require(path.join(ROOT, 'src', 'tune', 'export-pairs.js'));
+    const { parseArgs } = await import('../src/tune/export-pairs.ts');
     assert.deepStrictEqual(parseArgs(['--real', '--templates', '4']), { real: true, templates: 4 });
     assert.deepStrictEqual(parseArgs([]), {});
     assert.throws(() => parseArgs(['--templates', '-2']), /--templates needs a whole number/);
@@ -242,7 +241,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
     console.log('  ok: --sda: one doc-comment anchor kept; name and word-count cases dropped; off gives 0');
 
     // 8: --llm-q: questions in <privateDir>/code-questions.json become train pairs (kind 'llm-q'); an eval question is dropped
-    const { richText } = require(path.join(ROOT, 'src', 'map', 'mk.js'));
+    const { richText } = await import('../src/map/mk.ts');
     fs.mkdirSync(path.join(DATA, 'private', 'sda'), { recursive: true });
     fs.writeFileSync(path.join(DATA, 'private', 'sda', 'code-questions.json'), JSON.stringify({
       OrderLineSaver: ['how are order lines saved?', 'WHAT DOES FILE 0 SAY IN PART 1?'],

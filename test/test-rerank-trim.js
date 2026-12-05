@@ -1,6 +1,5 @@
-'use strict';
-const assert = require('node:assert/strict');
-const { trimByScore, rerankCode, rerankMap } = require('../src/learn/rerank.js');
+import assert from 'node:assert/strict';
+import { trimByScore, rerankCode, rerankMap } from '../src/learn/rerank.ts';
 
 async function main() {
   const items = [{ rs: 3 }, { rs: 1 }, { rs: -2 }];

@@ -1,8 +1,10 @@
-'use strict';
-// Pure test of the keep rule in src/tune/tune.js decide(): the code total (exact + chain cases) must not fall.
+// Pure test of the keep rule in src/tune/tune.ts decide(): the code total (exact + chain cases) must not fall.
 // No files, no models, no child processes.
-const assert = require('node:assert');
-const { decide } = require('../src/tune/tune.js');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { decide, parseArgs, pickVenv } from '../src/tune/tune.ts';
 
 const held = { makillez: { n: 10, t: 20 } };
 const heldUp = { makillez: { n: 12, t: 20 } };
@@ -38,7 +40,6 @@ const quiet = { makillez: { n: 30, t: 31 } };
 
 // 4: --no-keep is read; --no-keep with --force is refused (they contradict)
 {
-  const { parseArgs } = require('../src/tune/tune.js');
   assert.strictEqual(parseArgs(['--no-keep']).noKeep, true);
   assert.strictEqual(parseArgs([]).noKeep, false);
   assert.throws(() => parseArgs(['--no-keep', '--force']), /--no-keep and --force/);
@@ -47,7 +48,6 @@ const quiet = { makillez: { n: 30, t: 31 } };
 
 // pickVenv: with no --venv, the first tune-venv* whose torch sees a GPU (reverse name order), else tune-venv
 {
-  const { pickVenv } = require('../src/tune/tune.js'), fs = require('fs'), os = require('os'), path = require('path');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pickvenv-'));
   try {
     for (const n of ['tune-venv', 'tune-venv-xpu', 'tune-venv-xpu-old', 'other']) fs.mkdirSync(path.join(d, n));

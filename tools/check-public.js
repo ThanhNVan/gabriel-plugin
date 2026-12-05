@@ -1,10 +1,10 @@
-'use strict';
 // Privacy scan for publishable files: finds owner words, emails, IPs, secrets and user paths. Prints file, line and kind only, never the matched value.
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import * as paths from '../src/core/paths.ts';
 
-const DEFAULT_ROOT = path.resolve(__dirname, '..');
+const DEFAULT_ROOT = path.resolve(import.meta.dirname, '..');
 const SKIP_DIRS = new Set(['node_modules', 'private', 'private-data', 'work', '.git']);
 const BIN_CHECK_BYTES = 8192;
 
@@ -39,7 +39,6 @@ function parseArgs(argv) {
 }
 
 function findWordsFile(opts) {
-  const paths = require('../src/core/paths.js');
   const candidates = opts.words
     ? [opts.words]
     : [path.join(paths.setsRoot(), 'privacy-words.txt'), path.join(opts.root, 'private', 'privacy-words.txt'), path.join(opts.root, 'private-data', 'sets', 'privacy-words.txt')];

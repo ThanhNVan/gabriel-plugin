@@ -1,14 +1,13 @@
-'use strict';
 // Tips: one per session, in order, off with "tips": false, none before setup. Temp data folder only.
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tips-test-'));
 process.env.GABRIEL_DATA = DATA;
 delete process.env.BRAIN_DATA;
-const { TIPS, tipFor } = require('../src/cli/tips.js');
+const { TIPS, tipFor } = await import('../src/cli/tips.ts');
 
 try {
   assert.strictEqual(tipFor('s1'), '', 'no projects.json yet (before setup): no tip');

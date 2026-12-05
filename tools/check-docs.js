@@ -1,7 +1,6 @@
-'use strict';
 // Doc checker: size, code-block, line-number, placeholder, link and path problems in a docs folder. Prints file:line per hit.
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out', 'private', 'private-data', 'work']);
 const CODE_PATH = /^(src|eval|test|skills|tools|hooks|defaults)\//;

@@ -1,7 +1,6 @@
-'use strict';
 // Rewrite check: lists key ideas (code spans, link targets, numbers) that a doc lost. A fact moved to another doc still counts as kept.
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'graphify-out']);
 const NUMBER = /\b\d+(\.\d+)?\s?(%|ms|s|MB|min|days?|minutes|characters)?\b/g;

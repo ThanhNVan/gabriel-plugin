@@ -1,7 +1,6 @@
-'use strict';
-// Checks the pure helpers in test/run-all.js: a skip line gives SKIP, and the summary counts skips.
-const assert = require('node:assert');
-const { statusOf, summaryLine } = require('./run-all.js');
+// Checks the pure helpers in test/run-all.ts: a skip line gives SKIP, and the summary counts skips.
+import assert from 'node:assert';
+import { statusOf, summaryLine } from './run-all.ts';
 
 const MERMAID = 'mermaid check skipped (dev packages missing: run npm install)';
 const LINT = 'lint skipped (dev package eslint missing: run npm install)';

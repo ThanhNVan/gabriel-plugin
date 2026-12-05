@@ -1,10 +1,9 @@
-'use strict';
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { loadCases } = require('../eval/cases.js');
-const rank = require('../src/learn/train-rank.js');
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadCases } from '../eval/cases.js';
+import * as rank from '../src/learn/train-rank.ts';
 
 const pools = [[{ label: 'AlphaThing', file: 'a.js', g: [1] }, { label: 'BetaThing', file: 'b.js', g: [0] }]];
 const cases = [{ id: 'A-1', code: 'Alpha', q: 'a' }];
