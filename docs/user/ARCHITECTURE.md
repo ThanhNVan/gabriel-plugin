@@ -15,6 +15,59 @@ Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hook
 
 The hook never blocks a prompt. Any error prints nothing.
 
+## gabriel as a RAG pipeline
+
+gabriel does the first five steps of retrieval-augmented generation (RAG). The model does step 6. Three differences from a plain RAG pipeline:
+
+- The index joins doc chunks and the code graph in one map.
+- The question is encoded two ways: as words and as a meaning vector.
+- A learn step uses the files that the model opens after a map.
+
+```mermaid
+flowchart LR
+  subgraph IDX["1. Index (offline: build-mk, src/map/build.js)"]
+    G["graphify-out/graph.json"] --> CN["code neurons + synapses"]
+    D["docs/*.md"] --> DC["doc chunks + links"]
+    CN --> KW["kw / df keyword tables"]
+    DC --> KW
+    DC --> V["vec, vech, vecc (local embedder)"]
+    KW --> DB[("map SQLite")]
+    V --> DB
+  end
+
+  Q["2. Question: UserPromptSubmit, brain.js hook()"] --> SK{"slash, under 4 words, or harness message?"}
+  SK -- yes --> X["no map / tip only"]
+  SK -- no --> E
+
+  subgraph ENC["3. Encode (two ways)"]
+    E["prompt"] --> W["words + synonyms + heading words (search.js expand)"]
+    E --> PV["prompt vector pv (embed.js getEmbedder)"]
+  end
+
+  subgraph RET["4. Retrieve (search.js)"]
+    R0["searchAll: route to best doc set"] --> S1["seedByWords + seedByMeaning + memorySeeds"]
+    S1 --> GT{"gate: strong enough?"}
+    GT -- no --> NM["no map"]
+    GT -- yes --> SP["spread: activation over code graph"]
+    SP --> RK["pickResults, rankDocRows"]
+    RK --> RR["rerankMap (optional model)"]
+  end
+
+  W --> R0
+  PV --> R0
+  DB --> R0
+
+  subgraph AUG["5. Augment"]
+    F["format: map block, 2200 chars"] --> M["capText + dedupe, + rules (6 max) + history (2 max)"]
+    M --> O["writeOutput: additionalContext"]
+  end
+  RR --> F
+
+  O --> GEN["6. Generate: the model answers (not gabriel)"]
+  GEN -. "files opened or edited" .-> L["Learn: PostToolUse touchedHook"]
+  L -. "memory seeds" .-> S1
+```
+
 ## Where the detail is
 
 - [How matching works](../dev/technical/05-matching.md): the rules graph, the map build, the search, ranking, routing, learning, dedupe, the hint line, and the files in the data folder.
