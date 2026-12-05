@@ -279,6 +279,7 @@ function openMain(home) {
     CREATE INDEX IF NOT EXISTS kw_w ON kw(word, project); CREATE INDEX IF NOT EXISTS kw2_w ON kw2(word, project);
     CREATE INDEX IF NOT EXISTS kw_node ON kw(node); CREATE INDEX IF NOT EXISTS kw2_node ON kw2(node);
     CREATE INDEX IF NOT EXISTS edges_a ON edges(a); CREATE INDEX IF NOT EXISTS nodes_p ON nodes(project, kind); CREATE INDEX IF NOT EXISTS nodes_file ON nodes(file, project); CREATE INDEX IF NOT EXISTS nodes_label ON nodes(label, project);
+    CREATE INDEX IF NOT EXISTS nodes_key ON nodes(key, project);
     CREATE INDEX IF NOT EXISTS vec_p ON vec(project); CREATE INDEX IF NOT EXISTS vech_p ON vech(project);`);
   db.exec(MISTAKES_SQL);
   if (carry) {

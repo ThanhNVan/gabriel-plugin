@@ -62,6 +62,8 @@ function write(ms) {
     const { DatabaseSync } = require('node:sqlite');
     const probe = new DatabaseSync(mk.dbFile(home), { readOnly: true });
     assert.strictEqual(probe.prepare('PRAGMA journal_mode').get().journal_mode, 'wal', 'the built map must be WAL');
+    // loadLearned() joins learn to nodes by key: without this index each prompt scans every node (21 s on a 215k-node map)
+    assert.ok(probe.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'nodes_key'").get(), 'the built map must index nodes(key, project)');
     probe.close();
     const question = 'how does the order handler save an order';
     assert.ok(mk.search(home, question), 'the question must match before locking');
