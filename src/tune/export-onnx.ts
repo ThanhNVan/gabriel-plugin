@@ -16,7 +16,7 @@ function venvPython(venv: string) {
   const exe = process.platform === 'win32'
     ? path.join(venv, 'Scripts', 'python.exe')
     : path.join(venv, 'bin', 'python');
-  if (!fs.existsSync(exe)) throw new Error(`python not found at ${exe}: run node src/setup.js --tune first`);
+  if (!fs.existsSync(exe)) throw new Error(`python not found at ${exe}: run node src/setup.ts --tune first`);
   return exe;
 }
 

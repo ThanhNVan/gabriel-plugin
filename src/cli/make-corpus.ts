@@ -1,5 +1,5 @@
 // Turn downloaded public docs (Markdown only) into the "tech" corpus for the map: brain/data/corpus/tech/technical-docs/<source>/...
-//   node make-corpus.ts <folder with one sub-folder per source>     then:  node brain.js build-mk tech
+//   node make-corpus.ts <folder with one sub-folder per source>     then:  node brain.ts build-mk tech
 // The downloaded files are data, never code: they are only read and cleaned here, nothing in them is run.
 // Cleaning: front matter becomes a "# title" line; doc-site markup (includes, shortcodes, HTML tags) is removed; tiny files are skipped.
 import { enableCompileCache } from 'node:module';
@@ -12,7 +12,7 @@ enableCompileCache();
 export function main() {
 
 const src = process.argv[2];
-if (!src || !fs.existsSync(src)) { console.log('usage: node make-corpus.js <folder with one sub-folder per source>'); process.exit(1); }
+if (!src || !fs.existsSync(src)) { console.log('usage: node make-corpus.ts <folder with one sub-folder per source>'); process.exit(1); }
 const out = path.join(paths.dataDir(), 'corpus', 'tech');
 const SKIP_DIR = new Set(['.git', 'includes', 'snippets', 'media', 'images', 'node_modules', 'zone-pivots']);
 const LICENSE: Record<string, string> = { 'dotnet-docs': 'dotnet/docs, CC BY 4.0 (text), MIT (code)', 'azure-arch-center': 'MicrosoftDocs/architecture-center, CC BY 4.0', 'dapr-docs': 'dapr/docs, CC BY 4.0', 'ef-core-docs': 'dotnet/EntityFramework.Docs, CC BY 4.0', 'angular-docs': 'angular/angular (adev content), MIT', 'azure-data-guide': 'MicrosoftDocs/architecture-center, CC BY 4.0', 'azure-data-services': 'MicrosoftDocs/azure-docs, CC BY 4.0', 'fabric-docs': 'MicrosoftDocs/fabric-docs, CC BY 4.0', 'spark-docs': 'apache/spark, Apache 2.0', 'flink-docs': 'apache/flink, Apache 2.0', 'hadoop-docs': 'apache/hadoop, Apache 2.0' };
@@ -51,7 +51,7 @@ const walk = (dir: string, rel: string, source: string): void => {
 for (const e of fs.readdirSync(src, { withFileTypes: true })) if (e.isDirectory()) walk(path.join(src, e.name), '', e.name);
 fs.mkdirSync(path.join(out, 'graphify-out'), { recursive: true });
 fs.writeFileSync(path.join(out, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [], links: [], built_at_commit: '' }));
-fs.writeFileSync(path.join(out, 'SOURCES.md'), '# Sources of the tech corpus\n\nPublic documentation, downloaded as Markdown and cleaned by make-corpus.js. Keep the licence notes with any copy.\n\n' + Object.entries(LICENSE).map(([k, v]) => `- ${k}: ${v}`).join('\n') + '\n');
+fs.writeFileSync(path.join(out, 'SOURCES.md'), '# Sources of the tech corpus\n\nPublic documentation, downloaded as Markdown and cleaned by make-corpus.ts. Keep the licence notes with any copy.\n\n' + Object.entries(LICENSE).map(([k, v]) => `- ${k}: ${v}`).join('\n') + '\n');
 console.log(`corpus written: ${files} files, ${(bytes / 1048576).toFixed(1)} MB, ${skipped} skipped, in ${out}`);
 }
 

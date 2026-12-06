@@ -43,12 +43,12 @@ unitChecks();
 const venv =process.env.GABRIEL_TUNE_VENV ? path.resolve(process.env.GABRIEL_TUNE_VENV) : path.join(ROOT, 'private-data', 'tune-venv');
 const venvPy = process.platform === 'win32' ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python');
 if (!fs.existsSync(venvPy)) {
-  console.log('tune test skipped (no tune venv; run node src/setup.js --tune)');
+  console.log('tune test skipped (no tune venv; run node src/setup.ts --tune)');
   process.exit(0);
 }
 
 const TUNE = path.join(ROOT, 'src', 'tune', 'tune.ts');
-const BRAIN = path.join(ROOT, 'src', 'brain.js');
+const BRAIN = path.join(ROOT, 'src', 'brain.ts');
 const BASE_SRC = path.join(ROOT, 'private-data', 'models', 'Xenova');
 const TUNED = 'local/gabriel-tuned';
 const TIMEOUT_MS = 10 * 60 * 1000;
@@ -84,7 +84,7 @@ void (async () => {
     fs.mkdirSync(DOCS, { recursive: true });
 
     // 1: the base model, copied into the temp data folder so the map build works offline
-    if (!fs.existsSync(BASE_SRC)) throw new Error(`base model not found at ${BASE_SRC}: run node src/setup.js first`);
+    if (!fs.existsSync(BASE_SRC)) throw new Error(`base model not found at ${BASE_SRC}: run node src/setup.ts first`);
     fs.cpSync(BASE_SRC, path.join(GDATA, 'models', 'Xenova'), { recursive: true });
     console.log('  ok: base model copied into the temp data folder');
 

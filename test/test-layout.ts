@@ -48,7 +48,7 @@ try {
   });
   check('src root holds only entry points', () => {
     const actual = fs.readdirSync(src, { withFileTypes: true }).filter((entry) => entry.isFile() && /\.(js|ts)$/.test(entry.name)).map((entry) => entry.name).sort();
-    const entries = ['brain.js', 'brain.ts', 'setup.js', 'setup.ts'];   // the .js files are the old-path shims
+    const entries = ['brain.ts', 'setup.ts'];
     assert.deepStrictEqual(actual, entries, `Extra src files: ${actual.filter((name) => !entries.includes(name)).join(', ')}`);
   });
   check('hook path exists', () => {

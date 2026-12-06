@@ -7,14 +7,6 @@ import tseslint from 'typescript-eslint';
 export default [
   { ignores: ['node_modules/**', 'private/**', 'private-data/**', 'work/**', 'graphify-out/**'] },
   js.configs.recommended,
-  {
-    files: ['**/*.js'],   // the 3 shims that hooks call by .js path (src/brain.js, src/setup.js, src/cli/make-corpus.js)
-    languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } },
-    rules: {
-      'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],   // unused args and catch params are common and harmless here
-      'no-empty': ['error', { allowEmptyCatch: true }],                      // fail-open catches are on purpose
-    },
-  },
   // TypeScript: strict typed rules. No `any` in repo code; third-party `any` enters as `unknown` through an adapter.
   ...tseslint.configs.strictTypeChecked.map((c) => ({ ...c, files: ['**/*.ts'] })),
   {

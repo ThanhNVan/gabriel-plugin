@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-shot setup: checks node, installs packages, fetches the model, builds the rules graph and the doc maps, runs the tests.
-// Usage: node src/setup.js [--dry-run] [--skip-model] [--skip-test] [--yes] [--data <dir>] [--only model|build|test]
-//        node src/setup.js --tune [--dry-run] [--data <dir>]     (optional: Python packages for the tune run, see docs/user/TUNING.md)
+// Usage: node src/setup.ts [--dry-run] [--skip-model] [--skip-test] [--yes] [--data <dir>] [--only model|build|test]
+//        node src/setup.ts --tune [--dry-run] [--data <dir>]     (optional: Python packages for the tune run, see docs/user/TUNING.md)
 // Safe to run again. Writes only inside the data folder (and node_modules when packages change).
 import { enableCompileCache } from 'node:module';
 import fs from 'node:fs';
@@ -112,11 +112,11 @@ async function fetchModel(modelsDir: string, modelFile: string) {
   return false;
 }
 
-// ---- add-docs: node src/setup.js add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]; or add-docs <name> --code <repo> --relink ----
+// ---- add-docs: node src/setup.ts add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]; or add-docs <name> --code <repo> --relink ----
 const DOC_EXT = SUPPORTED, CODE_EXT = ['.cs', '.ts', '.js', '.py', '.java', '.go'];   // DOC_EXT: the default types the map reads (extract.js); opt-in types (OPT_IN) are counted apart
 const ADD_SKIP = new Set(['graphify-out', 'node_modules', '.git']);
 const MAX_DOC_FILES = 20000, MAX_DOC_BYTES = 500 * 1024 * 1024;
-const ADD_USAGE = 'usage: node src/setup.js add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]\n       node src/setup.js add-docs <name> --code <repo> --relink [--data <dir>]\n       node src/setup.js add-docs <name> --repo <folder> --relink [--data <dir>]';
+const ADD_USAGE = 'usage: node src/setup.ts add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]\n       node src/setup.ts add-docs <name> --code <repo> --relink [--data <dir>]\n       node src/setup.ts add-docs <name> --repo <folder> --relink [--data <dir>]';
 
 // Doc files under a folder (paths relative to it, subfolders kept), their total size, and the opt-in files left out (count per extension).
 function listDocFiles(root: string) {
@@ -302,7 +302,7 @@ async function addDocs(argv: string[]) {
   return 0;
 }
 
-// ---- --relink: node src/setup.js add-docs <name> --code <repo> --relink. Sets only the code graph of an existing doc set, then rebuilds its map ----
+// ---- --relink: node src/setup.ts add-docs <name> --code <repo> --relink. Sets only the code graph of an existing doc set, then rebuilds its map ----
 function relinkDocs(name: string, opt: { code: string | null; repo: string | null }) {
   const { checkName, projectsFile } = pathsModule;
   const { loadProjects } = projectsModule;
@@ -344,8 +344,8 @@ function relinkDocs(name: string, opt: { code: string | null; repo: string | nul
   return 0;
 }
 
-// ---- --update: node src/setup.js --update [--dry-run] [--data <dir>]. Safe to run again. Steps: register new doc folders, rebuild stale maps, suggest cases for new sections ----
-const UPDATE_USAGE = 'usage: node src/setup.js --update [--dry-run] [--data <dir>]';
+// ---- --update: node src/setup.ts --update [--dry-run] [--data <dir>]. Safe to run again. Steps: register new doc folders, rebuild stale maps, suggest cases for new sections ----
+const UPDATE_USAGE = 'usage: node src/setup.ts --update [--dry-run] [--data <dir>]';
 const UPDATE_STEPS = 5;
 const ustep = (k: number, text: string) => { console.log(`[${'#'.repeat(k).padEnd(UPDATE_STEPS, '-')}] ${String(Math.round((k * 100) / UPDATE_STEPS)).padStart(3)}% step ${k}/${UPDATE_STEPS}: ${text}`); };
 
@@ -448,10 +448,10 @@ function update(argv: string[]) {
   return counts.failed ? 1 : 0;
 }
 
-// ---- hosts: node src/setup.js --host <codex|gemini> [--apply]   |   node src/setup.js --remove-host <name> --apply ----
+// ---- hosts: node src/setup.ts --host <codex|gemini> [--apply]   |   node src/setup.ts --remove-host <name> --apply ----
 // Prints the hook config by default. Writes only with --apply: a backup first, then a JSON check, then the file. Other hooks are never removed.
-const HOST_USAGE = 'usage: node src/setup.js --host <claude|codex|gemini|copilot> [--apply]\n       node src/setup.js --remove-host <claude|codex|gemini|copilot> --apply';
-const GABRIEL_HOOK = /brain\.(js|ts)"?\s+(hook|touched)\b/;   // the command gabriel writes: node "<plugin>/src/brain.js" hook|touched --host <name>
+const HOST_USAGE = 'usage: node src/setup.ts --host <claude|codex|gemini|copilot> [--apply]\n       node src/setup.ts --remove-host <claude|codex|gemini|copilot> --apply';
+const GABRIEL_HOOK = /brain\.(js|ts)"?\s+(hook|touched)\b/;   // the command gabriel writes: node "<plugin>/src/brain.ts" hook|touched --host <name>
 const isGabriel = (cmd: unknown, name: string) => typeof cmd === 'string' && GABRIEL_HOOK.test(cmd) && cmd.includes(`--host ${name}`);
 const subcommand = (cmd: string) => (GABRIEL_HOOK.exec(cmd) || [])[2];
 
@@ -502,7 +502,7 @@ function hostSetup(argv: string[]) {
   const host = hostsMod.get(name);
   if (!host.setup) {
     line(host.name === 'claude'
-      ? (remove ? 'claude: remove the gabriel plugin in Claude Code (/plugin). setup.js writes nothing for it.' : 'claude: installed as a Claude Code plugin. setup.js writes nothing for it.')
+      ? (remove ? 'claude: remove the gabriel plugin in Claude Code (/plugin). setup.ts writes nothing for it.' : 'claude: installed as a Claude Code plugin. setup.ts writes nothing for it.')
       : host.name === 'copilot'
         ? `copilot: Copilot ignores what a prompt hook prints, so no hook file is written. Add these lines to ${path.join(host.rulesHome(), 'copilot-instructions.md')}:
 `
@@ -551,7 +551,7 @@ async function main(argv: string[]) {
     try { return update(argv.filter((a) => a !== '--update')); } catch (e) { console.error(errMessage(e) + '\n' + UPDATE_USAGE); return 1; }
   }
   let opts: SetupOpts;
-  try { opts = parseArgs(argv); } catch (e) { console.error(errMessage(e) + '\nusage: node src/setup.js [--dry-run] [--skip-model] [--skip-test] [--yes] [--data <dir>] [--only model|build|test] [--tune]'); return 2; }
+  try { opts = parseArgs(argv); } catch (e) { console.error(errMessage(e) + '\nusage: node src/setup.ts [--dry-run] [--skip-model] [--skip-test] [--yes] [--data <dir>] [--only model|build|test] [--tune]'); return 2; }
   if (opts.data) process.env.GABRIEL_DATA = path.resolve(expandHome(opts.data));
   return run(opts);
 }
@@ -743,7 +743,7 @@ async function run(opts: SetupOpts) {
   if (runs(7)) {
     step(7, 'build the rules graph');
     const brain = PATHS.brain;
-    if (dry) line(`(dry run) would run: node src/brain.js build`);
+    if (dry) line(`(dry run) would run: node src/brain.ts build`);
     else {
       const r = runNode([brain, 'build'], { skipModel: opts.skipModel });
       if (r.status !== 0) { line(`rules graph failed (exit ${String(r.status)})`); return 1; }

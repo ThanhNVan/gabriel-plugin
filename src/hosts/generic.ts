@@ -1,4 +1,4 @@
-// Any other tool, through `brain.js context "<prompt>"`. Plain text out (the block only). No session unless --session is given.
+// Any other tool, through `brain.ts context "<prompt>"`. Plain text out (the block only). No session unless --session is given.
 // Rules folder: GABRIEL_RULES_HOME, then BRAIN_HOME, then ~/.claude. Rule file: CLAUDE.md by default. No context file, so every rule can be injected.
 import os from 'node:os';
 import path from 'node:path';

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regression check for matching quality, on the REAL rules of this machine. Read-only.
 //   node eval/eval-rules.ts          prints one line per prompt, then a summary; exit 1 if anything failed
-// Run it after every edit to thesaurus.json or brain.js. Add a line to CASES when you meet a miss or a false hit.
+// Run it after every edit to thesaurus.json or brain.ts. Add a line to CASES when you meet a miss or a false hit.
 //   want: text that must be in the injected rules.   not: text that must NOT be there.   none: nothing may be injected.
 import fs from 'node:fs';
 import path from 'node:path';

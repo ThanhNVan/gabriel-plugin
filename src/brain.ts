@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Brain graph v2: turn ~/.claude rules and memory into a graph, then pick the few nodes a prompt needs.
 // Matches by words (plus thesaurus.json synonyms) and by meaning (a small local embedding model).
-//   node brain.js build [--require-embeddings]   build graph.json, then vectors (downloads the model once)
-//   node brain.js query "<text>"                 show what would be injected for this text
-//   node brain.js hook [--host claude|codex|gemini|generic]     prompt hook (JSON on stdin, JSON on stdout for the host, fails open)
-//   node brain.js touched [--host <name>]                        post-tool hook (JSON on stdin, prints nothing)
-//   node brain.js context "<prompt>" [--host <name>] [--session <id>]   the same block as plain text, for any tool
-//   node brain.js refresh                        embed nodes that have no vector yet (the hook starts this itself)
+//   node brain.ts build [--require-embeddings]   build graph.json, then vectors (downloads the model once)
+//   node brain.ts query "<text>"                 show what would be injected for this text
+//   node brain.ts hook [--host claude|codex|gemini|generic]     prompt hook (JSON on stdin, JSON on stdout for the host, fails open)
+//   node brain.ts touched [--host <name>]                        post-tool hook (JSON on stdin, prints nothing)
+//   node brain.ts context "<prompt>" [--host <name>] [--session <id>]   the same block as plain text, for any tool
+//   node brain.ts refresh                        embed nodes that have no vector yet (the hook starts this itself)
 // Host: --host, else env GABRIEL_HOST, else claude. Env BRAIN_HOME overrides ~/.claude (used by the test). Only the build step may use the network (model download).
 // --data <dir> sets the data folder (GABRIEL_DATA) for this run: other hosts do not see Claude Code's settings.json env.
 import { enableCompileCache } from 'node:module';
@@ -45,8 +45,7 @@ interface DriftSet { changed: number; commits: number; docsBehindDays: number | 
 interface ModeCtx { arg: string | undefined; host: HostAdapter; home: string; argv: string[] }
 
 enableCompileCache();
-// the shim src/brain.js runs this file too: there import.meta.main is false here, so the entry file name decides
-if (import.meta.main || /^brain\.[jt]s$/.test(path.basename(process.argv[1] ?? ''))) { const i = process.argv.indexOf('--data'); const v = process.argv[i + 1]; if (i > 0 && v) { process.env.GABRIEL_DATA = v; process.argv.splice(i, 2); } }
+if (import.meta.main) { const i = process.argv.indexOf('--data'); const v = process.argv[i + 1]; if (i > 0 && v) { process.env.GABRIEL_DATA = v; process.argv.splice(i, 2); } }
 const MODEL = projectsMod.embedModel();   // the model id in use, read once at start
 const { getProject } = projectsMod;
 
@@ -150,7 +149,7 @@ function noteMiss(sessionId: string, file: string) {
 }
 
 // When a doc or the code graph changed since the map was built, rebuild it in the background (once per 10 minutes). The old map keeps serving.
-// A folder under <data>/docs with files that is not a doc set yet: run `setup.js --update` in the background, which adds it and builds its map.
+// A folder under <data>/docs with files that is not a doc set yet: run `setup.ts --update` in the background, which adds it and builds its map.
 // Only with a projects.json (without one, auto mode already reads every folder there). At most one run per 10 minutes. True when started.
 function registerNewDocFolders(home: string) {
   const docs = path.join(dataDir(home), 'docs');
@@ -527,7 +526,7 @@ async function hook(host: HostAdapter) {
   } catch (e) { debug('hook', e); /* fail open: never block a prompt */ }
 }
 
-// For `brain.js context "<prompt>"`: the same items as the hook, as plain text. Pin commands give their reply. Short prompts and slash commands give ''.
+// For `brain.ts context "<prompt>"`: the same items as the hook, as plain text. Pin commands give their reply. Short prompts and slash commands give ''.
 async function contextText(prompt: string, sid: string, host: HostAdapter, transcriptPath = '', cwd = '') {
   const cmd = pinMod.parsePin(prompt), cmdNote = cmd ? pinNote(cmd, sid) : null;
   if (cmdNote !== null) return cmdNote;   // the same pin reply as hook()
@@ -567,7 +566,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       for (const w of g.graph.warnings) console.log('WARNING ' + w);
       const embed = await getEmbedder(true);
       if (!embed) {
-        console.log('embeddings: not available (run /gabriel:setup, or node src/setup.js, to install the model). Words and synonyms only.');
+        console.log('embeddings: not available (run /gabriel:setup, or node src/setup.ts, to install the model). Words and synonyms only.');
         if (process.argv.includes('--require-embeddings')) process.exitCode = 3;
       } else {
         const r = await embedNodes(home, g, embed);
@@ -589,7 +588,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       await hook(host);
     },
   },
-  // plain text for any tool: node brain.js context "<prompt>" [--host <name>] [--session <id>]
+  // plain text for any tool: node brain.ts context "<prompt>" [--host <name>] [--session <id>]
   'context': {
     args: '"<prompt>" [--host <name>] [--session <id>]',
     run: async ({ host }) => {
@@ -612,7 +611,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
   'forget': {
     args: '"<text>"',
     run: ({ arg, home }) => {
-      if (!arg) console.log('usage: node brain.js forget "<text>"');
+      if (!arg) console.log('usage: node brain.ts forget "<text>"');
       else console.log(`forgot ${history.forget(home, arg)} prompt(s)`);
     },
   },
@@ -625,7 +624,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       for (const e of gdb.top(home)) console.log(`${String(e.w).padStart(4)}  ${txt(e, 'x')} -- ${txt(e, 'y')}`);
     },
   },
-  // node brain.js related "word": linked keywords and the prompts that hold it
+  // node brain.ts related "word": linked keywords and the prompts that hold it
   'related': {
     args: '"<word>"',
     run: ({ arg, home }) => {
@@ -650,7 +649,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
   'build-dq': {
     args: '[--project <name>] [--code]',
     run: async ({ home }) => {
-      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] ?? '' : mkMod.defaultProject() || '';   // node brain.js build-dq [--project <name>] [--code]
+      const bi = process.argv.indexOf('--project'), project = bi >= 0 ? process.argv[bi + 1] ?? '' : mkMod.defaultProject() || '';   // node brain.ts build-dq [--project <name>] [--code]
       const kind = process.argv.includes('--code') ? 'code' : 'doc';
       try { const r = await dqMod.embedAll(home, project, kind); console.log(`${kind} question index: ${r.questions} questions for ${r.sections} sections (${project})`); } catch (e) { console.error('build-dq failed: ' + errMessage(e)); process.exitCode = 1; }
     },
@@ -683,7 +682,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
   'build-mk': {
     args: '[<project name>|all]',
     run: async ({ arg, home }) => {
-      const mk = mkMod, bad = !!arg && arg !== 'all' && !getProject(arg), list = bad ? [] : arg === 'all' ? mk.projectNames() : [arg || mk.defaultProject() || ''];   // node brain.js build-mk [<project name>|all]
+      const mk = mkMod, bad = !!arg && arg !== 'all' && !getProject(arg), list = bad ? [] : arg === 'all' ? mk.projectNames() : [arg || mk.defaultProject() || ''];   // node brain.ts build-mk [<project name>|all]
       if (bad) { console.log(`unknown doc set: ${arg}`); process.exitCode = 1; }   // a typo must not build the default set
       for (const [i, project] of list.entries()) {
         if (list.length > 1) console.log(`[${String(i + 1)}/${String(list.length)}] ${getProject(project)?.label ?? project}`);
@@ -695,7 +694,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       }
     },
   },
-  // show a project's map for a text: node brain.js mk "text" [--no-meaning] [--project <name>]
+  // show a project's map for a text: node brain.ts mk "text" [--no-meaning] [--project <name>]
   'mk': {
     args: '"<text>"',
     run: async ({ arg, home }) => {
@@ -707,7 +706,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       console.log(`[${Date.now() - t0} ms${res ? `, ${res.seeds} seeds, best ${res.best.toFixed(2)}` : ''}]`);
     },
   },
-  // why a prompt got no map, one line per doc set: node brain.js why "<prompt>" [--session <id>]. Writes nothing: no learning, no session state.
+  // why a prompt got no map, one line per doc set: node brain.ts why "<prompt>" [--session <id>]. Writes nothing: no learning, no session state.
   'why': {
     args: '"<prompt>" [--session <id>]',
     run: async ({ arg, home }) => {
@@ -743,7 +742,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
         // the first problem of a set and the one command that fixes it (null when the set is healthy)
         const fixFor = (p: string, s: ReturnType<typeof mk.status>, gp: string | null | undefined) => {
           if (gp && !fs.existsSync(gp)) return `/gabriel:add-docs ${p} --code ${path.dirname(path.dirname(gp))} --relink`;
-          if (!s.nDoc) return `node src/brain.js build-mk ${p}`;
+          if (!s.nDoc) return `node src/brain.ts build-mk ${p}`;
           if (s.stale) return '/gabriel:update';
           if (!getProject(p)?.fallback && !fs.existsSync(path.join(paths.privateDir(p), 'eval-cases.json'))) return `node eval/suggest-cases.ts --project ${p}`;
           return null;
@@ -761,7 +760,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
         console.log(`map:   ${s.mapCommit ? s.mapCommit.slice(0, 8) : 'none'}${s.built ? ' built ' + new Date(s.built).toISOString().slice(0, 16).replace('T', ' ') : ''}${s.nCode ? `, ${s.nCode} code + ${s.nDoc} doc neurons, ${s.learned} learned link(s)` : ''}`);
         console.log(`graph: ${s.graphCommit ? s.graphCommit.slice(0, 8) : 'unknown'} (graphify-out/graph.json)   .last_update_commit: ${s.lastUpdateCommit ? s.lastUpdateCommit.slice(0, 8) : 'none'}`);
         const same = s.mapCommit && s.graphCommit && s.mapCommit === s.graphCommit;
-        console.log(s.stale || !same ? 'STALE: run  node --max-old-space-size=4096 brain.js build-mk' : 'OK: the map matches the graph and the docs');
+        console.log(s.stale || !same ? 'STALE: run  node --max-old-space-size=4096 brain.ts build-mk' : 'OK: the map matches the graph and the docs');
         if (s.graphCommit && s.lastUpdateCommit && s.graphCommit !== s.lastUpdateCommit) console.log('NOTE: graph.json commit differs from .last_update_commit (see the Stamp check in the update-docs skill)');
       }
     },
@@ -784,7 +783,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
         const result = mk.forgetMistakes(home, project);
         for (const name of project ? [project] : mk.projectNames()) {
           try { await dqMod.undoLearnedDq(home, name); }
-          catch { console.log(`learned questions removed; run: node src/brain.js build-dq --project ${name}`); }
+          catch { console.log(`learned questions removed; run: node src/brain.ts build-dq --project ${name}`); }
         }
         console.log(`forgot ${result.rows} mistake row(s) and ${result.files.length} file(s)`);
         return;
@@ -794,7 +793,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       for (const r of rows) console.log(`${r.n}x  ${new Date(r.t).toISOString().slice(0, 10)}  ${r.kind}  ${r.file}  "${r.prompt.slice(0, 80)}"`);
     },
   },
-  // node brain.js learn-reset [name]: forget what the map learned from use (the docs and graph are untouched); a name limits it to one doc set
+  // node brain.ts learn-reset [name]: forget what the map learned from use (the docs and graph are untouched); a name limits it to one doc set
   'learn-reset': {
     args: '[name]',
     run: ({ arg, home }) => {
@@ -857,7 +856,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
       writeAtomic(path.join(paths.dataDir(), 'drift.json'), JSON.stringify({ t: Date.now(), sets }));
     },
   },
-  // after a Codex step: node brain.js touched-files <file>... ; learns from the newest map (any session, last 45 min)
+  // after a Codex step: node brain.ts touched-files <file>... ; learns from the newest map (any session, last 45 min)
   'touched-files': {
     args: '<file>...',
     run: ({ home }) => {
@@ -870,7 +869,7 @@ export { MODES, buildNote };
 
 // The usage line, built from MODES so it cannot go stale.
 function usage() {
-  return 'usage: node brain.js ' + Object.keys(MODES).map((name) => `${name} ${MODES[name]?.args ?? ''}`.trim()).join(' | ');
+  return 'usage: node brain.ts ' + Object.keys(MODES).map((name) => `${name} ${MODES[name]?.args ?? ''}`.trim()).join(' | ');
 }
 
 export async function main() {

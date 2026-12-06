@@ -93,9 +93,9 @@ function targetFinder(db: Db, project: string) {
 
 async function run(opts: { out: string; negs?: number; projects?: string[]; rich?: boolean }) {
   const embed = await getEmbedder(false);
-  if (!embed) throw new Error('embedding model not installed: run node src/brain.js setup');
+  if (!embed) throw new Error('embedding model not installed: run node src/brain.ts setup');
   const home = rules.homeDir(), dbPath = dbFile(home);
-  if (!fs.existsSync(dbPath)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
+  if (!fs.existsSync(dbPath)) throw new Error('no map database yet: run node src/brain.ts build-mk all first');
   const all = loadProjects().map((p) => p.name);
   const names = (opts.projects || all).filter((n) => {
     if (fs.existsSync(casesFile(n))) return true;

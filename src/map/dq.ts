@@ -2,7 +2,7 @@
 // Their meaning numbers let a question like "why is the browser blocking my request" find the CORS section even when the section never says that.
 // One index per project and kind: dq.<project>.bin (kind 'doc') or dqc.<project>.bin (kind 'code'), each with an .idx.json, in the data folder.
 // kind 'code' reads code-questions.json: {<ClassLabel>: [questions]}, the same shape as doc-questions.json.
-//   embedAll(home, project, kind)  reads the questions file, writes the index files   (run: node brain.js build-dq --project <name> [--code])
+//   embedAll(home, project, kind)  reads the questions file, writes the index files   (run: node brain.ts build-dq --project <name> [--code])
 //   load(home, project, kind)      { keys, vecs, dim } or null when the index is not built (the map then works without it)
 import fs from 'node:fs';
 import path from 'node:path';

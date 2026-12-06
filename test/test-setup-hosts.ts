@@ -1,4 +1,4 @@
-// Tests for `node src/setup.js --host <name>` and `--remove-host <name> --apply`. Temp HOME and USERPROFILE: the real ~/.codex and ~/.gemini are never touched.
+// Tests for `node src/setup.ts --host <name>` and `--remove-host <name> --apply`. Temp HOME and USERPROFILE: the real ~/.codex and ~/.gemini are never touched.
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SETUP = path.join(ROOT, 'src', 'setup.js');
+const SETUP = path.join(ROOT, 'src', 'setup.ts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-hosts-test-'));
 process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });
 const home = path.join(tmp, 'home');

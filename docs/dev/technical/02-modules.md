@@ -2,7 +2,7 @@
 
 Each row is one file. "Called by" lists the files that load or run it. Groups follow the communities in `graphify-out/GRAPH_REPORT.md` (names in brackets).
 
-All files are TypeScript. Node 24 runs them directly; `tsc --noEmit` checks the types. The shims `src/brain.js`, `src/setup.js` and `src/cli/make-corpus.js` only load the `.ts` file of the same name (for one release).
+All files are TypeScript. Node 24 runs them directly; `tsc --noEmit` checks the types.
 
 Not listed: `test/` ([03-dev-workflow.md](03-dev-workflow.md)) and `src/core/thesaurus.json` (a word list read by `rules.ts`).
 

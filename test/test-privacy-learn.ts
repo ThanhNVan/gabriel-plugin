@@ -29,7 +29,7 @@ async function main() {
     db.close(); check(stored);
     await dq.learnDq(home, 'alpha', { embed: (texts: string[]) => Promise.resolve(texts.map(() => [1, 0, 0, 0])), minN: 1 });
     check(fs.readFileSync(path.join(paths.privateDir('alpha'), 'learned-doc-questions.json'), 'utf8'));
-    const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/brain.js'), 'mistakes', '--project', 'alpha'], { encoding: 'utf8', env: { ...process.env } });
+    const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '../src/brain.ts'), 'mistakes', '--project', 'alpha'], { encoding: 'utf8', env: { ...process.env } });
     assert.strictEqual(child.status, 0, child.stderr); check(child.stdout);
     console.log('ALL PASSED');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

@@ -75,7 +75,7 @@ function exportPairs(opts: PairOpts = {}) {
   const names = (opts.projects || projectsWithCases()).filter((n) => fs.existsSync(casesFile(n)));   // doc pairs: projects with eval-cases.json (a code-only project adds none)
   const codeNames = opts.projects || loadProjects().map((p) => p.name);   // code pairs: every project (one with no code rows adds none)
   const file = dbFile();
-  if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
+  if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.ts build-mk all first');
 
   const db = new DatabaseSync(file, { readOnly: true });
   const matched: { project: string; c: TuneCase; row: { file: string; section: string; text: string } }[] = [];   // { project, c, row }: a case with the first doc section it matches

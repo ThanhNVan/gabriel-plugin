@@ -56,7 +56,7 @@ function setPins(home: Home, sessionId: unknown, names: string[] | null) {
   } catch { return false; }
 }
 
-// Refresh the pin file's mtime to now (its age is the 7-day cleanup clock in brain.js dedupe). True when touched; false with no file or a bad id. Never throws.
+// Refresh the pin file's mtime to now (its age is the 7-day cleanup clock in brain.ts dedupe). True when touched; false with no file or a bad id. Never throws.
 function touchPin(home: Home, sessionId: unknown) {
   try {
     if (typeof sessionId !== 'string' || !ID.test(sessionId)) return false;

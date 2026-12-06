@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync, type SpawnSyncReturns } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
+const SETUP = path.join(ROOT, 'src', 'setup.ts'), BRAIN = path.join(ROOT, 'src', 'brain.ts');
 const RETRAIN = path.join(ROOT, 'src', 'learn', 'retrain.ts'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.ts');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gabriel-workflow-'));

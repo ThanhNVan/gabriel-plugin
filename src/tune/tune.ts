@@ -1,6 +1,6 @@
 // Optional: tune the meaning model on your own eval questions, score it on a copy of your data, keep it only if it wins.
 //   node src/tune/tune.ts [--venv <dir>] [--yes]   the whole run: 5 steps (slow on CPU; see docs/user/TUNING.md)
-//                                                  --venv defaults to <dataDir>/tune-venv (made by node src/setup.js --tune)
+//                                                  --venv defaults to <dataDir>/tune-venv (made by node src/setup.ts --tune)
 //   node src/tune/tune.ts ... --force              keep the tuned model even when the keep rule says roll back (R27)
 //   node src/tune/tune.ts ... --no-keep            score and print only: never keep, never change projects.json
 //   node src/tune/tune.ts --rollback              remove embedModel from projects.json (config only)
@@ -306,13 +306,13 @@ async function main(argv: string[]) {
   }
   const venv = o.venv ?? pickVenv(paths.dataDir());
   console.log(`venv: ${venv}`);
-  if (!fs.existsSync(venv)) throw new Error(`no tune venv at ${venv}: run /gabriel:setup --tune first (or node src/setup.js --tune)`);
+  if (!fs.existsSync(venv)) throw new Error(`no tune venv at ${venv}: run /gabriel:setup --tune first (or node src/setup.ts --tune)`);
   venvPython(venv);   // fails early when the venv has no python
   const cur = readConfig();
   if (cur?.embedModel && !o.noKeep) throw new Error(`projects.json already sets embedModel "${cur.embedModel as string}". Run --rollback first, then tune again.`);
   const projects = loadProjects().map((p) => p.name).filter((n) => { const h = caseFilesOf(n); return h.main || h.code.length > 0; }).filter((n) => !o.projects || o.projects.includes(n));   // --projects: train and score only these sets
   if (!projects.length) throw new Error('no eval cases yet: write eval-cases.json for a project first (docs/user/EVAL.md)');
-  if (!fs.existsSync(dbFile())) throw new Error('no map yet: run node src/brain.js build-mk all first');
+  if (!fs.existsSync(dbFile())) throw new Error('no map yet: run node src/brain.ts build-mk all first');
   if (!o.yes) {
     if (!process.stdin.isTTY) throw new Error('this run downloads packages and can take a long time: add --yes to start');
     if (!(await ask('Start the tune run? It can take a long time and downloads packages. (y/N) '))) throw new Error('cancelled');

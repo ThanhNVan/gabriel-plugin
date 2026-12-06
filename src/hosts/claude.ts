@@ -1,5 +1,5 @@
 // Claude Code. This is today's behavior: the same stdin fields and the same stdout bytes for the same input.
-// Installed as a plugin (hooks/hooks.json), so setup.js writes nothing for it.
+// Installed as a plugin (hooks/hooks.json), so setup.ts writes nothing for it.
 import os from 'node:os';
 import path from 'node:path';
 import { readCommon, toolInput } from './common.ts';

@@ -1,4 +1,4 @@
-// Self-test for brain.js. Uses a fake ~/.claude in a temp folder. Prints "ALL PASSED" or throws.
+// Self-test for brain.ts. Uses a fake ~/.claude in a temp folder. Prints "ALL PASSED" or throws.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +19,7 @@ process.env.GABRIEL_DATA = path.join(home, 'brain', 'data');
 const { MODES } = await import('../src/brain.ts');
 for (const m of ['build', 'query', 'hook', 'touched', 'touched-files', 'context', 'refresh', 'graph', 'related', 'check', 'build-dq', 'build-mk', 'learn-show', 'learn-reset', 'mk-status', 'mk', 'why', 'forget'])
   assert.strictEqual(typeof MODES[m]?.run, 'function', 'mode ' + m);
-const usageOut = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'nonsense'], { encoding: 'utf8' }).stdout;
+const usageOut = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.ts'), 'nonsense'], { encoding: 'utf8' }).stdout;
 for (const m of Object.keys(MODES)) assert.ok(usageOut.includes(m), 'usage names ' + m);
 // Task 5: skipReason() gives the reason hook() skips a prompt, and `why` prints it without a search
 const { skipReason } = await import('../src/brain.ts');

@@ -1,4 +1,4 @@
-// Tests for `node src/setup.js add-docs`. Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
+// Tests for `node src/setup.ts add-docs`. Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import type { ProjectsFile } from '../src/types/domain.ts';
 import { outText as text } from './test-util.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
+const SETUP = path.join(ROOT, 'src', 'setup.ts'), BRAIN = path.join(ROOT, 'src', 'brain.ts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'add-docs-test-'));
 process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });
 

@@ -143,7 +143,7 @@ const MINE_TOP = 8, MINE_BATCH = 64;
 
 async function mineHard(db: Db, project: string, rows: Row[], skip: Set<string>, seed: number, scenarioPer: number) {
   const embed = await getEmbedder(false);
-  if (!embed) throw new Error('embedding model not installed: run node src/brain.js setup, or drop --mine');
+  if (!embed) throw new Error('embedding model not installed: run node src/brain.ts setup, or drop --mine');
   const uniq = [...new Set(questionsOf(rows, { seed, skip, scenarioPer }).map((p) => p.q))];
   const qv = new Map<string, Float32Array>();
   const vrows = db.prepare('SELECT label, v FROM vecc WHERE project = ?').all(project);
@@ -206,7 +206,7 @@ function parseArgs(argv: string[]) {
 async function run(opts: { out: string; seed?: number; negs?: number; mine?: boolean }) {
   const seed = opts.seed ?? 42, negs = opts.negs ?? 4;
   const file = dbFile();
-  if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.js build-mk all first');
+  if (!fs.existsSync(file)) throw new Error('no map database yet: run node src/brain.ts build-mk all first');
   const names = loadProjects().map((p) => p.name);
   const skip = caseQuestionSkip(new Set(names));
 

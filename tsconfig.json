@@ -17,5 +17,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*", "test/**/*", "eval/**/*", "tools/**/*", "*.ts"],
-  "exclude": ["node_modules", "work", "private", "private-data", "graphify-out", "src/brain.js", "src/setup.js", "src/cli/make-corpus.js"]
+  "exclude": ["node_modules", "work", "private", "private-data", "graphify-out"]
 }

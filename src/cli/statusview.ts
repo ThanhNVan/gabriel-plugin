@@ -1,4 +1,4 @@
-// The status block of one doc set, for `brain.js mk-status all`. Pure: no file reads, no console output.
+// The status block of one doc set, for `brain.ts mk-status all`. Pure: no file reads, no console output.
 // v = { label, name, s, graphPath, graphExists, repo, repoExists, fix }; s is what mk.status() returns.
 import type { MapStatus } from '../map/build.ts';
 

@@ -364,7 +364,7 @@ void (async () => {
     assert.strictEqual(mk.status(home, 'beta').learned, 0, 'beta has none: the count is per doc set');
     assert.strictEqual(mk.learnReset(home, 'beta'), 0, 'a reset of beta deletes nothing of alpha');
     assert.ok((mk.status(home, 'alpha').learned ?? 0) > 0);
-    const badSet = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'learn-reset', 'nope'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' });
+    const badSet = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.ts'), 'learn-reset', 'nope'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' });
     assert.strictEqual(badSet.status, 1, 'an unknown doc set exits with 1');
     assert.ok(/unknown doc set: nope/.test(badSet.stdout + badSet.stderr), 'an unknown doc set is named');
     assert.ok((mk.status(home, 'alpha').learned ?? 0) > 0, 'an unknown doc set deletes nothing');
@@ -383,7 +383,7 @@ void (async () => {
     assert.ok(must(mk.search(home, 'how does the order handler save an order', {}), 'old map').code.some((c) => c.n.label === 'OrderHandler'), 'the old map still answers');
 
     // mk-status all: the Alpha line shows its graph path, and GRAPH MISSING when the file is gone
-    const statusRun = () => execFileSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'mk-status', 'all'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' }).split('\n');
+    const statusRun = () => execFileSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.ts'), 'mk-status', 'all'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' }).split('\n');
     // the whole Alpha block: its header line and the lines below it, up to the empty line
     const blockOf = (label: string) => { const ls = statusRun(), i = ls.findIndex((l) => l.startsWith(label)); if (i < 0) return ''; const out: string[] = []; for (const l of ls.slice(i)) { if (l === '') break; out.push(l); } return out.join('\n'); };
     const statusAlpha = () => blockOf('Alpha');
@@ -396,7 +396,7 @@ void (async () => {
       assert.match(fixOf('Alpha') || '', /^ {2}fix: \/gabriel:add-docs alpha --code .* --relink$/, 'a missing graph gets the add-docs fix');
     } finally { fs.renameSync(gfile + '.away', gfile); }
     // Ref docs has no map and no graph: its first problem is the missing map
-    assert.strictEqual(fixOf('Ref docs'), '  fix: node src/brain.js build-mk ref', 'a set with no map gets the build-mk fix');
+    assert.strictEqual(fixOf('Ref docs'), '  fix: node src/brain.ts build-mk ref', 'a set with no map gets the build-mk fix');
     // a healthy set (fresh map, graph, eval cases) prints no fix line; without its eval cases it gets the suggest fix
     const evalFile = path.join(DATA, 'private', 'alpha', 'eval-cases.json');
     write(evalFile, '[]');
@@ -406,7 +406,7 @@ void (async () => {
     write(evalFile, '[]');
 
     // build-mk: an unknown set name stops with an error (it does not build the default set); a build never clears a lock that names another set
-    const buildCli = (args: string[]) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'build-mk', ...args], { env: { ...process.env, BRAIN_HOME: home, GABRIEL_NO_DOWNLOAD: '1' }, encoding: 'utf8', timeout: 600000 });
+    const buildCli = (args: string[]) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.ts'), 'build-mk', ...args], { env: { ...process.env, BRAIN_HOME: home, GABRIEL_NO_DOWNLOAD: '1' }, encoding: 'utf8', timeout: 600000 });
     const unknown = buildCli(['nosuchset']);
     assert.strictEqual(unknown.status, 1, 'an unknown set name must exit 1');
     assert.ok((unknown.stdout + unknown.stderr).includes('unknown doc set: nosuchset'), 'the message names the unknown set');

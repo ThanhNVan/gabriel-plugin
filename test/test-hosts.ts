@@ -9,7 +9,7 @@ import * as hosts from '../src/hosts/index.ts';
 import * as brain from '../src/brain.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BRAIN = path.join(ROOT, 'src', 'brain.js');
+const BRAIN = path.join(ROOT, 'src', 'brain.ts');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hosts-test-'));
 process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });

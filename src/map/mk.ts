@@ -4,7 +4,7 @@
 //             doc->doc (links, same section, shared code names)
 //   firing    a prompt lights seed neurons by words, synonyms and meaning; the light then spreads a few steps
 //             along the synapses (hubs are damped, each step keeps only the strongest) and the strongest neurons are shown.
-// Everything lives in one derived file, data/mk.db (not in git; rebuilt by `node brain.js build-mk`). Any trouble = no map, never a failed prompt.
+// Everything lives in one derived file, data/mk.db (not in git; rebuilt by `node brain.ts build-mk`). Any trouble = no map, never a failed prompt.
 import { CODE_NAMES, NAMES, NN_GAP, defaultProject, projectNames, dbFile, docsRoot, graphPathOf } from './shared.ts';
 import { codeText, richText, commentOf, codeLabels, resetCodeDesc } from './code-text.ts';
 import { rowScore, loadRankFile, codeRankFile, rankDocs } from './rank.ts';

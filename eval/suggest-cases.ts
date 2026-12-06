@@ -2,7 +2,7 @@
 // The suggested question is the heading plus the first sentence of the section. That is a starting point only:
 // review the file, rewrite each question in your own words (not the heading), then save it as eval-cases.json. This script never writes eval-cases.json.
 //   node eval/suggest-cases.ts --project <name>     (default: the default project)
-// sectionCases() is shared with `node src/setup.js --update` (new sections only).
+// sectionCases() is shared with `node src/setup.ts --update` (new sections only).
 import fs from 'node:fs';
 import path from 'node:path';
 import * as mk from '../src/map/mk.ts';

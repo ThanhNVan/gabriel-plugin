@@ -21,7 +21,7 @@ const CODE_NAMES = ['activation', 'shown code', 'meaning neighbour', 'name meani
 const NAMES = ['activation', 'words', 'heading words', 'meaning', 'heading meaning', 'word coverage', 'heading coverage', 'file size', 'first chunk of file', 'depth', 'meaning vs best', 'heading meaning vs best', 'coverage vs best', 'findings or backlog doc', 'non-developer or README', 'best meaning in section', 'query share of chunk', 'file best meaning vs best', 'file word share', 'problem question and findings doc', 'core doc', 'question meaning', 'question meaning vs best'];
 const NN_GAP = 3;
 const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.js
-const SIM_FLOOR = 0.2, SIM_SPAN = 0.35, SIM_GATE = 0.3;         // meaning score of a doc chunk, same calibration as brain.js
+const SIM_FLOOR = 0.2, SIM_SPAN = 0.35, SIM_GATE = 0.3;         // meaning score of a doc chunk, same calibration as brain.ts
 const HEAD_GATE = 0.52;   // a question this close in meaning to a section title passes the gate on its own
 const ROUTE_NAMED = 1.2;   // see searchAll
 const ALSO_CLOSE = 0.4, FALLBACK_IF_WEAKER_THAN = 1.6, ALSO_CHARS = 1100;   // a second project block when its score is within 0.4 of the best; the fallback docs are only asked when the project's own best is under 1.6

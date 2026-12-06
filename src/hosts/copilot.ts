@@ -1,5 +1,5 @@
 // GitHub Copilot (CLI and VS Code agent). Copilot drops the output of a userPromptSubmitted command hook, so gabriel cannot add the map
-// to each prompt (see docs/user/HOSTS.md). Copilot calls `brain.js context "<prompt>" --host copilot` itself, told to by its instructions file.
+// to each prompt (see docs/user/HOSTS.md). Copilot calls `brain.ts context "<prompt>" --host copilot` itself, told to by its instructions file.
 // No postToolUse hook either: `touched` learns only after a map was shown in the same session, and Copilot never gets one from a hook.
 import os from 'node:os';
 import path from 'node:path';

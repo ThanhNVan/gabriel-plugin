@@ -35,7 +35,7 @@ try {
     { name: 'bare', root: EMPTY, layout: 'all-md', graph: null },
 { name: 'sample-long-name', root: CORPUS, layout: 'all-md', graph: null }] }));
 
-  let r = cli('src/brain.js', ['build-mk', 'sample']);
+  let r = cli('src/brain.ts', ['build-mk', 'sample']);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   step('map built for sample');
 
@@ -92,7 +92,7 @@ try {
   // a long doc set name: the summary line still has a space before "strict", so retrain.ts can read the score
   {
     const cases = path.join(privateDir('sample'), 'eval-cases.json');
-    const b = cli('src/brain.js', ['build-mk', 'sample-long-name']);
+    const b = cli('src/brain.ts', ['build-mk', 'sample-long-name']);
     assert.strictEqual(b.status, 0, b.stdout + b.stderr);
     const e = cli('eval/eval-map.ts', ['--project', 'sample-long-name', '--cases', cases]);
     assert.match(e.stdout, /^ {2}.+? questions\s+strict \d+\/\d+/m, 'retrain.ts strictOf() must match: ' + e.stdout);
@@ -134,7 +134,7 @@ try {
   // --why: one class per DOC or FAIL result. The fixture doc has five sections that all match the question; the map shows only two per file,
   // so the other sections are candidates that are not shown (section-rank).
   fs.writeFileSync(path.join(CORPUS, 'lantern.md'), '# Lantern\n\n' + ['Hallway', 'Garden', 'Kitchen', 'Attic', 'Cellar'].map((s) => `## ${s} lamp\n\nThe lantern and the lamp in the ${s.toLowerCase()} glow on the wall.\n`).join('\n'));
-  r = cli('src/brain.js', ['build-mk', 'sample']);
+  r = cli('src/brain.ts', ['build-mk', 'sample']);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   fs.writeFileSync(path.join(privateDir('sample'), 'eval-cases.json'), JSON.stringify([{ id: 'WHY-1', q: 'lantern lamp', doc: 'lantern', sec: 'Cellar', set: 'dev', tier: 'easy' }]));
   r = cli('eval/eval-map.ts', ['--project', 'sample', '--why']);

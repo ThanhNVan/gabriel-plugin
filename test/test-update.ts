@@ -1,4 +1,4 @@
-// Tests for `node src/setup.js --update`. Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
+// Tests for `node src/setup.ts --update`. Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SETUP = path.join(ROOT, 'src', 'setup.js'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.ts');
+const SETUP = path.join(ROOT, 'src', 'setup.ts'), SUGGEST = path.join(ROOT, 'eval', 'suggest-cases.ts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'update-test-'));
 process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });
 

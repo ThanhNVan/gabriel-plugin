@@ -29,7 +29,7 @@ if (process.env.GABRIEL_RERANK_SMOKE !== '1') {
 }
 const py = venvPython() ?? '';   // '' means no venv
 if (!py) {
-  console.log('rerank smoke test skipped (no tune venv; run node src/setup.js --tune)');
+  console.log('rerank smoke test skipped (no tune venv; run node src/setup.ts --tune)');
   process.exit(0);
 }
 

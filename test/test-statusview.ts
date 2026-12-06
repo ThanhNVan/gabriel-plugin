@@ -7,9 +7,9 @@ assert.deepStrictEqual(statusBlock({ label: 'Alpha', name: 'alpha', s: { nCode: 
   '  graph  /x/graphify-out/graph.json',
   '  repo   /x/code',
 ]);
-assert.deepStrictEqual(statusBlock({ label: 'Notes', name: 'notes', s: { stale: false }, graphPath: null, graphExists: false, repo: null, repoExists: false, fix: 'node src/brain.js build-mk notes' }), [
+assert.deepStrictEqual(statusBlock({ label: 'Notes', name: 'notes', s: { stale: false }, graphPath: null, graphExists: false, repo: null, repoExists: false, fix: 'node src/brain.ts build-mk notes' }), [
   'Notes  no map',
-  '  fix: node src/brain.js build-mk notes',
+  '  fix: node src/brain.ts build-mk notes',
 ]);
 const gone = statusBlock({ label: 'B', name: 'b', s: { nCode: 1, nDoc: 2, built, stale: true }, graphPath: '/g.json', graphExists: false, repo: null, repoExists: false, fix: 'x' });
 assert.strictEqual(gone[0], 'B  GRAPH MISSING');

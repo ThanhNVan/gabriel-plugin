@@ -1,4 +1,4 @@
-// Edge cases for the plugin-cache check (paths.insidePluginCache, setup.js pluginPathRefusal) and brain.js isRepoCodeFile.
+// Edge cases for the plugin-cache check (paths.insidePluginCache, setup.ts pluginPathRefusal) and brain.ts isRepoCodeFile.
 // Temp GABRIEL_DATA and BRAIN_HOME; the model is never downloaded (GABRIEL_NO_DOWNLOAD=1).
 // A block that fails prints "FAILS: <block>: <actual vs expected>" and the others still run. Any failure: exit 1.
 import assert from 'node:assert';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SETUP = path.join(ROOT, 'src', 'setup.js'), BRAIN = path.join(ROOT, 'src', 'brain.js');
+const SETUP = path.join(ROOT, 'src', 'setup.ts'), BRAIN = path.join(ROOT, 'src', 'brain.ts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-cache-test-'));
 process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });
 

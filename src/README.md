@@ -2,7 +2,7 @@
 
 This folder holds plugin code; brain.ts and setup.ts stay here because hosts and hooks call them by path.
 
-The code is TypeScript. Node 24 runs the `.ts` files directly (type stripping, no build step). `npm run typecheck` (`tsc --noEmit`) checks the types. `brain.js`, `setup.js` and `cli/make-corpus.js` are one-release shims: they load the `.ts` file, so old hook entries that name the `.js` path still work.
+The code is TypeScript. Node 24 runs the `.ts` files directly (type stripping, no build step). `npm run typecheck` (`tsc --noEmit`) checks the types.
 
 - `brain.ts`: Runs hooks, gathers context, and manages maps.
 - `setup.ts`: Installs and updates the plugin, doc sets, and hosts.
