@@ -29,6 +29,7 @@ assert.strictEqual(out.length, 9, 'one reply per request, none for the notificat
 const byId = (id: number) => out.find((o) => o.id === id);
 const init = byId(1)?.result as { protocolVersion: string; serverInfo: { name: string; version: string } };
 assert.strictEqual(init.serverInfo.name, 'gabriel');
+assert.match((init as { instructions?: string }).instructions ?? '', /gabriel_search[\s\S]*before[\s\S]*Grep/, 'initialize sends instructions: gabriel first, then own search');
 const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
 assert.strictEqual(init.serverInfo.version, pkg.version, 'the version comes from package.json');
 assert.strictEqual(init.protocolVersion, '2025-06-18', 'an unknown protocol version gets the latest one we support');

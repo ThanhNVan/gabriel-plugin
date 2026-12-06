@@ -12,6 +12,8 @@ const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];   // newest first;
 
 const SESSION = `mcp-${String(process.pid)}`;   // one learning session per server process: two clients must not learn from each other's searches
 const RULE = 'Ask the user first when the request is vague. Then call gabriel_search with your own exact query, read 1 to 3 items with gabriel_read, and search by yourself only for what gabriel does not have.';
+// Sent in the initialize reply: Claude Code shows server instructions in every session's system prompt (tool descriptions alone were skipped).
+const INSTRUCTIONS = `gabriel holds the user's project docs and code graph. For any question about a project's code, docs, rules or behavior, call gabriel_search before Grep, Glob, Read or a subagent. ${RULE}`;
 const TOOLS = [
   { name: 'gabriel_search', description: `Search the user's doc sets and code graph. Returns doc sections and code names, each with an id like alpha#42. ${RULE}`,
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What you need: names, behavior, error text.' }, project: { type: 'string', description: 'Optional: a doc set name, or several joined by commas.' } }, required: ['query'] } },
@@ -34,7 +36,7 @@ async function handle(m: Msg) {
   switch (m.method) {
     case 'initialize': {
       const asked = m.params?.protocolVersion ?? '';
-      reply({ protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: 'gabriel', version: VERSION } }); return;
+      reply({ protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: 'gabriel', version: VERSION }, instructions: INSTRUCTIONS }); return;
     }
     case 'ping': reply({}); return;
     case 'tools/list': reply({ tools: TOOLS }); return;

@@ -398,6 +398,8 @@ async function gather(prompt: string, sid: string, cwd: string, { withMap = true
   if (map) parts.push(map);
   // a head plus one "- " item: dedupe() keeps only blocks with items (and shows the line once per session context)
   if (!withMap && pinned.length) parts.push(`gabriel pin:\n- this session is pinned to ${pinned.join(', ')}. Pass project "${pinned.join(',')}" to gabriel_search.`);
+  const here = !withMap && !pinned.length ? mkMod.cwdProject(cwd) : null;   // no map and no pin: point the agent at the folder's doc set
+  if (here) parts.push(`gabriel:\n- this folder belongs to ${here}. Call gabriel_search (project "${here}") before you search files.`);
   if (hist.length) parts.push(history.formatHistory(hist));
   return parts;
 }

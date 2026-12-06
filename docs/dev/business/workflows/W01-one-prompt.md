@@ -2,7 +2,7 @@
 
 ## Trigger
 
-The user sends a prompt in a host with the gabriel hook. In Claude Code: `UserPromptSubmit` in `hooks/hooks.json` runs `node src/brain.ts hook --no-map`. With `--no-map`, step 7 adds no map: the agent pulls it with `gabriel_search`. `/gabriel <question>` still adds it.
+The user sends a prompt in a host with the gabriel hook. In Claude Code: `UserPromptSubmit` in `hooks/hooks.json` runs `node src/brain.ts hook --no-map`. With `--no-map`, step 7 adds no map: the agent pulls it with `gabriel_search`. When the working folder belongs to a doc set (`cwdProject()`) and no pin is set, the hook adds one line that names the set for `gabriel_search`. `/gabriel <question>` still adds it.
 
 ## Steps
 

@@ -18,7 +18,9 @@ Run `node "<plugin folder>/src/setup.ts" --host <name>` to see the config for a 
 
 ## Claude Code
 
-Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`. The `UserPromptSubmit` hook (`hook --no-map`) adds the rules and handles pins. Claude gets docs and code through the MCP tools `gabriel_search` and `gabriel_read` (see [Pull tools](#pull-tools-mcp)). gabriel learns from the items Claude reads with `gabriel_read`. Type `/gabriel <question>` to see the map in the chat.
+Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`. The `UserPromptSubmit` hook (`hook --no-map`) adds the rules and handles pins. In a doc set's folder, it also adds one line that tells Claude to call `gabriel_search` first. The MCP server sends the same advice as server instructions.
+
+Claude gets docs and code through the MCP tools `gabriel_search` and `gabriel_read` (see [Pull tools](#pull-tools-mcp)). gabriel learns from the items Claude reads with `gabriel_read`. Type `/gabriel <question>` to see the map in the chat.
 
 To remove it, uninstall the plugin in Claude Code.
 

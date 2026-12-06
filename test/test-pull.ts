@@ -93,13 +93,17 @@ assert.ok(res && res.docs.length && res.code.length, 'the fixture search finds a
 // hook --no-map: no map block (the agent pulls it through MCP); "/gabriel <q>" still maps; a pinned session names its sets
 {
   const BRAIN = path.join(import.meta.dirname, '..', 'src', 'brain.ts');
-  const hook = (prompt: string, sid: string, ...flags: string[]) => spawnSync(process.execPath, [BRAIN, 'hook', ...flags], { input: JSON.stringify({ prompt, session_id: sid, cwd: tmp }), env: process.env, encoding: 'utf8', timeout: 120000 }).stdout;
+  const hookIn = (cwd: string, prompt: string, sid: string, ...flags: string[]) => spawnSync(process.execPath, [BRAIN, 'hook', ...flags], { input: JSON.stringify({ prompt, session_id: sid, cwd }), env: process.env, encoding: 'utf8', timeout: 120000 }).stdout;
+  const hook = (prompt: string, sid: string, ...flags: string[]) => hookIn(tmp, prompt, sid, ...flags);
   const q = 'how does the OrderHandler save a new order';
   assert.match(hook(q, 'nm-1'), /OrderHandler/, 'without the flag the hook shows the map');
   assert.ok(!/- code OrderHandler/.test(hook(q, 'nm-2', '--no-map')), 'with --no-map: no map items');
   assert.match(hook('/gabriel ' + q, 'nm-3', '--no-map'), /OrderHandler/, '"/gabriel <q>" still maps');
   hook('gabriel use alpha', 'nm-4', '--no-map');
   assert.match(hook(q, 'nm-4', '--no-map'), /pinned to alpha\. Pass project \\?"alpha\\?" to gabriel_search/, 'a pinned session names its set');
+  // a folder of a doc set, no pin: one line tells the agent to call gabriel_search first; another folder gets no line
+  assert.match(hookIn(path.join(tmp, 'alpha-app'), q, 'nm-5', '--no-map'), /this folder belongs to alpha\. Call gabriel_search \(project \\?"alpha\\?"\) before you search files/, 'a doc set folder gets the hint');
+  assert.ok(!/this folder belongs to/.test(hook(q, 'nm-6', '--no-map')), 'a folder of no doc set gets no hint');
   console.log('  ok: hook --no-map');
 }
 // T4: the MCP server learns in its own session "mcp-<pid>", never a shared one
