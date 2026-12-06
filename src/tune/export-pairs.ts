@@ -26,7 +26,7 @@ interface CodeRow { label: string; file: string }
 interface PairOpts { projects?: string[]; out?: string; seed?: number; min?: number; code?: boolean; real?: boolean; templates?: number; sda?: boolean; llmQ?: boolean }
 
 const HELD_SHARE = 0.2;
-const CODE_CASE_FILES = ['eval-cases-exact.json', 'eval-cases-chain.json', 'eval-cases-scenario.json', 'eval-cases-written.json'];   // scored as the code total in tune.js
+const CODE_CASE_FILES = ['eval-cases-exact.json', 'eval-cases-chain.json', 'eval-cases-scenario.json', 'eval-cases-written.json'];   // scored as the code total in tune.ts
 const CASE_FILES = ['eval-cases.json', ...CODE_CASE_FILES];
 
 // Same seed = same numbers = same split (mulberry32 is the seeded random number generator).
@@ -105,7 +105,7 @@ function exportPairs(opts: PairOpts = {}) {
       const raw = db.prepare("SELECT label, file, deg FROM nodes WHERE kind = 'code' AND file != '' AND project = ? ORDER BY deg ASC").all(name);
       for (const r of raw) {
         const label = txt(r, 'label');
-        if (!/^[A-Za-z][A-Za-z0-9]{4,}$/.test(label) || seen.has(label)) continue;   // same label filter as build() in mk.js
+        if (!/^[A-Za-z][A-Za-z0-9]{4,}$/.test(label) || seen.has(label)) continue;   // same label filter as build() in mk.ts
         seen.add(label); rows.push({ label, file: txt(r, 'file') });
       }
       codeByProject.set(name, { rows, skip });

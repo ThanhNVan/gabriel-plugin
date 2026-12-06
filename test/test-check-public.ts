@@ -1,4 +1,4 @@
-// Tests for tools/check-public.ts. Run: node test/test-check-public.js
+// Tests for tools/check-public.ts. Run: node test/test-check-public.ts
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';

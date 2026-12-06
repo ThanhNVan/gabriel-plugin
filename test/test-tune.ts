@@ -1,4 +1,4 @@
-// Fixture test for the optional embedding fine-tune (src/tune). Runs tune.js end to end on a small temp project:
+// Fixture test for the optional embedding fine-tune (src/tune). Runs tune.ts end to end on a small temp project:
 // the 5 steps, the keep-or-roll-back result, the tuned model when kept, and --rollback.
 // Needs the tune venv: env GABRIEL_TUNE_VENV, else <plugin>/private-data/tune-venv. Without a venv it prints a skip line and exits 0.
 // Temp data folder and temp home only. The base model is copied (not linked) from private-data/models/Xenova.
@@ -121,12 +121,12 @@ void (async () => {
 
     // 4: the tune run (default training: the script has no epochs option)
     const tune = await runStreamed([TUNE, '--venv', venv, '--yes']);
-    assert.ok(!tune.timedOut, 'tune.js ran past 10 minutes');
-    assert.strictEqual(tune.status, 0, `tune.js exit ${tune.status}`);
-    assert.ok(tune.out.includes('step 5/5'), 'tune.js reached step 5/5');
+    assert.ok(!tune.timedOut, 'tune.ts ran past 10 minutes');
+    assert.strictEqual(tune.status, 0, `tune.ts exit ${tune.status}`);
+    assert.ok(tune.out.includes('step 5/5'), 'tune.ts reached step 5/5');
     const kept = /^kept: /m.test(tune.out), rolled = /^rolled back: /m.test(tune.out);
-    assert.ok(kept !== rolled, 'tune.js ends with exactly one of kept or rolled back');
-    console.log(`  ok: tune.js exit 0, step 5/5 reached, branch: ${kept ? 'kept' : 'rolled back'}`);
+    assert.ok(kept !== rolled, 'tune.ts ends with exactly one of kept or rolled back');
+    console.log(`  ok: tune.ts exit 0, step 5/5 reached, branch: ${kept ? 'kept' : 'rolled back'}`);
 
     // 5: the branch result
     if (kept) {
@@ -153,7 +153,7 @@ void (async () => {
     const rb = await runStreamed([TUNE, '--rollback', '--yes']);
     assert.ok(!rb.timedOut && rb.status === 0, `--rollback exit ${rb.status}`);
     assert.strictEqual(readCfg().embedModel, undefined, 'after --rollback: no embedModel');
-    console.log('  ok: tune.js --rollback --yes leaves no embedModel');
+    console.log('  ok: tune.ts --rollback --yes leaves no embedModel');
 
     console.log('ALL PASSED');
     process.exitCode = 0;

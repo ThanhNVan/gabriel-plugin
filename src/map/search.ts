@@ -69,7 +69,7 @@ function seedByMeaning(S: SearchState): void {
   // 2. seeds by meaning: doc chunks that are close in meaning to the prompt
   if (opts.pv) {
     const pv = opts.pv;
-    const floor = opts.simFloor ?? SIM_FLOOR, span = opts.simSpan ?? SIM_SPAN, simGate = opts.simGate ?? SIM_GATE;   // opts only for experiments with other models (see eval-model.js)
+    const floor = opts.simFloor ?? SIM_FLOOR, span = opts.simSpan ?? SIM_SPAN, simGate = opts.simGate ?? SIM_GATE;   // opts only for experiments with other models (see eval-model.ts)
     for (const r of db.prepare('SELECT node, v FROM vec WHERE project = ?').all(project)) {
       const v = f32(blob(r, 'v')), node = num(r, 'node');
       if (v.length !== pv.length) break;
@@ -93,7 +93,7 @@ function seedByMeaning(S: SearchState): void {
       }
     } catch { /* a map without heading numbers */ }
   }
-  // 2c. the question index (dq.js): the best-matching of the few questions written for each section (a map without the index works as before)
+  // 2c. the question index (dq.ts): the best-matching of the few questions written for each section (a map without the index works as before)
   const qsimOf = new Map<number, number>();
   S.qsimOf = qsimOf;
   if (opts.pv && !opts.noDq) {   // only a project with a built index (dq.<project>.bin) gets it
@@ -284,7 +284,7 @@ function pickResults(S: SearchState): void {
 function rankDocRows(S: SearchState): null | undefined {
   const { db, project, opts, text, N, qw, info, ranked, act, score, kindOf, hscore, simOf, hsimOf, qsimOf, giveUp } = S;
   // doc ranking: a few signals per candidate section, combined with weights learned from written-down questions (rank.json, made by train-rank.ts)
-  S.why = null;   // why: the candidates in rank order (only for opts.why, see eval-map.js --why)
+  S.why = null;   // why: the candidates in rank order (only for opts.why, see eval-map.ts --why)
   const W = opts.rankW === undefined ? loadRank(project) : opts.rankW;
   if (opts.pv && (W || opts.feat)) {
     try {

@@ -1,4 +1,4 @@
-// Tests for the meaning model choice (src/core/embed.js, src/core/projects.js embedModel): default, projects.json value,
+// Tests for the meaning model choice (src/core/embed.ts, src/core/projects.ts embedModel): default, projects.json value,
 // env override, a broken config (fails open), and a tuned model that is not on disk (words-only: getEmbedder gives null).
 // Temp data folder. Never downloads: the local/ ids are read from disk only.
 import assert from 'node:assert';

@@ -1,4 +1,4 @@
-// Project map: a neuron-like network over one project's docs (technical-docs, or every .md; see projects.js) + its graphify code graph.
+// Project map: a neuron-like network over one project's docs (technical-docs, or every .md; see projects.ts) + its graphify code graph.
 //   neurons   doc chunks (technical-docs), code nodes (graphify graph.json), communities (hidden layer)
 //   synapses  graphify edges (calls/implements/... strong, imports weak), doc->code (cited paths and symbols),
 //             doc->doc (links, same section, shared code names)

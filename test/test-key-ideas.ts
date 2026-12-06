@@ -18,13 +18,13 @@ function check(args: string[]) {
 }
 
 try {
-  // Before: 4 key ideas outside the fence (`check-docs.js`, guide.md, 10 min, 99 characters). The 42 inside the fence is not one.
-  const before = ['# A', '', 'Run `check-docs.js` every 10 min. See [guide](guide.md).', 'Limit is 99 characters.', '', '```text', 'hidden 42', '```'];
+  // Before: 4 key ideas outside the fence (`check-docs.ts`, guide.md, 10 min, 99 characters). The 42 inside the fence is not one.
+  const before = ['# A', '', 'Run `check-docs.ts` every 10 min. See [guide](guide.md).', 'Limit is 99 characters.', '', '```text', 'hidden 42', '```'];
   write(path.join(ROOT, 'before', 'a.md'), before);
-  write(path.join(ROOT, 'after-ok', 'a.md'), ['# A', '', 'Run `check-docs.js` every 10 min.']);
+  write(path.join(ROOT, 'after-ok', 'a.md'), ['# A', '', 'Run `check-docs.ts` every 10 min.']);
   // The moved facts live in another doc of the after set: they count as kept.
   write(path.join(ROOT, 'after-ok', 'moved.md'), ['See [guide](guide.md) and 99 characters.']);
-  write(path.join(ROOT, 'after-bad', 'a.md'), ['# A', '', 'Run `check-docs.js` every 10 min.']);
+  write(path.join(ROOT, 'after-bad', 'a.md'), ['# A', '', 'Run `check-docs.ts` every 10 min.']);
 
   let r = check([path.join(ROOT, 'before'), path.join(ROOT, 'after-ok')]);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);

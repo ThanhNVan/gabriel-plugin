@@ -2,7 +2,7 @@
 // negative texts, in this order: labels from opts.hardOf (closest in meaning first, from --mine), names sharing a name word
 // with the positive (more shared words first), names in the same folder as the positive file, then seeded random names.
 // The positive is codeText(label, file), the same text the map embeds.
-// Questions per row: the code-name templates (code-pairs.js, class names only) plus scenario templates (long debug, change,
+// Questions per row: the code-name templates (code-pairs.ts, class names only) plus scenario templates (long debug, change,
 // workflow and explain questions, for class and method names).
 //   rerankPairs(rows: {label, file}[], opts?: {seed?, negs?, skip?: Set<string>, hardOf?: (q) => string[], scenarioPer?}) -> {q, pos, negs: string[]}[]
 // Same rows + same seed = same output.
@@ -23,10 +23,10 @@ import type { DatabaseSync as Db } from 'node:sqlite';
 interface Row { label?: string | null; file?: string | null }
 interface QOpts { seed?: number; skip?: Set<string>; scenarioPer?: number | undefined }
 
-// same split as mk.js (not exported there): camelCase -> spaced words
+// same split as mk.ts (not exported there): camelCase -> spaced words
 const camel = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
 const ROLE_WORDS = new Set(['handler', 'command', 'query', 'request', 'dto', 'service', 'repository', 'controller']);
-const CLASS_ROW = /^[A-Za-z][A-Za-z0-9]{4,}$/;                 // a class name (same test as export-pairs.js)
+const CLASS_ROW = /^[A-Za-z][A-Za-z0-9]{4,}$/;                 // a class name (same test as export-pairs.ts)
 const METHOD_ROW = /^\.?[A-Za-z_][A-Za-z0-9_]*\(\)$/;          // a method or function name: .collect_metrics() or distance()
 
 // .collect_metrics() -> collect_metrics, distance() -> distance
@@ -37,7 +37,7 @@ const nameWords = (label: string) => camel(nameCore(label)).toLowerCase().split(
 const folderOf = (file: string | null | undefined) => path.posix.dirname(String(file).replace(/\\/g, '/'));
 const dirParts = (file: string | null | undefined) => (file || '').replace(/\\/g, '/').split('/').slice(0, -1);
 
-// the folder right under Services/ (Services/Vessels/... -> vessels), else '' (same rule as areaOf in code-pairs.js)
+// the folder right under Services/ (Services/Vessels/... -> vessels), else '' (same rule as areaOf in code-pairs.ts)
 function areaOf(file: string | null | undefined) {
   const parts = (file || '').replace(/\\/g, '/').split('/');
   const i = parts.indexOf('Services');
@@ -65,7 +65,7 @@ const SCENARIO = [
   'what is the purpose of {subject} and where is it implemented',
 ];
 
-// the scenario questions for one row: `per` templates, start picked by the seeded rnd (rotates like anchorsOf in code-pairs.js)
+// the scenario questions for one row: `per` templates, start picked by the seeded rnd (rotates like anchorsOf in code-pairs.ts)
 function scenarioAnchors(label: string, file: string, rnd: () => number, per = 2) {
   const core = nameCore(label || '');
   let w = camel(core).replace(/[_.]+/g, ' ').toLowerCase().split(/\s+/).filter(Boolean);

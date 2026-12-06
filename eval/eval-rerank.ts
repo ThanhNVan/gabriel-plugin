@@ -1,5 +1,5 @@
 // Offline A/B experiment. No hook settings or active model files are changed.
-// node eval-rerank.js [--set dev] [--cases file.json] [--json result.json] [--download]
+// node eval-rerank.ts [--set dev] [--cases file.json] [--json result.json] [--download]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';

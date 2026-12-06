@@ -86,7 +86,7 @@ async function searchFull(home: string, text: string, opts: SearchFullOpts = {})
   return { nodes: cand ? rank(g, score) : [], hist, pv };
 }
 
-// The project map (mk.js): a spreading search over the project's docs + its code graph. Empty when there is no map or nothing fits.
+// The project map (mk.ts): a spreading search over the project's docs + its code graph. Empty when there is no map or nothing fits.
 // scoreFn is for tests only: undefined = the local reranker (rerank.ts), null = no rerank.
 async function mapFor(home: string, text: string, pv: number[] | null, started: number, session: string, cwd = '', scoreFn?: unknown) {
   try {
@@ -399,7 +399,7 @@ async function gather(prompt: string, sid: string, cwd: string) {
   return parts;
 }
 
-// Cut a block to max characters, at a line break when there is one. No max = no cut. Codex caps hook output (see hosts/codex.js).
+// Cut a block to max characters, at a line break when there is one. No max = no cut. Codex caps hook output (see hosts/codex.ts).
 function capText(text: string, max?: number) {
   if (!max || text.length <= max) return text;
   const cut = text.slice(0, max), nl = cut.lastIndexOf('\n');

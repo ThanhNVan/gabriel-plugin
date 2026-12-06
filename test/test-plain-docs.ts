@@ -1,4 +1,4 @@
-// Test for a docs-only project (projects.json "graph": null) in mk.js: build, search, format, status, stale.
+// Test for a docs-only project (projects.json "graph": null) in mk.ts: build, search, format, status, stale.
 // Runs in a temp folder. Prints ALL PASSED or the first failure.
 import assert from 'node:assert';
 import fs from 'node:fs';

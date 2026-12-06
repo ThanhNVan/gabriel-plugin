@@ -83,9 +83,9 @@ const CASES: RuleCase[] = [
   { p: 'fix the pull request comments', want: 'PR comments: re-fetch' },
   { p: 'I need the seq api key to read the logs', want: 'Seq API key each session' },
   { p: 'which codex model should run this', want: 'Codex' },
-  // nomap: the project map (mk.js) must stay silent for prompts about something else
+  // nomap: the project map (mk.ts) must stay silent for prompts about something else
   { p: 'any improvement suggestion for the brain?', nomap: true },
-  { p: 'what is eval-rules.js about?', nomap: true },
+  { p: 'what is eval-rules.ts about?', nomap: true },
   { p: 'how can i shift enter in this terminal', nomap: true },
 ];
 

@@ -84,7 +84,7 @@ function anchorsOf(label: string, file: string, rnd: () => number, per: number) 
   return [...out];
 }
 
-// a class name is one plain identifier (no dot, no namespace such as Metizoft.Vessels.Application); same test as build() in mk.js
+// a class name is one plain identifier (no dot, no namespace such as Metizoft.Vessels.Application); same test as build() in mk.ts
 const IDENT = /^[A-Za-z][A-Za-z0-9]{4,}$/;
 
 function codePairs(rows: { label?: string | null; file?: string | null }[], opts: { seed?: number; per?: number; skip?: Set<string>; project?: string | undefined } = {}) {

@@ -1,4 +1,4 @@
-// Self-test for graphdb.js (the keyword graph). Uses a temporary home. Prints "ALL PASSED" or throws.
+// Self-test for graphdb.ts (the keyword graph). Uses a temporary home. Prints "ALL PASSED" or throws.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';

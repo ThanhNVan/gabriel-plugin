@@ -1,4 +1,4 @@
-// src/hosts/common.js:7-15; src/hosts/claude.js:12-13; src/hosts/codex.js:17-18; src/hosts/gemini.js:15
+// src/hosts/common.ts; src/hosts/claude.ts; src/hosts/codex.ts; src/hosts/gemini.ts
 export interface HookInput {
   prompt?: unknown;
   session_id?: unknown;
@@ -14,7 +14,7 @@ export interface HookInput {
   };
 }
 
-// src/hosts/common.js:7-10
+// src/hosts/common.ts
 export interface HostInput {
   prompt: string;
   sessionId: string;
@@ -22,13 +22,13 @@ export interface HostInput {
   transcriptPath: string;
 }
 
-// src/hosts/codex.js:33-43; src/hosts/gemini.js:25-34
+// src/hosts/codex.ts; src/hosts/gemini.ts
 export interface HostSetup {
   configFile(): string;
   entries(root: string): Record<string, { matcher?: string; hooks: { type: string; command: string; timeout: number }[] }[]>;
 }
 
-// src/hosts/claude.js:7-25; src/hosts/codex.js:10-44; src/hosts/copilot.js:10-19; src/hosts/gemini.js:9-35; src/hosts/generic.js:7-16
+// src/hosts/claude.ts; src/hosts/codex.ts; src/hosts/copilot.ts; src/hosts/gemini.ts; src/hosts/generic.ts
 export interface HostAdapter {
   name: string;
   readInput(raw: string): HostInput;

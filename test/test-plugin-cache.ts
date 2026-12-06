@@ -30,7 +30,7 @@ const writeFiles = (dir: string, files: Record<string, string>) => {
 };
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8' });
 
-// fixtures (same shape as test-add-docs.js)
+// fixtures (same shape as test-add-docs.ts)
 const bikes = '# Bikes\n\n## Fix a flat tire\n\nRemove the wheel, find the hole, patch the inner tube, pump it up.\n';
 const fixture = writeFiles(path.join(tmp, 'fixture'), { 'bikes.md': bikes });
 const graphJson = {

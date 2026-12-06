@@ -1,4 +1,4 @@
-// Test for mk.js (the Alpha map) on a tiny fake docs folder and graph, in a temp folder. Prints ALL PASSED or the first failure.
+// Test for mk.ts (the Alpha map) on a tiny fake docs folder and graph, in a temp folder. Prints ALL PASSED or the first failure.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';

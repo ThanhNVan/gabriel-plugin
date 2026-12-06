@@ -1,4 +1,4 @@
-// Wide test of the brain (run: node wide-test.js). Fresh prompts from many fields. Real rules read-only; history and hook runs use a THROWAWAY home.
+// Wide test of the brain (run: node wide-test.ts). Fresh prompts from many fields. Real rules read-only; history and hook runs use a THROWAWAY home.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

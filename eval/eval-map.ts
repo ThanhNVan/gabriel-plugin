@@ -1,4 +1,4 @@
-// Quality check for the default map (mk.js). The questions are in eval-cases.json in the private data folder (about 160).
+// Quality check for the default map (mk.ts). The questions are in eval-cases.json in the private data folder (about 160).
 //   node eval/eval-map.ts                     run all questions with the meaning model (like the hook) and print a summary
 //   node eval/eval-map.ts --set dev|held|fresh   only one set. Tune on `dev` only. `held`: do not tune on it. `fresh`: questions written after the tuning; write a new batch (set `fresh`) for the next round, then call the old one `held`
 //   node eval/eval-map.ts --tier middle       only easy | middle | hard
@@ -15,7 +15,7 @@
 //   node eval/eval-map.ts --rank <rank.json>    test these doc ranking weights (from train-rank.ts) instead of the project's rank file
 //   node eval/eval-map.ts --code-rank <file>    use this code rank file for this eval run
 //   node eval/eval-map.ts --why                 for each DOC or FAIL: its miss class (section-rank, not-in-pool, wrong-doc, code-only-miss, code-rank, code-not-in-pool), then the counts
-//   node eval/eval-map.ts --chain 4,5,3         try the "two links away" step as seeds,max,stem (e.g. 4,5,3); default: the project's chain setting in projects.js
+//   node eval/eval-map.ts --chain 4,5,3         try the "two links away" step as seeds,max,stem (e.g. 4,5,3); default: the project's chain setting in projects.ts
 //   --cases <file> overrides the cases file (one project only). No cases file: prints a note and exits 0. See docs/user/EVAL.md.
 //   --half tune|check           only the cases with that "half" (a case with no half runs in both): tune settings on one half, judge on the other
 //   --code-k <n> [--code-gap <g>] [--code-sim <s>]   class names added to the code list by meaning: at most n, within g of the best, scoring at least s (default: mk's own)

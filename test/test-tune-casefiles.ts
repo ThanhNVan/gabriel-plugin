@@ -1,4 +1,4 @@
-// The code case files: one list, used both to score the code total (tune.js) and to keep their questions out of training (export-pairs.js).
+// The code case files: one list, used both to score the code total (tune.ts) and to keep their questions out of training (export-pairs.ts).
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';

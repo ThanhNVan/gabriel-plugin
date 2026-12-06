@@ -17,7 +17,7 @@ interface PoolItem { label: string; file: string; a: number; source: string; id:
 interface Seed { kind: string; s: number }
 interface Trace { best?: number; gate?: number; reason?: string; spec?: number; sets?: Record<string, { reason: string | undefined; best: number; gate: number }>; sessionGate?: boolean; gated?: string }
 interface ChainOpt { seeds?: unknown; max?: unknown; stem?: unknown }
-// search() options. The numbers are for experiments (eval-model.js, tune); the defaults live in shared.ts.
+// search() options. The numbers are for experiments (eval-model.ts, tune); the defaults live in shared.ts.
 interface SearchOpts {
   project?: string; pv?: ArrayLike<number> | null; trace?: unknown; deadline?: number; thesaurus?: string[][];
   gate?: number; simFloor?: number; simSpan?: number; simGate?: number; headGate?: number; noDq?: boolean;

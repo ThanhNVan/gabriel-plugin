@@ -18,7 +18,7 @@ interface RRes { project?: string; pool?: PoolItem[] | undefined; code?: RHit[];
 const envNumber = (name: string, fallback: number) => process.env[name] === undefined || Number.isNaN(Number(process.env[name])) ? fallback : Number(process.env[name]);
 const TRIM_FLOOR = envNumber('GABRIEL_TRIM_FLOOR', -Infinity);
 const TRIM_GAP = envNumber('GABRIEL_TRIM_GAP', Infinity);
-const LOCAL_ID = /^local\/[a-z0-9][a-z0-9_-]{0,63}$/i;   // a tuned model: <modelsDir>/local/<name>/, read from disk only (same rule as embed.js)
+const LOCAL_ID = /^local\/[a-z0-9][a-z0-9_-]{0,63}$/i;   // a tuned model: <modelsDir>/local/<name>/, read from disk only (same rule as embed.ts)
 const rerankers = new Map<string, Promise<Scorer | null>>();                             // dir|model -> scorer promise (one load per model per process)
 const codeRankCache = new Map<string, Rank | null>();                         // project|file|mtime -> validated code rank file
 
@@ -64,11 +64,11 @@ function trimByScore<T extends { rs?: unknown }>(items: T[], { floor, gap }: { f
   return kept;
 }
 
-// richText lives in mk.js (re-exported below for the callers that import it from here)
+// richText lives in mk.ts (re-exported below for the callers that import it from here)
 async function rerankCode<R extends RRes | null | undefined>(res: R, q: string, score: unknown, { max = 6, rich = false, project: optProject }: { max?: number; rich?: boolean; project?: string } = {}): Promise<R> {   // returns a new object; the input is never changed
   if (!res || !Array.isArray(res.pool) || !res.pool.length || typeof score !== 'function') return res;
   try {
-    const cache = new Map<string, string[] | false>(), project = res.project || optProject || '';   // the search result carries project (mk.js search)
+    const cache = new Map<string, string[] | false>(), project = res.project || optProject || '';   // the search result carries project (mk.ts search)
     const texts = res.pool.map((p) => (rich ? richText(p.label, p.file, project, cache) : codeText(p.label, p.file)));
     const out: unknown = await (score as Scorer)(q, texts);
     if (!Array.isArray(out) || out.length !== texts.length || !out.every(Number.isFinite)) return res;

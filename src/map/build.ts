@@ -51,8 +51,8 @@ const slug = (h: string) => h.toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().r
 // Split one markdown file into chunks of about 450 characters. A chunk keeps its heading path.
 function chunkDoc(rel: string, raw: string): Doc {
   const out: Chunk[] = [], stack: string[] = [];
-  // line: the 1-based line of the section's heading in the file. Only formats whose text keeps the file's own lines get one (extract.js rewrites the rest, so 0 there).
-  const numbered = /\.(md|markdown|mdx|txt|text)$/i.test(rel), topLines = /\.(txt|text)$/i.test(rel) ? 1 : 0;   // extract.js puts a "# name" line on top of a .txt file
+  // line: the 1-based line of the section's heading in the file. Only formats whose text keeps the file's own lines get one (extract.ts rewrites the rest, so 0 there).
+  const numbered = /\.(md|markdown|mdx|txt|text)$/i.test(rel), topLines = /\.(txt|text)$/i.test(rel) ? 1 : 0;   // extract.ts puts a "# name" line on top of a .txt file
   let fence = false, buf = '', sec = '', secLine = 1, lineNo = 0;
   const lineOf = () => numbered ? Math.max(1, secLine - topLines) : 0;
   const flush = () => {

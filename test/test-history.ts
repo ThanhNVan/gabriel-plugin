@@ -1,4 +1,4 @@
-// Self-test for history.js and its brain.ts hook wiring. Uses only temporary homes.
+// Self-test for history.ts and its brain.ts hook wiring. Uses only temporary homes.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -194,7 +194,7 @@ const readJson = (f: string): unknown => JSON.parse(fs.readFileSync(f, 'utf8'));
     assert.throws(() => parseArgs(['--templates']), /--templates needs a value/);
     console.log('  ok: parseArgs reads --real and --templates');
 
-    // a project with code case files only (no eval-cases.json) is skipped for doc pairs, not read (tune.js passes it)
+    // a project with code case files only (no eval-cases.json) is skipped for doc pairs, not read (tune.ts passes it)
     const codeOnly = path.join(base, 'docs-code');
     fs.mkdirSync(codeOnly, { recursive: true });
     fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, projects: [

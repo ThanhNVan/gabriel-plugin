@@ -20,7 +20,7 @@ const CODE_VEC_FLOOR = 0.4, CODE_VEC_SPAN = 0.1, CODE_VEC_MAX = 6, CODE_Q_WEIGHT
 const CODE_NAMES = ['activation', 'shown code', 'meaning neighbour', 'name meaning', 'label word overlap', 'path word overlap', 'log degree', 'named in shown doc', 'code question match', 'learned push', 'cross-encoder', 'cross-encoder rank'];
 const NAMES = ['activation', 'words', 'heading words', 'meaning', 'heading meaning', 'word coverage', 'heading coverage', 'file size', 'first chunk of file', 'depth', 'meaning vs best', 'heading meaning vs best', 'coverage vs best', 'findings or backlog doc', 'non-developer or README', 'best meaning in section', 'query share of chunk', 'file best meaning vs best', 'file word share', 'problem question and findings doc', 'core doc', 'question meaning', 'question meaning vs best'];
 const NN_GAP = 3;
-const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.js
+const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.ts
 const SIM_FLOOR = 0.2, SIM_SPAN = 0.35, SIM_GATE = 0.3;         // meaning score of a doc chunk, same calibration as brain.ts
 const HEAD_GATE = 0.52;   // a question this close in meaning to a section title passes the gate on its own
 const ROUTE_NAMED = 1.2;   // see searchAll
@@ -40,13 +40,13 @@ const CLASS_NAME = /^[A-Za-z][A-Za-z0-9]{4,}$/;   // a class name (the old vecc 
 const NB_CODE = 3, NB_PER = 4, NB_CHARS = 900;   // map output: neighbors shown for the top 3 code hits, 4 each
 const CHAIN_VERBS = new Set(['Set', 'Get', 'Create', 'Update', 'Delete', 'Add', 'Remove', 'On']);
 const CHAIN_ROLES = new Set(['Command', 'Query', 'Request', 'Handler', 'Dto', 'Event', 'Notification', 'Message', 'Service', 'Repository', 'Result']);   // trailing role words are not the stem (VesselPurgeCommandHandler -> Vessel%Purge, which also finds OnVesselPurged)
-const CHAIN_DEFAULT = { seeds: 4, max: 3, stem: 3 };   // seeds 4: 11/12 on eval-cases-chain.json vs 10/12 with 3; main gate unchanged (523/569, quiet 30/31), 2026-11-14   // fallback for the "two links away" step (seeds, max, stem); the real values come from the project's chain setting in projects.js, or opts.chain. Clamped in search().
+const CHAIN_DEFAULT = { seeds: 4, max: 3, stem: 3 };   // seeds 4: 11/12 on eval-cases-chain.json vs 10/12 with 3; main gate unchanged (523/569, quiet 30/31), 2026-11-14   // fallback for the "two links away" step (seeds, max, stem); the real values come from the project's chain setting in projects.ts, or opts.chain. Clamped in search().
 // a setting that is not a finite number falls back to its default; the rest is clamped into its range
 const chainNum = (v: unknown, d: number, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
 const HANDLER_REL = new Set(['handled_by', 'sends_to_handler', 'dapr_to_handler']);   // graph links from a sender or event to its handler
 const REL = { calls: 1, implements: 1, inherits: 1, extends: 1, dispatches_to: 1, rationale_for: 0.8, conceptually_related_to: 0.6, semantically_similar_to: 0.6, method: 0.7, defines: 0.6, contains: 0.5, references: 0.3, imports: 0.2, imports_from: 0.2, re_exports: 0.2, handled_by: 1, publishes_event: 1, raises_event: 1, sends_to_handler: 1, publishes_to_handler: 1, implemented_by: 1, http_route: 1, template_calls: 1, template_uses: 1, uses_dbset: 1 };
 
-// Projects come from projects.js (file order = routing order). A search looks at one project only, so a new project cannot disturb the answers of the others.
+// Projects come from projects.ts (file order = routing order). A search looks at one project only, so a new project cannot disturb the answers of the others.
 // the default project: the one with a routing prior, else the first that is not a fallback
 const defaultProject = () => { const ps = loadProjects(); return (ps.find((p) => (p.prior ?? 0) > 0) || ps.find((p) => !p.fallback) || ps[0])?.name; };
 const docsRoot = (project: string | undefined = defaultProject()): string => { const p = project === undefined ? undefined : getProject(project); if (!p) throw new Error('unknown project: ' + String(project)); return p.root ?? ''; };   // ponytail: a project without root gives '' (parseProjects always sets one)

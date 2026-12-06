@@ -102,7 +102,7 @@ function judge(span: string, file: string, repo: string, index: Index) {
   if (/^https?:\/\//i.test(span)) return null;
   if (span.includes('/') && PATH_EXT.test(span) && !/[\s<*]/.test(span)) {
     if (OUTSIDE.test(span) || index.ignore.includes(span)) return null;
-    const tail = '/' + span.replace(/^\.?\//, '');   // a short path (hosts/codex.js) matches a repo file that ends with it (src/hosts/codex.js)
+    const tail = '/' + span.replace(/^\.?\//, '');   // a short path (hosts/codex.ts) matches a repo file that ends with it (src/hosts/codex.ts)
     const ok = fs.existsSync(path.join(repo, span)) || fs.existsSync(path.join(path.dirname(file), span)) || index.files.some((f) => f.endsWith(tail));
     return ok ? null : { kind: 'path', span };
   }

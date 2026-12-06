@@ -32,7 +32,7 @@ export interface MapNode {
   moved?: boolean;
 }
 
-// src/core/projects.js:7-10,31-37
+// src/core/projects.ts
 export interface Project {
   name: string;
   root?: string;
@@ -57,7 +57,7 @@ export interface Project {
   repoBase?: string;
 }
 
-// src/core/projects.js:24,31,39-44
+// src/core/projects.ts
 export interface ProjectsFile {
   version: number;
   projects?: Project[];

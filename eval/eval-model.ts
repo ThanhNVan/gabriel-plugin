@@ -1,8 +1,8 @@
 // Try another embedding model for the default map, in a throwaway home, without touching the live map.
-//   node eval-model.js <name> [--grid 0.15,0.25,...]     name is a key of MODELS below (or "minilm" for the current one)
+//   node eval-model.ts <name> [--grid 0.15,0.25,...]     name is a key of MODELS below (or "minilm" for the current one)
 // It builds a map in %TEMP%\mk-model-<name> with that model, runs the written-down questions (eval-mk-cases.json)
 // for several similarity floors, and prints strict pass rates per set. Pick the floor on `dev` only.
-// Gate = floor + 0.1 and span = 0.35, the same shape as the live calibration (mk.js SIM_FLOOR/SIM_GATE/SIM_SPAN).
+// Gate = floor + 0.1 and span = 0.35, the same shape as the live calibration (mk.ts SIM_FLOOR/SIM_GATE/SIM_SPAN).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

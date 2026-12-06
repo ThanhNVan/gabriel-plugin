@@ -113,7 +113,7 @@ async function fetchModel(modelsDir: string, modelFile: string) {
 }
 
 // ---- add-docs: node src/setup.ts add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]; or add-docs <name> --code <repo> --relink ----
-const DOC_EXT = SUPPORTED, CODE_EXT = ['.cs', '.ts', '.js', '.py', '.java', '.go'];   // DOC_EXT: the default types the map reads (extract.js); opt-in types (OPT_IN) are counted apart
+const DOC_EXT = SUPPORTED, CODE_EXT = ['.cs', '.ts', '.js', '.py', '.java', '.go'];   // DOC_EXT: the default types the map reads (extract.ts); opt-in types (OPT_IN) are counted apart
 const ADD_SKIP = new Set(['graphify-out', 'node_modules', '.git']);
 const MAX_DOC_FILES = 20000, MAX_DOC_BYTES = 500 * 1024 * 1024;
 const ADD_USAGE = 'usage: node src/setup.ts add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes] [--data <dir>]\n       node src/setup.ts add-docs <name> --code <repo> --relink [--data <dir>]\n       node src/setup.ts add-docs <name> --repo <folder> --relink [--data <dir>]';

@@ -53,7 +53,7 @@ void (async () => {
   assert.equal(countResult.quiet, 1);
   assert.equal(countResult.curve.length, 1);
   const scoped = await replay([{ id: 'k', known: true }, { id: 'o', project: 'other' }, { id: 'm' }], { searchCase: () => Promise.resolve({}), judge: () => 'OK', judgeRendered: () => 'OK', ctx: { DEFAULT: 'mine' } });
-  assert.equal(scoped.strict, 1, 'known cases and cases of another project are not counted, as in eval-map.js');
+  assert.equal(scoped.strict, 1, 'known cases and cases of another project are not counted, as in eval-map.ts');
 
   const nodes = [
     { key: 'd|1', kind: 'doc', file: 'docs/W01-a.md', section: 'Intro > Save' },

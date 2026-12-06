@@ -35,7 +35,7 @@ const node = (script: string, args: string[] = [], input?: string) => spawnSync(
 });
 const show = (r: SpawnSyncReturns<string>) => `exit ${r.status}\n--- stdout ---\n${r.stdout}\n--- stderr ---\n${r.stderr}`;
 // The hook runs from a neutral working folder (the temp HOME). The session gate is off by default (projects.json "sessionGate"),
-// so a weak, unnamed match shows from any folder. The gate itself is covered in test-map.js.
+// so a weak, unnamed match shows from any folder. The gate itself is covered in test-map.ts.
 const hookStdin = (prompt: string, sessionId: string, cwd = HOME) => JSON.stringify({ prompt, session_id: sessionId, cwd, transcript_path: '' });
 type HookOut = { hookSpecificOutput?: { additionalContext?: string }; systemMessage?: string };
 const parseHook = (r: SpawnSyncReturns<string>) => { assert.strictEqual(r.status, 0, show(r)); return JSON.parse(r.stdout) as HookOut; };
