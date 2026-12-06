@@ -9,9 +9,9 @@ const PATHS = {
   migrate: path.join(ROOT, 'src', 'cli', 'migrate-data.ts'),
   trainRank: path.join(ROOT, 'src', 'learn', 'train-rank.ts'),
   exportOnnx: path.join(ROOT, 'src', 'tune', 'export-onnx.ts'),
-  evalMap: path.join(ROOT, 'eval', 'eval-map.js'),
-  suggestCases: path.join(ROOT, 'eval', 'suggest-cases.js'),
-  checkPublic: path.join(ROOT, 'tools', 'check-public.js'),
+  evalMap: path.join(ROOT, 'eval', 'eval-map.ts'),
+  suggestCases: path.join(ROOT, 'eval', 'suggest-cases.ts'),
+  checkPublic: path.join(ROOT, 'tools', 'check-public.ts'),
 };
 const RUN_ON_LOAD = [PATHS.brain, PATHS.setup, PATHS.makeCorpus];   // these run their command line when loaded
 const nodeCommand = (name: keyof typeof PATHS, args: string[] = []) => [`node "${PATHS[name]}"`, ...args].join(' ');

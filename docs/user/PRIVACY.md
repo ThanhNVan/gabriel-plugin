@@ -45,7 +45,7 @@ Everything is in one data folder, `~/.gabriel`. Older installs keep `~/.claude/g
 | `docs-add.lock` | Stops a second background update for 10 minutes. | No. |
 | `debug.log` | Only with `GABRIEL_DEBUG=1`: one line per caught error (time, function name, error text). No prompts. Starts again past 1 MB. | Error text only. It can hold file paths. |
 | `sets/<name>/` | Files you add yourself: ranking weights, questions, eval cases. Older installs use `private/<name>`; `/gabriel:setup` renames it to `sets/<name>`. | Yes, if you add private text. |
-| `sets/<name>/notes/EVAL-MK.md` | Eval report from `eval/eval-map.js --report`, for the default project: every question and its result. | Yes. It repeats your questions. |
+| `sets/<name>/notes/EVAL-MK.md` | Eval report from `eval/eval-map.ts --report`, for the default project: every question and its result. | Yes. It repeats your questions. |
 | `sets/<name>/learned-doc-questions.json`, `learned-code-questions.json` | Questions learned from repeated mistakes (`learn-dq`). | Yes. They are your redacted prompts. |
 | `sets/<name>/rank.json`, `code-rank.json`, `*.prev.json` | Ranking weights. A file trained with mistakes has a `mistakes` count above 0. | Numbers only, but they come from your prompts. |
 | `dq.<name>.bin`, `dq.<name>.idx.json` (and `dqc.` for code) | Question index for one doc set: meaning numbers and section keys, learned questions included. | Numbers and keys only. The numbers come from your questions. |
@@ -84,22 +84,22 @@ The hook reads the data folder and prints text to Claude Code. The meaning model
 **Limit.** Redaction works by patterns only. An unusual secret can slip through. Check the files in `history/` if you paste secrets into prompts. Remove a prompt with:
 
 ```
-node "<plugin folder>/src/brain.js" forget "<text of the prompt>"
+node "<plugin folder>/src/brain.ts" forget "<text of the prompt>"
 ```
 
 ## Deleting everything
 
 1. Uninstall the plugin in Claude Code.
 2. Delete the data folder: `~/.gabriel`. On older installs, delete `~/.claude/gabriel-data` instead. Or delete the folder set in `GABRIEL_DATA`.
-3. For Codex CLI or Gemini CLI, run `setup.js --remove-host codex --apply` or `--remove-host gemini --apply` first. This removes the hooks from the host's file.
+3. For Codex CLI or Gemini CLI, run `setup.ts --remove-host codex --apply` or `--remove-host gemini --apply` first. This removes the hooks from the host's file.
 
 That removes the map, the history, the model, the seen state and your private files. The plugin folder holds no data, so nothing else is left behind.
 
 A removed doc set keeps its rows in `mk.db`. To purge them, delete `mk.db` and run `/gabriel:setup`. Learned links are lost too.
 
-To forget only the learned links, run `node "<plugin folder>/src/brain.js" learn-reset [name]` (a name clears one doc set; no name clears all). To forget only prompt history, delete the `history/` folder.
+To forget only the learned links, run `node "<plugin folder>/src/brain.ts" learn-reset [name]` (a name clears one doc set; no name clears all). To forget only prompt history, delete the `history/` folder.
 
-To forget what gabriel learned from mistakes, run `node "<plugin folder>/src/brain.js" mistakes --forget [--project <name>]`. It deletes:
+To forget what gabriel learned from mistakes, run `node "<plugin folder>/src/brain.ts" mistakes --forget [--project <name>]`. It deletes:
 
 - the selected doc sets' `mistakes` rows, and their sessions' last prompts and printed lists,
 - the `mem.<name>.*` files and the `learned-*-questions.json` files,
@@ -117,7 +117,7 @@ Before you publish a change, run:
 npm run privacy
 ```
 
-This runs `tools/check-public.js`. It checks every publishable file for:
+This runs `tools/check-public.ts`. It checks every publishable file for:
 
 - email addresses,
 - IP addresses,
@@ -128,7 +128,7 @@ It also checks for owner words. The word list is read from `<data folder>/sets/p
 
 The scan prints the file, the line and the kind of match. It never prints the matched value.
 
-The scan skips `private/`. So it does not prove that the local learning stores are free of secrets. `test/test-privacy-learn.js` checks that a secret in a prompt is redacted in `last`, `mistakes`, the learned questions and the `mistakes` command output.
+The scan skips `private/`. So it does not prove that the local learning stores are free of secrets. `test/test-privacy-learn.ts` checks that a secret in a prompt is redacted in `last`, `mistakes`, the learned questions and the `mistakes` command output.
 
 `npm run prepack` runs the scan with `--release`. A release fails if the word list is missing.
 

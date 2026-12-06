@@ -2,20 +2,20 @@
 
 ## Trigger
 
-The user runs `/gabriel:setup` after installing the plugin. The skill `skills/setup/SKILL.md` runs `node src/setup.js`. It also runs the optional onboarding when no doc set exists yet (or when the user passes `--onboard`). With `--full-project`, the skill follows `skills/setup/full-project.md` instead ([R42](../02-business-rules.md#r42-full-project-preset)).
+The user runs `/gabriel:setup` after installing the plugin. The skill `skills/setup/SKILL.md` runs `node src/setup.ts`. It also runs the optional onboarding when no doc set exists yet (or when the user passes `--onboard`). With `--full-project`, the skill follows `skills/setup/full-project.md` instead ([R42](../02-business-rules.md#r42-full-project-preset)).
 
 ## Steps
 
-Setup, in `src/setup.js` `run()`:
+Setup, in `src/setup.ts` `run()`:
 
-1. **Node version.** Node 22.5 or newer is needed. Otherwise setup stops.
+1. **Node version.** Node 24 or newer is needed. Otherwise setup stops.
 2. **Packages.** `npm ci --omit=dev` in the plugin folder. Skipped when the pinned `@huggingface/transformers` is already installed.
-3. **Data folder.** Creates `docs/`, `docs/stack/`, `sets/` and `models/` under the data folder (`src/core/paths.js` `dataDir`).
+3. **Data folder.** Creates `docs/`, `docs/stack/`, `sets/` and `models/` under the data folder (`src/core/paths.ts` `dataDir`).
 4. **Starter file.** When there is no doc set, writes `docs/README.md` with the next steps. It is a file, so it does not become a doc set.
 5. **Meaning model.** `fetchModel()` downloads `Xenova/all-MiniLM-L6-v2` (about 23 MB) into `models/`. Skipped with `--skip-model`. See [R30](../02-business-rules.md#r30-nothing-leaves-the-machine-after-setup).
-6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/cli/migrate-data.js` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
-7. **Rules graph.** `src/brain.js build` writes the rules graph (`src/core/rules.js` `build()`).
-8. **Doc maps.** `src/brain.js build-mk <name>` for each doc set (`src/map/build.js` `build()`).
+6. **Old data.** If `~/.claude/brain` holds a `mk.db`, `src/cli/migrate-data.ts` `migrate()` plans the copy. It copies only with `--yes`. See [R32](../02-business-rules.md#r32-old-data-is-copied-never-deleted).
+7. **Rules graph.** `src/brain.ts build` writes the rules graph (`src/core/rules.ts` `build()`).
+8. **Doc maps.** `src/brain.ts build-mk <name>` for each doc set (`src/map/build.ts` `build()`).
 9. **Tests.** `npm test`. A failure is printed and setup goes on.
 10. **Summary.** Data folder, doc sets and doc counts, and a note about the graphify skill.
 
@@ -33,16 +33,16 @@ Caption: the setup script steps, then the onboarding steps that wait for the use
 ```mermaid
 flowchart TD
   A["skills/setup/SKILL.md"] --> B{"projects.json has doc sets?"}
-  B -- "yes, no --onboard" --> Z["setup.js run: summary only"]
+  B -- "yes, no --onboard" --> Z["setup.ts run: summary only"]
   B -- "no, or --onboard" --> O1["skills/setup/SKILL.md: 1. helper tools"]
-  A --> S1["setup.js run: node version"]
+  A --> S1["setup.ts run: node version"]
   S1 --> S2["npm ci --omit=dev"]
-  S2 --> S3["Create data folders: paths.js"]
+  S2 --> S3["Create data folders: paths.ts"]
   S3 --> S4["Starter docs/README.md if no doc set"]
   S4 --> S5["fetchModel: meaning model"]
-  S5 --> S6["migrate-data.js: copy old data only with --yes"]
-  S6 --> S7["brain.js build: rules.js build"]
-  S7 --> S8["brain.js build-mk: mk.js build per doc set"]
+  S5 --> S6["migrate-data.ts: copy old data only with --yes"]
+  S6 --> S7["brain.ts build: rules.ts build"]
+  S7 --> S8["brain.ts build-mk: mk.ts build per doc set"]
   S8 --> S9["npm test"]
   S9 --> S10["Summary"]
   O1 --> O2["skills/setup/SKILL.md: 2. graph a project"]
@@ -62,5 +62,5 @@ flowchart TD
 - Packages in the plugin folder, and the data folder with `docs/`, `sets/`, `models/`, `graph.json` and `mk.db` (once a doc set exists).
 - The model in `<data>/models/`, unless skipped.
 - Setup prints each step. A failed step stops setup (steps 1, 2 and 7) or is printed (step 8 and 9).
-- Check: `node src/brain.js mk-status all` shows one block per doc set.
+- Check: `node src/brain.ts mk-status all` shows one block per doc set.
 - Onboarding writes only what the user picked. Each step has its own result.

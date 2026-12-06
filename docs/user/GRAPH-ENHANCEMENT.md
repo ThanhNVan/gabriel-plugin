@@ -127,15 +127,15 @@ Do not trust a pass because it added links. Measure it.
 2. **Spot checks.** Open 5 new links of each type in the code. Confirm that each one is real.
 3. **gabriel eval.** Rebuild the map and run the eval before and after:
    ```
-   node --max-old-space-size=4096 src/brain.js build-mk <name>
-   node eval/eval-map.js --project <name>
+   node --max-old-space-size=4096 src/brain.ts build-mk <name>
+   node eval/eval-map.ts --project <name>
    ```
    Add questions that need the new links (for example "what handles X") to a case file. Run it with `--cases <file> --fails --why`. In Makillez the passes on this page took a chain-question set from 35/73 to 38/73, with no drop on the main set (330/447).
 4. **Try changes in a copy.** Copy `graph.json`, the pass script and gabriel to a temp folder. Point `GABRIEL_DATA` at a test data folder, so the real map is not touched. Apply a change to the real files only when the copy shows no drop.
 
 ## 6. Tell gabriel about the new link types
 
-gabriel reads every link in `graph.json`, but it weights each link by its `relation`. The weights are in `REL` in `src/map/shared.js`. A relation that is not in `REL` gets 0.3.
+gabriel reads every link in `graph.json`, but it weights each link by its `relation`. The weights are in `REL` in `src/map/shared.ts`. A relation that is not in `REL` gets 0.3.
 
 - Give a new relation weight 1 when it is a real step in the code flow, for example `sends_to_handler`, `handled_by`, `http_route` or `uses_dbset`.
 - Not in `REL` yet (so 0.3 today): `routes_to`, `opens_dialog`, `hosts_service`, `mapped_to_table`, `foreign_key_to`.

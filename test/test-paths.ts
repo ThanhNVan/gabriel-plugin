@@ -6,23 +6,25 @@ import { spawnSync } from 'node:child_process';
 
 // A temp home: os.homedir() reads HOME / USERPROFILE on each call, so the real home is never checked.
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'paths-home-'));
-process.on('exit', () => fs.rmSync(tmpHome, { recursive: true, force: true }));
+process.on('exit', () => { fs.rmSync(tmpHome, { recursive: true, force: true }); });
 process.env.HOME = tmpHome;
 process.env.USERPROFILE = tmpHome;
 
-const load = (env) => {
-  const childEnv = { ...process.env };
-  for (const k of ['GABRIEL_DATA', 'BRAIN_DATA', 'BRAIN_HOME', 'GABRIEL_HOST', 'CODEX_HOME', 'GABRIEL_RULES_HOME']) delete childEnv[k];
+type Paths = typeof import('../src/core/paths.ts');
+// Each call runs paths.ts in a child process with env, so module-level state never leaks between cases.
+const load = (env: NodeJS.ProcessEnv): Paths => {
+  const drop = ['GABRIEL_DATA', 'BRAIN_DATA', 'BRAIN_HOME', 'GABRIEL_HOST', 'CODEX_HOME', 'GABRIEL_RULES_HOME'];
+  const childEnv: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !drop.includes(k)));
   Object.assign(childEnv, env);
-  let host;
-  return new Proxy({}, { get: (_, name) => (...args) => {
+  let host: unknown;
+  return new Proxy({} as Paths, { get: (_, name) => (...args: unknown[]) => {
     const code = `const p = require(${JSON.stringify(path.join(import.meta.dirname, '..', 'src', 'core', 'paths.ts'))});
       if (${JSON.stringify(host)} !== undefined) p.setHost(${JSON.stringify(host)});
       try { console.log(JSON.stringify({ value: p[${JSON.stringify(name)}](...${JSON.stringify(args)}) })); }
       catch (e) { console.log(JSON.stringify({ error: e.message })); }`;
     const r = spawnSync(process.execPath, ['-e', code], { env: childEnv, encoding: 'utf8', cwd: import.meta.dirname });
     if (r.status !== 0) throw new Error(r.stderr);
-    const result = JSON.parse(r.stdout);
+    const result = JSON.parse(r.stdout) as { value?: unknown; error?: string };
     if (result.error) throw new Error(result.error);
     if (name === 'setHost') host = args[0];
     return result.value;

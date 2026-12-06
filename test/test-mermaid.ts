@@ -27,7 +27,7 @@ const g = globalThis as Record<string, unknown>;   // mermaid reads these browse
 g.window = dom.window; g.document = dom.window.document;
 g.DOMPurify = (await import('dompurify')).default;
 
-(async () => {
+void (async () => {
   const mermaid = (await import('mermaid')).default;
   mermaid.initialize({ startOnLoad: false });
   let total = 0, bad = 0;

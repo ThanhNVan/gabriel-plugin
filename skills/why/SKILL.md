@@ -8,7 +8,7 @@ disable-model-invocation: true
 Run this command:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" why "$ARGUMENTS"
+node "${CLAUDE_PLUGIN_ROOT}/src/brain.ts" why "$ARGUMENTS"
 ```
 
 Show the lines as they are. Do not change their words.

@@ -1,11 +1,11 @@
-// Tests for tools/check-public.js. Run: node test/test-check-public.js
+// Tests for tools/check-public.ts. Run: node test/test-check-public.js
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const SCRIPT = path.resolve(import.meta.dirname, '..', 'tools', 'check-public.js');
+const SCRIPT = path.resolve(import.meta.dirname, '..', 'tools', 'check-public.ts');
 const made: string[] = [];
 
 function mkTmp(prefix: string) {

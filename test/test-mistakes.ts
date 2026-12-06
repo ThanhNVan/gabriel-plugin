@@ -16,8 +16,8 @@ const mk = await import('../src/map/mk.ts');
 async function main() {
     await mk.build(home, { root, noEmbed: true });
     let db = new DatabaseSync(mk.dbFile(home));
-    const live = db.prepare('SELECT key FROM nodes WHERE project = ? LIMIT 1').get('alpha').key;
-    const add = (prompt, kind, targets, n, t, file = 'missing/file.md') => {
+    const live = (db.prepare('SELECT key FROM nodes WHERE project = ? LIMIT 1').get('alpha') as { key: string }).key;
+    const add = (prompt: string, kind: string, targets: string[], n: number, t: number, file = 'missing/file.md') => {
       db.prepare('INSERT INTO mistakes(project,pkey,prompt,file,kind,targets,shown,sessions,n,t) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .run('alpha', prompt, prompt, file, kind, JSON.stringify(targets), '[]', '[]', n, t);
     };
@@ -34,12 +34,14 @@ async function main() {
     assert.strictEqual(rebuilt.merged.mistakes, 4);
     mk.remember(home, 'forget', null, Date.now(), { project: 'alpha', prompt: 'prompt', printed: [] });
     db = new DatabaseSync(mk.dbFile(home));
-    const rows = Object.fromEntries(db.prepare('SELECT prompt, kind, targets FROM mistakes WHERE project = ?').all('alpha').map((r) => [r.prompt, r]));
-    assert.deepStrictEqual(JSON.parse(rows.mixed.targets), [live]);
-    assert.strictEqual(rows.gone.kind, 'unknown');
-    assert.deepStrictEqual(JSON.parse(rows.gone.targets), []);
-    assert.strictEqual(rows.unknown.kind, 'doc');
-    assert(JSON.parse(rows.unknown.targets).length);
+    type MistakeRow = { prompt: string; kind: string; targets: string };
+    const rows: Partial<Record<string, MistakeRow>> = Object.fromEntries((db.prepare('SELECT prompt, kind, targets FROM mistakes WHERE project = ?').all('alpha') as MistakeRow[]).map((r) => [r.prompt, r]));
+    const row = (k: string): MistakeRow => { const r = rows[k]; assert.ok(r, `row ${k}`); return r; };
+    assert.deepStrictEqual(JSON.parse(row('mixed').targets), [live]);
+    assert.strictEqual(row('gone').kind, 'unknown');
+    assert.deepStrictEqual(JSON.parse(row('gone').targets), []);
+    assert.strictEqual(row('unknown').kind, 'doc');
+    assert((JSON.parse(row('unknown').targets) as string[]).length);
     assert(!rows['old weak']);
     assert(rows['old strong']);
     assert(!fs.existsSync(bin));
@@ -54,20 +56,23 @@ async function main() {
     const dir = paths.privateDir('alpha'); fs.mkdirSync(dir, { recursive: true });
     const learned = path.join(dir, 'learned-doc-questions.json'); fs.writeFileSync(learned, '{}');
     fs.writeFileSync(bin, 'stale');
-    const rank = projects.getProject('alpha').rank, prev = path.join(path.dirname(rank), 'rank.prev.json');
+    const rank = projects.getProject('alpha')?.rank;
+    assert.ok(rank, 'alpha has a rank path');
+    const prev = path.join(path.dirname(rank), 'rank.prev.json');
     fs.mkdirSync(path.dirname(rank), { recursive: true });
     fs.writeFileSync(rank, JSON.stringify({ mistakes: 1 })); fs.writeFileSync(prev, JSON.stringify({ mistakes: 0, marker: true }));
     const codeRank = mk.codeRankFile('alpha'); fs.mkdirSync(path.dirname(codeRank), { recursive: true }); fs.writeFileSync(codeRank, '{"mistakes":0}');
     const result = mk.forgetMistakes(home, 'alpha');
     assert.strictEqual(result.rows, 2);
     db = new DatabaseSync(mk.dbFile(home));
-    assert.strictEqual(db.prepare('SELECT count(*) AS n FROM mistakes WHERE project = ?').get('alpha').n, 0);
-    assert.strictEqual(db.prepare('SELECT count(*) AS n FROM mistakes WHERE project = ?').get('beta').n, 2);
-    const last = db.prepare('SELECT prompt, printed FROM last WHERE session = ?').get('forget');
+    const count = (p: string) => (db.prepare('SELECT count(*) AS n FROM mistakes WHERE project = ?').get(p) as { n: number }).n;
+    assert.strictEqual(count('alpha'), 0);
+    assert.strictEqual(count('beta'), 2);
+    const last = db.prepare('SELECT prompt, printed FROM last WHERE session = ?').get('forget') as { prompt: string | null; printed: string | null };
     assert.strictEqual(last.prompt, null); assert.strictEqual(last.printed, null); db.close();
     assert(!fs.existsSync(bin)); assert(!fs.existsSync(learned));
     assert.strictEqual(fs.readFileSync(rank, 'utf8'), fs.readFileSync(prev, 'utf8'));
     assert.strictEqual(fs.readFileSync(codeRank, 'utf8'), '{"mistakes":0}');
     console.log('ALL PASSED');
 }
-main().catch((e) => { console.error(e); process.exitCode = 1; });
+main().catch((e: unknown) => { console.error(e); process.exitCode = 1; });

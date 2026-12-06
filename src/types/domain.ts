@@ -114,3 +114,27 @@ export interface SearchResult {
   also?: SearchResult[];
   printed?: string[];
 }
+
+// One row of eval-cases.json (eval/cases.ts loadCases). The owner writes these files; the loader trusts their shape.
+export interface EvalCase {
+  id: string;
+  q: string;
+  doc?: string;          // regex on the doc file
+  sec?: string;          // regex on the section
+  code?: string;         // regex on the code label ('none': no code answer)
+  file?: string;         // regex on the code file
+  fn?: string;
+  project?: string;
+  notProject?: string;   // a none case: this project must not show
+  set?: string;          // dev | held | fresh | suggested | mistakes
+  tier?: string;         // easy | middle | hard
+  half?: string;         // tune | check
+  none?: boolean;        // no map is the right answer
+  known?: boolean;
+  any?: boolean;         // the doc or the code may answer
+  nomap?: boolean;
+  want?: string;
+  why?: string;          // a known case: why it is not counted
+  cwd?: string;
+  target?: { label: string; file: string };
+}

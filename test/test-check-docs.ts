@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const CHECK = path.resolve(import.meta.dirname, '..', 'tools', 'check-docs.js');
+const CHECK = path.resolve(import.meta.dirname, '..', 'tools', 'check-docs.ts');
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'check-docs-test-'));
 
 function write(file: string, lines: string[]) {

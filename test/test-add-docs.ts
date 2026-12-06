@@ -168,7 +168,7 @@ const graphJson = {
   assert.strictEqual(entry('tilde')?.root, path.join(userHome, 'notes'));
   assert.match(text(r), /added tilde: 4 docs/);
   // the helper itself: ~, ~/x, ~\x expand; other paths do not
-  const { expandHome } = await import('../src/setup.js');
+  const { expandHome } = await import('../src/setup.ts');
   assert.strictEqual(expandHome('~'), os.homedir());
   assert.strictEqual(expandHome('~/x'), path.join(os.homedir(), 'x'));
   assert.strictEqual(expandHome('~\\x'), path.join(os.homedir(), 'x'));

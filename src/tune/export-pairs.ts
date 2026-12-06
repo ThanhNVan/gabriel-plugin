@@ -88,7 +88,7 @@ function exportPairs(opts: PairOpts = {}) {
     for (const name of names) {
       if (!getProject(name)) throw new Error('unknown project: ' + name);
       const cases = readCases(casesFile(name)).filter((c) => c.doc && !c.none);
-      // same matching as eval/eval-map.js judge(): case-insensitive regexes on the doc file and the section
+      // same matching as eval/eval-map.ts judge(): case-insensitive regexes on the doc file and the section
       const docs = db.prepare("SELECT id, file, section, text FROM nodes WHERE kind = 'doc' AND project = ? ORDER BY id").all(name).map((r) => ({ file: txt(r, 'file'), section: txt(r, 'section'), text: txt(r, 'text') }));
       for (const c of cases) {
         const docRe = new RegExp(c.doc ?? '', 'i'), secRe = c.sec ? new RegExp(c.sec, 'i') : null;

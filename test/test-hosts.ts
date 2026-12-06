@@ -12,7 +12,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const BRAIN = path.join(ROOT, 'src', 'brain.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hosts-test-'));
-process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+process.on('exit', () => { fs.rmSync(tmp, { recursive: true, force: true }); });
 const fakeHome = path.join(tmp, 'home'), data = path.join(tmp, 'data');
 const codexHome = path.join(tmp, 'codex'), rulesDir = path.join(tmp, 'rules');
 for (const d of [fakeHome, data, codexHome, rulesDir]) fs.mkdirSync(d, { recursive: true });
@@ -29,9 +29,9 @@ noteIn(rulesDir);
 
 const PROMPT = 'Please run the unit tests and tell me the result before we say done.';
 const baseEnv = () => {
-  const env: NodeJS.ProcessEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, GABRIEL_DATA: data, CODEX_HOME: codexHome, GABRIEL_NO_BACKGROUND: '1' };
-  for (const k of ['BRAIN_HOME', 'BRAIN_DATA', 'GABRIEL_HOST', 'GABRIEL_RULES_HOME', 'GABRIEL_NO_DOWNLOAD']) delete env[k];
-  return env;
+  const drop = ['BRAIN_HOME', 'BRAIN_DATA', 'GABRIEL_HOST', 'GABRIEL_RULES_HOME', 'GABRIEL_NO_DOWNLOAD'];
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !drop.includes(k)));
+  return { ...env, HOME: fakeHome, USERPROFILE: fakeHome, GABRIEL_DATA: data, CODEX_HOME: codexHome, GABRIEL_NO_BACKGROUND: '1' };
 };
 const run = (args: string[], input?: string, extra: NodeJS.ProcessEnv = {}) => spawnSync(process.execPath, [BRAIN, ...args], { ...(input === undefined ? {} : { input }), env: { ...baseEnv(), ...extra }, encoding: 'utf8', timeout: 60000 });
 
@@ -83,7 +83,7 @@ const run = (args: string[], input?: string, extra: NodeJS.ProcessEnv = {}) => s
   const input = JSON.stringify({ session_id: 'codex-s1', transcript_path: null, cwd: tmp, hook_event_name: 'UserPromptSubmit', model: 'm', turn_id: 't1', prompt: PROMPT });
   const r = run(['hook', '--host', 'codex'], input, { CODEX_HOME: codexHome });
   assert.strictEqual(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout);
+  const out = JSON.parse(r.stdout) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
   assert.strictEqual(out.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   assert.match(out.hookSpecificOutput.additionalContext, /Run the unit tests before saying the work is done/);
   assert.ok(out.hookSpecificOutput.additionalContext.length <= 9000);
@@ -97,7 +97,7 @@ const run = (args: string[], input?: string, extra: NodeJS.ProcessEnv = {}) => s
   const input = JSON.stringify({ session_id: 'gem-s1', transcript_path: '', cwd: tmp, hook_event_name: 'BeforeAgent', timestamp: '2026-11-13T00:00:00Z', prompt: PROMPT });
   const r = run(['hook', '--host', 'gemini'], input, { GABRIEL_HOST: '' });
   assert.strictEqual(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout);
+  const out = JSON.parse(r.stdout) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
   assert.match(out.hookSpecificOutput.additionalContext, /Run the unit tests before saying the work is done/);
   assert.ok(fs.existsSync(path.join(data, 'graph.gemini.json')), 'gemini graph file');
   console.log('gemini hook: JSON with hookSpecificOutput.additionalContext, graph.gemini.json written');

@@ -15,11 +15,11 @@ If the user gave no `--code`, ask once before you run anything: "Is there a code
 Run this command with the arguments the user gave (`<name> <folder>`, plus `--code <folder>` when set):
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/src/setup.js" add-docs $ARGUMENTS
+node "${CLAUDE_PLUGIN_ROOT}/src/setup.ts" add-docs $ARGUMENTS
 ```
 
 Report the result lines the command prints.
 
-To change only the code repo of a doc set that already exists, use `--relink`: `node "${CLAUDE_PLUGIN_ROOT}/src/setup.js" add-docs <name> --code <repo> --relink`. It needs `<repo>\graphify-out\graph.json`, sets that set's graph, and rebuilds its map. The docs and the other settings stay the same.
+To change only the code repo of a doc set that already exists, use `--relink`: `node "${CLAUDE_PLUGIN_ROOT}/src/setup.ts" add-docs <name> --code <repo> --relink`. It needs `<repo>\graphify-out\graph.json`, sets that set's graph, and rebuilds its map. The docs and the other settings stay the same.
 
 Tip: a code repo gives better results with a graphify graph. Run `/graphify <repo>` first. It makes `graphify-out/graph.json` in that repo.

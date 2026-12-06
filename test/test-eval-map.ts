@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { judge, rowExtra, noiseOf, whyOf } from '../eval/eval-map.js';
+import * as em from '../eval/eval-map.ts';
+import type { EvalCase } from '../eval/cases.ts';
+
+// The checks pass partial cases and partial results: only the fields these functions read. The cast only widens the parameter types.
+type Loose<F> = F extends (c: EvalCase, res: never) => infer R ? (c: Partial<EvalCase>, res: unknown) => R : never;
+const judge = em.judge as Loose<typeof em.judge>, rowExtra = em.rowExtra as Loose<typeof em.rowExtra>;
+const noiseOf = em.noiseOf as Loose<typeof em.noiseOf>, whyOf = em.whyOf as Loose<typeof em.whyOf>;
 
 const res = {
   docs: [

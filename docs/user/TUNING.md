@@ -10,7 +10,7 @@ The only downloads are the Python packages and the base model, which the trainin
 ## What it does
 
 1. Makes training pairs. Each eval question is paired with the doc section that answers it.
-   Code pairs are added to training too: template questions built from each class name, paired with the name's words and its folders (`src/tune/code-pairs.js`). A template equal to any eval question is dropped. `node src/tune/export-pairs.js --no-code` leaves code pairs out.
+   Code pairs are added to training too: template questions built from each class name, paired with the name's words and its folders (`src/tune/code-pairs.ts`). A template equal to any eval question is dropped. `node src/tune/export-pairs.ts --no-code` leaves code pairs out.
 2. Trains the model on those pairs. `train.py --device auto` (the default) picks an Intel GPU (`xpu`), then `cuda`, then the CPU.
 3. Exports the trained model to ONNX with torch.onnx, then makes it smaller (8-bit) with onnxruntime quantization.
 4. Scores the old model and the new one on a copy of your data.
@@ -20,9 +20,9 @@ The only downloads are the Python packages and the base model, which the trainin
 
 The file `<data>/sets/<name>/code-desc.json` stores descriptions by code label.
 The map and training pairs put each description before the code body.
-Generate descriptions with `node src/tune/code-desc.js --project <name>`.
+Generate descriptions with `node src/tune/code-desc.ts --project <name>`.
 The command sends source code to Codex. Use `--dry-run` to inspect the first prompt.
-Rebuild the map after generation: `node src/brain.js build-mk <name>`.
+Rebuild the map after generation: `node src/brain.ts build-mk <name>`.
 
 ## What you need
 
@@ -35,7 +35,7 @@ Rebuild the map after generation: `node src/brain.js build-mk <name>`.
 Set up the packages once:
 
 ```
-node src/setup.js --tune
+node src/setup.ts --tune
 ```
 
 This is the only setup step that installs the Python packages. A normal setup does not.
@@ -53,18 +53,18 @@ python -m venv <venv>
 ## Run it
 
 ```
-node src/tune/tune.js --yes
+node src/tune/tune.ts --yes
 ```
 
 With no `--venv`, the run picks the venv by itself and prints it (`venv: ...`):
 
 - It checks each `<data>/tune-venv*` folder, in reverse name order. It takes the first one whose torch sees a GPU (Intel `xpu` or `cuda`).
-- If none does, it uses `<data>/tune-venv` (the CPU build). If that is missing, the run stops and tells you to run `node src/setup.js --tune`.
+- If none does, it uses `<data>/tune-venv` (the CPU build). If that is missing, the run stops and tells you to run `node src/setup.ts --tune`.
 - Use `--venv <dir>` to choose one yourself.
 
 `--projects a,b` trains and scores only those doc sets. The default is every set with eval cases.
 
-**Add a GPU venv (Intel).** `setup.js --tune` installs the CPU build of torch. For an Intel GPU, make one more venv named `tune-venv-xpu` in `<data>`:
+**Add a GPU venv (Intel).** `setup.ts --tune` installs the CPU build of torch. For an Intel GPU, make one more venv named `tune-venv-xpu` in `<data>`:
 
 1. In the install steps above, use the index `https://download.pytorch.org/whl/xpu` instead of `.../whl/cpu`.
 2. Check it: `<venv>\Scripts\python -c "import torch; print(torch.xpu.is_available())"` must print `True`.
@@ -126,5 +126,5 @@ A run refuses to start while `projects.json` still sets `embedModel`. Run `--rol
 ## Limits
 
 - The training step learns from your eval questions and your class names. Write the questions in your own words.
-- The doc vectors in the map use the full chunk text. The training pairs use the first 300 characters (`embedText()` in `src/core/embed.js`). A small mismatch.
+- The doc vectors in the map use the full chunk text. The training pairs use the first 300 characters (`embedText()` in `src/core/embed.ts`). A small mismatch.
 - Training on a CPU can take a long time. The CPU torch build in "What you need" has no GPU support. The time depends on the number of pairs and your CPU.

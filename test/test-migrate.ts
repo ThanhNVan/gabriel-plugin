@@ -8,9 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { migrate, migrateSets, MOVES } from '../src/cli/migrate-data.ts';
 
 // the target of rank.json comes from the move table in src, so no private folder name is written here
-const RANK_TO = MOVES.find(([from]) => from === 'rank.json')[1].replace('<p>', 'default');   // migrate() defaults to project 'default'
+const rankMove = MOVES.find(([from]) => from === 'rank.json');
+assert.ok(rankMove, 'MOVES has rank.json');
+const RANK_TO = rankMove[1].replace('<p>', 'default');   // migrate() defaults to project 'default'
 
-const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const sha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const noop = () => {};
 
 for (const name of ['old only', 'empty sets', 'both exist', 'dry run', 'nothing']) {
@@ -29,11 +31,11 @@ for (const name of ['old only', 'empty sets', 'both exist', 'dry run', 'nothing'
       fs.mkdirSync(path.dirname(newFile), { recursive: true });
       fs.writeFileSync(newFile, 'new');
     }
-    const logs = [];
+    const logs: string[] = [];
     const result = migrateSets({ dataDir: dir, dryRun: name === 'dry run', log: (line) => logs.push(line) });
     if (name === 'both exist') {
       assert.strictEqual(result.moved, false);
-      assert.ok(result.warning.includes(old) && result.warning.includes(sets));
+      assert.ok(result.warning?.includes(old) && result.warning.includes(sets));
       assert.strictEqual(fs.readFileSync(oldFile, 'utf8'), 'old');
       assert.strictEqual(fs.readFileSync(newFile, 'utf8'), 'new');
     } else if (name === 'dry run') {
@@ -55,10 +57,10 @@ for (const name of ['old only', 'empty sets', 'both exist', 'dry run', 'nothing'
 }
 
 // Map of relative path (forward slashes) -> SHA-256, for every file under dir.
-function listing(dir) {
-  const out = {};
+function listing(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
   if (!fs.existsSync(dir)) return out;
-  const walk = (d) => {
+  const walk = (d: string) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
@@ -83,7 +85,7 @@ try {
   const oldBefore = listing(old);
 
   // 1. dry run: plans 4, writes nothing
-  const logs = [];
+  const logs: string[] = [];
   const dry = migrate({ from: old, to: neu, dryRun: true, log: (m) => logs.push(m) });
   assert.strictEqual(dry.planned, 4);
   assert.strictEqual(dry.copied, 0);
@@ -96,7 +98,7 @@ try {
   const real = migrate({ from: old, to: neu, log: noop });
   assert.strictEqual(real.copied, 4);
   assert.strictEqual(real.done, 0);
-  const pairs = [
+  const pairs: [string, string][] = [
     ['data/mk.db', 'mk.db'],
     ['rank.json', RANK_TO],
     ['history/a.jsonl', 'history/a.jsonl'],
@@ -129,7 +131,7 @@ try {
   fs.mkdirSync(path.dirname(path.join(neu, RANK_TO)), { recursive: true });
   fs.writeFileSync(path.join(neu, RANK_TO), '{"w":[2]}');
   const beforeConflict = listing(neu);
-  assert.throws(() => migrate({ from: old, to: neu, log: noop }), (e) => e.message.includes('conflict: ' + RANK_TO));
+  assert.throws(() => migrate({ from: old, to: neu, log: noop }), (e: unknown) => e instanceof Error && e.message.includes('conflict: ' + RANK_TO));
   assert.deepStrictEqual(listing(neu), beforeConflict);
   console.log('ok conflict');
 

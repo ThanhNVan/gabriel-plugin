@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const KEY = path.resolve(import.meta.dirname, '..', 'tools', 'key-ideas.js');
+const KEY = path.resolve(import.meta.dirname, '..', 'tools', 'key-ideas.ts');
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'key-ideas-test-'));
 
 function write(file: string, lines: string[]) {

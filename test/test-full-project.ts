@@ -9,7 +9,7 @@ const readManifest = (home: string) => JSON.parse(fs.readFileSync(path.join(home
 const root = path.resolve(import.meta.dirname, '..');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'full project '));
 // Run the generator with isolated folders.
-function run(args: string[]) { return spawnSync(process.execPath, [path.join(root, 'tools/make-project-skills.js'), ...args], { encoding: 'utf8' }); }
+function run(args: string[]) { return spawnSync(process.execPath, [path.join(root, 'tools/make-project-skills.ts'), ...args], { encoding: 'utf8' }); }
 // Create the two skill templates used by the cases.
 function templates(dir: string) {
   for (const kind of ['create-plan', 'review-pr']) {
@@ -103,7 +103,7 @@ try {
   }
   // Shipped commands match the project-coverage CLI.
   const updateDocs = fs.readFileSync(path.join(fullProject, 'skills/update-docs/SKILL.md'), 'utf8');
-  assert.match(updateDocs, /project-coverage\.js" build "\{\{docsHome\}\}\/graphify-out\/graph\.json" --repo "\{\{repo\}\}" --home "\{\{docsHome\}\}"/);
+  assert.match(updateDocs, /project-coverage\.ts" build "\{\{docsHome\}\}\/graphify-out\/graph\.json" --repo "\{\{repo\}\}" --home "\{\{docsHome\}\}"/);
   assert.doesNotMatch(fs.readFileSync(path.join(fullProject, 'guides/technical/catalog.md'), 'utf8'), /check <graph\.json>/);
   console.log('ALL PASSED');
 } finally {

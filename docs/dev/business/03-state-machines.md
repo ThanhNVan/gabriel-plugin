@@ -8,7 +8,7 @@ A doc set is a project in `projects.json`. Its map lives in `mk.db`, one set of 
 
 | State | Meaning | How to see it |
 |---|---|---|
-| Missing | No rows for this doc set yet. | `brain.js mk-status` says "no map". |
+| Missing | No rows for this doc set yet. | `brain.ts mk-status` says "no map". |
 | Building | A build is running. A background build holds `mk.lock`, which names its doc set. | Lock file younger than 10 minutes. |
 | Ready | Rows match the current docs, graph, format and model. | `mk-status` says "ok". |
 | Stale | Rows exist, but a source changed. The old rows still serve. | `mk-status` says "STALE". |
@@ -63,4 +63,4 @@ stateDiagram-v2
 Notes:
 
 - A link that is New or Confirmed is kept only when its neurons still exist (`integrate()`).
-- `brain.js learn-show` lists the strongest links with their faded weight. `brain.js learn-reset [name]` removes all of them, or only one doc set's with a name.
+- `brain.ts learn-show` lists the strongest links with their faded weight. `brain.ts learn-reset [name]` removes all of them, or only one doc set's with a name.

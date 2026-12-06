@@ -7,7 +7,7 @@ disable-model-invocation: true
 Run this command:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" mk-status all
+node "${CLAUDE_PLUGIN_ROOT}/src/brain.ts" mk-status all
 ```
 
 Report one block per doc set, with its name and its state (map built, stale, or no map).

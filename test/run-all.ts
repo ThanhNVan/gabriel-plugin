@@ -1,4 +1,4 @@
-// Runs every test/test-*.ts in alphabetical order, then the privacy scan (tools/check-public.js).
+// Runs every test/test-*.ts in alphabetical order, then the privacy scan (tools/check-public.ts).
 // Prints one line per test. A failed test also prints its last 20 output lines. Exit 1 on any failure.
 // A test that exits 0 but prints a skip line (e.g. "lint skipped (...)") shows SKIP. It is not a failure.
 import fs from 'node:fs';

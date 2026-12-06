@@ -14,13 +14,13 @@ import * as pathsModule from './core/paths.ts';
 import * as projectsModule from './core/projects.ts';
 import * as repoModule from './map/repo.ts';
 import * as mkModule from './map/mk.ts';
-import * as suggestModule from '../eval/suggest-cases.js';
+import * as suggestModule from '../eval/suggest-cases.ts';
 import * as hostsModule from './hosts/index.ts';
 import * as embedModule from './core/embed.ts';
 import * as migrateModule from './cli/migrate-data.ts';
 import { isObj, errMessage } from './types/json.ts';
 import type { SpawnSyncReturns } from 'node:child_process';
-import type { ProjectsFile, Project } from './types/domain.ts';
+import type { ProjectsFile, Project, EvalCase } from './types/domain.ts';
 
 interface SetupOpts { dryRun: boolean; skipModel: boolean; skipTest: boolean; yes: boolean; data: string | null; only: string | null; tune: boolean }
 interface HookCmd { type?: string; command?: unknown; timeout?: number }
@@ -428,7 +428,7 @@ function update(argv: string[]) {
     if (!fs.existsSync(casesFile) || !fs.existsSync(p.root ?? '')) continue;
     const reviewed = readJson(casesFile), old = readJson(sugFile) || [];
     if (!Array.isArray(reviewed) || !Array.isArray(old)) { line(`${p.name}: eval-cases.json or eval-cases.suggested.json is not a list, skipped`); continue; }
-    const { fresh, cases } = newSuggestions(p.name, reviewed, old);   // a section is new only when no reviewed or suggested case covers it
+    const { fresh, cases } = newSuggestions(p.name, reviewed as EvalCase[], old as EvalCase[]);   // a section is new only when no reviewed or suggested case covers it
     counts.newCases += fresh.length;
     if (dry) { line(`${p.name}: (dry run) would add ${fresh.length} new suggested case(s)`); continue; }
     if (!fresh.length) { line(`${p.name}: 0 new suggested cases`); continue; }

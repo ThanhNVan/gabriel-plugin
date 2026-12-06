@@ -2,7 +2,7 @@
 
 One run makes, for one code repo: a graph, a full docs set, 7 project skills and the default rules. It follows the first-run steps in `SKILL.md` and changes them only where this file says so.
 
-`<plugin>` below is `${CLAUDE_PLUGIN_ROOT}`. `<data>` is the folder `paths.js` `dataDir()` prints. Write every folder as a full path.
+`<plugin>` below is `${CLAUDE_PLUGIN_ROOT}`. `<data>` is the folder `paths.ts` `dataDir()` prints. Write every folder as a full path.
 
 ```mermaid
 flowchart TD
@@ -19,13 +19,13 @@ flowchart TD
   C -- yes --> D["4. Docs, one at a time, checked"]
   D --> R["5. Register: add-docs, docs-checked"]
   R --> E["6. Eval: eval-map --min 0.7"]
-  E --> S["7. Skills: make-project-skills.js"]
+  E --> S["7. Skills: make-project-skills.ts"]
   S --> F["8. Report, undo line, restart note"]
 ```
 
 ## 1. Preflight (ask once, write nothing)
 
-1. Run the new-user check in `SKILL.md`. On `new`, give the "Heads up" warning. Do not run `setup.js` yet: step 2 runs it after the confirm.
+1. Run the new-user check in `SKILL.md`. On `new`, give the "Heads up" warning. Do not run `setup.ts` yet: step 2 runs it after the confirm.
 2. Check the tools: `graphify --help`, `git --version`, `node --version`. For a missing tool, offer the install commands of `SKILL.md` step 1. If the user declines graphify, stop with one line. Nothing is written yet.
 3. Ask every input in ONE AskUserQuestion round:
    - the code folder;
@@ -48,8 +48,8 @@ After this step, ask only about installs, downloads, which graph passes to build
 
 ## 2. Graph
 
-1. Create the docs home manifest first: `require('<plugin>/src/core/manifest.js').open(<home>, { project, repo })`. From now on, add each file you create right after it is written (`manifest.add`).
-2. On a new user, run `node "<plugin>/src/setup.js"` now and report it.
+1. Create the docs home manifest first: `require('<plugin>/src/core/manifest.ts').open(<home>, { project, repo })`. From now on, add each file you create right after it is written (`manifest.add`).
+2. On a new user, run `node "<plugin>/src/setup.ts"` now and report it.
 3. Run `SKILL.md` step 2 with the answers from step 1. Graphify writes `<code folder>/graphify-out/` first; move it to `<home>/graphify-out/` and run its checks.
 4. Add `<home>/graphify-out/graph.json` and `GRAPH_REPORT.md` to the manifest as `generated`.
 
@@ -67,16 +67,16 @@ The AST graph misses links that need a compiler or a convention: events to handl
 2. Show the list with one line each: link family, gap count, the pass that fills it, and its cost (text scan or compiler). Ask once which passes to build. This is the only question in this step.
 3. Write each pass as a Node.js or Python script in `<home>/tools/graph-passes/`, never in the code repo. Follow the section 3 rules: back up `graph.json` and check the copy by SHA-256, reuse a node before you make one, mark each link `EXTRACTED` or `INFERRED`. Python scripts need an `if __name__ == "__main__":` guard.
 4. Add one `<home>/tools/graph-passes/update` script that runs `graphify update`, then the passes in the section 2 order. It stops at the first failed pass.
-5. Check each pass with a coverage scorecard (section 5): expected against found, for each link family. Remove a pass that adds 0 links or breaks `node "<plugin>/tools/graph-stats.js" "<home>/graphify-out/graph.json" --repo "<code folder>"`.
+5. Check each pass with a coverage scorecard (section 5): expected against found, for each link family. Remove a pass that adds 0 links or breaks `node "<plugin>/tools/graph-stats.ts" "<home>/graphify-out/graph.json" --repo "<code folder>"`.
 6. Add each script to the manifest as `owned`. Write `technical/graph-passes.md`: one row for each pass with its link families, counts and command.
 7. Report suggestions you did not build: link families with a gap, and improvements found while you read the code. Put them in `technical/graph-passes.md` under "Next".
 
-Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/map/shared.js` names it (section 6).
+Keep the backup of `graph.json` from before the first pass as `<home>/graphify-out/graph.before-passes.json`. Step 6 (eval) compares the score with and without the passes. A pass set that lowers the score stays only when the user says so. A new relation name gets weight 0.3 in the map until `REL` in `<plugin>/src/map/shared.ts` names it (section 6).
 
 ## 3. Coverage: everything in the graph
 
 ```
-node "<plugin>/tools/project-coverage.js" build "<home>/graphify-out/graph.json" --repo "<code folder>" --home "<home>" --manifest
+node "<plugin>/tools/project-coverage.ts" build "<home>/graphify-out/graph.json" --repo "<code folder>" --home "<home>" --manifest
 ```
 
 - Read the `coverage <ext>:` lines. A file missing from the graph in a language graphify supports: run graphify again with that language on (check `graphify --help`; do not assume).
@@ -91,32 +91,32 @@ Read `<plugin>/templates/full-project/guides/conventions.md` first. Then, for ea
 2. Write the doc to the guide's target path from the guide, `<home>/docs/coverage.json` and the code. Follow the guide's "Table format", "Find it in the code" and "Done when". Drop unused sections. Use `SKILL.md` step 3 rules for diagrams and plain words.
 3. Set the `doc` field of each `coverage.json` item this doc covers to `<path>.md#<anchor>`.
 4. Check the doc:
-   - `node "<plugin>/tools/check-docs.js" "<home>/docs" --code "<code folder>"`
-   - `node "<plugin>/tools/check-claims.js" "<home>/docs" --code "<code folder>"` (lines `unchecked: <ext>` are info, not hits)
-   - `node "<plugin>/test/test-mermaid.js" "<home>/docs"`: it must print `ALL PASSED`. A `mermaid check skipped` line is not a pass: ask to run `npm install` in `<plugin>`, then run it again.
+   - `node "<plugin>/tools/check-docs.ts" "<home>/docs" --code "<code folder>"`
+   - `node "<plugin>/tools/check-claims.ts" "<home>/docs" --code "<code folder>"` (lines `unchecked: <ext>` are info, not hits)
+   - `node "<plugin>/test/test-mermaid.ts" "<home>/docs"`: it must print `ALL PASSED`. A `mermaid check skipped` line is not a pass: ask to run `npm install` in `<plugin>`, then run it again.
 
    A broken link to a doc that a later guide writes is not a hit yet. The final check at the end of this step catches it.
 5. Fix the hits. After 2 repair rounds, a broken link, a bad diagram or a check-docs hit stops the run here, before step 5. Only a fact the code cannot prove may stay, marked `[unverified]` in `technical/verification-log.md`.
 6. Add the doc to the manifest. Save progress (see below). Print `docs <n>/<total> (<pct>%)`.
 
-At the end, run `node "<plugin>/tools/project-coverage.js" build ...` again (it keeps the `doc` fields) and then `... check --repo "<code folder>" --home "<home>"`. It must print `coverage-check: 0 hits`. Then run the three doc checks again on the whole set: 0 hits, no exceptions.
+At the end, run `node "<plugin>/tools/project-coverage.ts" build ...` again (it keeps the `doc` fields) and then `... check --repo "<code folder>" --home "<home>"`. It must print `coverage-check: 0 hits`. Then run the three doc checks again on the whole set: 0 hits, no exceptions.
 
 ## 5. Register
 
-Run the register commands of `SKILL.md` step 3 (`/gabriel:add-docs <name> <home>/docs --code <home> --repo <code folder>`, then `mk-status all`, then `docs-checked <name>`). Add `{ kind: 'registration', path: <name>, owner: 'owned' }` to the manifest. Run `node "<plugin>/tools/check-public.js" --root "<home>"` and fix every hit.
+Run the register commands of `SKILL.md` step 3 (`/gabriel:add-docs <name> <home>/docs --code <home> --repo <code folder>`, then `mk-status all`, then `docs-checked <name>`). Add `{ kind: 'registration', path: <name>, owner: 'owned' }` to the manifest. Run `node "<plugin>/tools/check-public.ts" --root "<home>"` and fix every hit.
 
 ## 6. Eval
 
-1. Run `node "<plugin>/eval/suggest-cases.js" --project <name>`.
+1. Run `node "<plugin>/eval/suggest-cases.ts" --project <name>`.
 2. Rewrite each question in plain words, as a user would ask it. Add cross-doc questions and at least 3 unrelated ones (`"none": true`). Keep at least 30 cases.
 3. Save the file as `eval-cases.json` next to the suggested file.
-4. Run `node "<plugin>/eval/eval-map.js" --project <name> --min 0.7`. Exit 0 is the bar. It checks retrieval only.
-5. Only when step 2b built passes: copy `graph.json` aside, copy `graph.before-passes.json` over it, run `node "<plugin>/src/brain.js" build-mk <name>` and the same eval. Then put the pass graph back and run `build-mk <name>` again. Report both scores. If the score without passes is higher, tell the user and ask which graph to keep.
+4. Run `node "<plugin>/eval/eval-map.ts" --project <name> --min 0.7`. Exit 0 is the bar. It checks retrieval only.
+5. Only when step 2b built passes: copy `graph.json` aside, copy `graph.before-passes.json` over it, run `node "<plugin>/src/brain.ts" build-mk <name>` and the same eval. Then put the pass graph back and run `build-mk <name>` again. Report both scores. If the score without passes is higher, tell the user and ask which graph to keep.
 
 ## 7. Skills
 
 ```
-node "<plugin>/tools/make-project-skills.js" <name> --home "<home>" --repo "<code folder>"
+node "<plugin>/tools/make-project-skills.ts" <name> --home "<home>" --repo "<code folder>"
 ```
 
 It writes `~/.claude/skills/<name>-<kind>/SKILL.md` for 7 kinds: create-plan, execute-task, debug-bug, review-pr, update-docs, close-out-plan and coding-checklist. It adds each file to the manifest. A collision exits 1 and writes nothing: show its lines. The rules need no step: gabriel's hook already sends the matching lines of `preferences.md` (or `<plugin>/defaults/preferences.md`) on each prompt.
@@ -125,7 +125,7 @@ It writes `~/.claude/skills/<name>-<kind>/SKILL.md` for 7 kinds: create-plan, ex
 
 Print: the coverage summary line, the doc count, the eval score, the 7 skill names, and these lines:
 
-- Undo: `node "<plugin>/tools/make-project-skills.js" --undo "<home>"`. It deletes only the files this run made and you did not edit. It keeps the registration: remove the project from `projects.json` by hand if you want it gone.
+- Undo: `node "<plugin>/tools/make-project-skills.ts" --undo "<home>"`. It deletes only the files this run made and you did not edit. It keeps the registration: remove the project from `projects.json` by hand if you want it gone.
 - Restart Claude Code to load the new skills.
 - After code changes, run `/<name>-update-docs`.
 

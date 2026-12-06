@@ -1,12 +1,12 @@
 # Eval results: Makillez
 
-The map scores for the Makillez doc set, and the baseline they are compared with. The eval is `eval/eval-map.js` (see [docs/user/EVAL.md](../../user/EVAL.md)).
+The map scores for the Makillez doc set, and the baseline they are compared with. The eval is `eval/eval-map.ts` (see [docs/user/EVAL.md](../../user/EVAL.md)).
 
 ## Run 2026-11-30 (current baseline)
 
-The map reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/map/build.js`). The Makillez doc set uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
+The map reads the business docs too. Before, `layout: 'auto'` read only `technical-docs/` (`listDocs()` in `src/map/build.ts`). The Makillez doc set uses `layout: 'all-md'` and skips `for-non-dev`: 75 files, 6609 doc sections.
 
-The cases have disjoint `tune` and `check` halves (`eval/split-halves.js`). All settings were picked on the tune half. The check half and `blind8` each ran once.
+The cases have disjoint `tune` and `check` halves (`eval/split-halves.ts`). All settings were picked on the tune half. The check half and `blind8` each ran once.
 
 | Measure (`--rerank`, the hook's path) | Check half | `blind8` (new, unseen) |
 |---|---|---|
@@ -17,7 +17,7 @@ The cases have disjoint `tune` and `check` halves (`eval/split-halves.js`). All 
 | Noise (extra docs per shown map) | 2.24 | 2.96 |
 | Unrelated questions quiet | 5/16 | — |
 
-- Commands: `node eval/eval-map.js --project makillez --half check --why --rerank`, and `--set blind8` for the new set.
+- Commands: `node eval/eval-map.ts --project makillez --half check --why --rerank`, and `--set blind8` for the new set.
 - The 2026-11-23 numbers below used all 447 cases without halves and without `--rerank`. Compare with care.
 - Open: unrelated questions often get a map (11 of 16 leak). A higher gate and the reranker score both trade one real answer for one leak.
 
@@ -39,7 +39,7 @@ The `noise1` set now says what a leak is. 22 general coding questions must not g
 
 Makillez scores 77% strict (342/447) and 80% right doc or code (359/447). Strict means the right doc and section.
 
-- Command: `node eval/eval-map.js --project makillez`
+- Command: `node eval/eval-map.ts --project makillez`
 - Commit: `7fe9276`. The graph and maps were built at `1e50f8d`.
 - Settings: meaning model on, learned links ignored.
 - Questions: 447 Makillez, 3 unrelated.
@@ -87,7 +87,7 @@ The baseline is the run of 2026-11-30, with the generic-words rule on. Compare a
 | Noise quiet, prompt from another folder | `--set noise1 --half check --route --session-gate --cwd <other folder>` | 13/15 |
 | Strict, `blind8` (first run, `--rerank`) | `--set blind8 --why --rerank` | 26/30 (87%) |
 
-All commands start with `node eval/eval-map.js --project makillez`. The check half is for a final check only: tune on the tune half.
+All commands start with `node eval/eval-map.ts --project makillez`. The check half is for a final check only: tune on the tune half.
 
 ### Held-out 150, 2026-12-02 (code network on)
 
@@ -148,7 +148,7 @@ Today is 1 question below the baseline (342 against 343 strict). That is within 
 
 ## Model test: jina-code, 2026-11-23
 
-Zero-shot `jinaai/jina-embeddings-v2-base-code` (q8, mean pooling) against base MiniLM. Command: `node eval/eval-model.js minilm`, then `jina-code`. These numbers use 489 questions and are not on the scale of the runs above.
+Zero-shot `jinaai/jina-embeddings-v2-base-code` (q8, mean pooling) against base MiniLM. Command: `node eval/eval-model.ts minilm`, then `jina-code`. These numbers use 489 questions and are not on the scale of the runs above.
 
 The floor was picked on `dev`. Both models tie there, so the lowest floor (0.15) was used for both.
 
@@ -166,10 +166,10 @@ Result: not kept. It ties on held and fresh (72/80 each), and it is worse on unr
 
 ## Model test: CodeRankEmbed and codesage-small-v2, 2026-11-23
 
-Zero-shot test of two code models, on the same 489 questions as the jina test. The tuned model (`local/gabriel-tuned`) was scored the same way, as a baseline. Command: `node eval/eval-model.js <name>` with `tuned`, `coderank` and `codesage-small`.
+Zero-shot test of two code models, on the same 489 questions as the jina test. The tuned model (`local/gabriel-tuned`) was scored the same way, as a baseline. Command: `node eval/eval-model.ts <name>` with `tuned`, `coderank` and `codesage-small`.
 
 - `coderank`: `Zenabius/CodeRankEmbed-onnx`, a community q8 copy of `nomic-ai/CodeRankEmbed`. CLS pooling, 768 numbers, with the query prefix from the model card.
-- `codesage-small`: `Teradata/codesage-small-v2`, a community fp32 copy, as no q8 file exists. 1024 numbers. Its ONNX output is already pooled, so `eval-model.js` reads `sentence_embedding` directly.
+- `codesage-small`: `Teradata/codesage-small-v2`, a community fp32 copy, as no q8 file exists. 1024 numbers. Its ONNX output is already pooled, so `eval-model.ts` reads `sentence_embedding` directly.
 
 Each floor was picked on `dev`; a tie takes the lowest floor.
 

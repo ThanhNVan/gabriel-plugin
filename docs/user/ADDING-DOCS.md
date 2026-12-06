@@ -51,7 +51,7 @@ Ask Claude a question that your docs answer. Gabriel adds a block to the prompt.
 Run this in the plugin folder:
 
 ```
-node src/brain.js mk "how do I fix a flat tire on my bike"
+node src/brain.ts mk "how do I fix a flat tire on my bike"
 ```
 
 Expected last line: `[<ms> ms, <n> seeds, best <x>]`
@@ -116,7 +116,7 @@ Add more docs and run setup again. Check again with step 4.
 Suggest test questions from your docs:
 
 ```
-node eval/suggest-cases.js --project <name>
+node eval/suggest-cases.ts --project <name>
 ```
 
 Expected line: `wrote <n> suggested cases to <file>; review them, then save as eval-cases.json`
@@ -135,7 +135,7 @@ Then retrain the ranking:
 /gabriel:retrain <name>
 ```
 
-Claude reports the scores before and after. Read the comments at the top of `eval/suggest-cases.js` for more detail.
+Claude reports the scores before and after. Read the comments at the top of `eval/suggest-cases.ts` for more detail.
 
 ## 8. Remove a doc set
 
@@ -189,5 +189,5 @@ Expected lines: `added doc set <name>` for each new folder, `<name>: map built` 
 - `"repo"` and `"repoBase"`: set by `add-docs --repo` (see section 5). `repo` is the code folder. `repoBase` is `""`, or `"src"` when the graph's paths start under `src/`. With no `repo`, the map shows the graph's lines, with no check mark.
 - `"mode": "manual"` (top level, not per set): the map runs only on `/gabriel <question>`. Default: `"auto"`. See [R40](../dev/business/02-business-rules.md#r40-manual-mode).
 - `"sessionGate": true`: until the session has had a map of this set, a weak match that names no doc set and comes from outside its folder shows nothing. Default: `false`. Use it when several doc sets overlap.
-- `"chain": { "seeds": 4, "max": 3, "stem": 3 }`: the "2 links away" step (see [How matching works](../dev/technical/05-matching.md#firing-the-spreading-search)). `seeds` is how many top code hits it starts from, `max` how many extra code names it may add, and `stem` how many name parts must match (higher is stricter). Partial values merge with these defaults. Numbers outside the range are limited to it (seeds and max 0 to 10, stem 1 to 6). A value that is not a number uses the default. `seeds` or `max` of 0 turns the step off. Try values with `eval/eval-map.js --chain` (see [EVAL](EVAL.md)).
+- `"chain": { "seeds": 4, "max": 3, "stem": 3 }`: the "2 links away" step (see [How matching works](../dev/technical/05-matching.md#firing-the-spreading-search)). `seeds` is how many top code hits it starts from, `max` how many extra code names it may add, and `stem` how many name parts must match (higher is stricter). Partial values merge with these defaults. Numbers outside the range are limited to it (seeds and max 0 to 10, stem 1 to 6). A value that is not a number uses the default. `seeds` or `max` of 0 turns the step off. Try values with `eval/eval-map.ts --chain` (see [EVAL](EVAL.md)).
 - `"codeVec": true`: the class names closest in meaning to the question also start the spreading search, after the gate. Default: `false`. Rule and measured effect: [R41](../dev/business/02-business-rules.md#r41-code-meaning-seeds-opt-in).

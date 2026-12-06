@@ -7,11 +7,13 @@ import { tempHome, runBrain } from './test-util.ts';
 import * as history from '../src/learn/history.ts';
 const historyPath = path.join(import.meta.dirname, '..', 'src', 'learn', 'history.ts');
 const home = (prefix = 'history-test-') => tempHome(prefix);
-const histDir = (h) => path.join(h, 'brain', 'data', 'history');
-const vecFile = (h) => path.join(histDir(h), 'vectors.json');
-const readRows = (h) => history.load(h);
-const runHook = (h, prompt) => runBrain(h, ['hook'], JSON.stringify({ prompt, cwd: 'X' }));
-const runForget = (h, text) => runBrain(h, ['forget', text]);
+const histDir = (h: string) => path.join(h, 'brain', 'data', 'history');
+const vecFile = (h: string) => path.join(histDir(h), 'vectors.json');
+const readRows = (h: string) => history.load(h);
+const runHook = (h: string, prompt: string) => runBrain(h, ['hook'], JSON.stringify({ prompt, cwd: 'X' }));
+const runForget = (h: string, text: string) => runBrain(h, ['forget', text]);
+// the value, or a failed assert
+const must = <T>(v: T | undefined, what: string): T => { assert.ok(v !== undefined, what); return v; };
 
 let finished = false;
 process.on('exit', () => {
@@ -21,7 +23,7 @@ process.on('exit', () => {
 (async () => {
   // 1: redact secrets while preserving ordinary identifiers, URLs, and paths.
   // The fake secrets are built from pieces on purpose: the settings export drops any file that holds secret-like text.
-  const j = (...parts) => parts.join('');
+  const j = (...parts: string[]) => parts.join('');
   const hidden = [
     j('use key=', 'AbCdEf0123456789', 'AbCdEf0123456789', ' for seq'),
     j('my token: ', 'gh', 'p_', 'ABCdef1234567890', 'ABCdef1234567890'),
@@ -37,7 +39,7 @@ process.on('exit', () => {
     assert.ok(out.includes('[hidden]'), `redact should hide secret: ${input}`);
     const secret = input.includes('xKz9Q1') ? ['xKz9Q1', 'QwEr'] : input.match(new RegExp('(?:key=|token: |Bearer |jwt |secret is |pass' + 'word = )(\\S+)', 'i'))?.[1];
     if (secret) for (const part of (Array.isArray(secret) ? secret : [secret])) assert.ok(!out.includes(part), `redact leaked ${part}: ${out}`);
-    const longest = input.split(/\s+/).sort((a, b) => b.length - a.length)[0]; // the secret is the longest word in each sample
+    const longest = must(input.split(/\s+/).sort((a, b) => b.length - a.length)[0], 'a word'); // the secret is the longest word in each sample
     assert.ok(!out.includes(longest.slice(-12)), 'redact leaked the end of a secret');
   }
   const kept = [
@@ -60,18 +62,19 @@ process.on('exit', () => {
   assert.strictEqual(history.append(h, 'second useful prompt about a query', 'D:/repo'), true, 'second append failed');
   let rows = readRows(h);
   assert.strictEqual(rows.length, 2, 'load should return two entries');
-  assert.ok(rows[0].t && !Number.isNaN(Date.parse(rows[0].t)), 'entry t should be ISO time');
-  assert.strictEqual(rows[0].p, 'first useful prompt about a build', 'oldest prompt should load first');
-  assert.strictEqual(rows[0].cwd, 'C:/repo', 'cwd not loaded');
-  assert.ok(rows[0].id, 'entry id missing');
-  assert.strictEqual(rows[1].p, 'second useful prompt about a query', 'newest prompt not loaded');
-  assert.strictEqual(history.append(h, rows[1].p, 'D:/repo'), false, 'duplicate last prompt should return false');
+  const [r0, r1] = [must(rows[0], 'row 0'), must(rows[1], 'row 1')];
+  assert.ok(r0.t && !Number.isNaN(Date.parse(r0.t)), 'entry t should be ISO time');
+  assert.strictEqual(r0.p, 'first useful prompt about a build', 'oldest prompt should load first');
+  assert.strictEqual(r0.cwd, 'C:/repo', 'cwd not loaded');
+  assert.ok(r0.id, 'entry id missing');
+  assert.strictEqual(r1.p, 'second useful prompt about a query', 'newest prompt not loaded');
+  assert.strictEqual(history.append(h, r1.p, 'D:/repo'), false, 'duplicate last prompt should return false');
   assert.strictEqual(readRows(h).length, 2, 'duplicate append added an entry');
   assert.strictEqual(history.append(h, '', 'X'), false, 'empty prompt should be rejected');
   assert.strictEqual(history.append(h, '   ', 'X'), false, 'whitespace prompt should be rejected');
   const gh = j('gh', 'p_', 'ABCdef1234567890', 'ABCdef1234567890');
   assert.strictEqual(history.append(h, `my token: ${gh}`, 'X'), true, 'secret prompt append failed');
-  const monthFile = path.join(histDir(h), fs.readdirSync(histDir(h)).find((f) => f.endsWith('.jsonl')));
+  const monthFile = path.join(histDir(h), must(fs.readdirSync(histDir(h)).find((f) => f.endsWith('.jsonl')), 'month file'));
   const diskText = fs.readFileSync(monthFile, 'utf8');
   assert.ok(diskText.includes('[hidden]') && !diskText.includes(gh), 'secret was not masked on disk');
   fs.appendFileSync(monthFile, 'this is garbage\n{"p":"half written"');
@@ -79,15 +82,15 @@ process.on('exit', () => {
   assert.strictEqual(history.append(h, 'later prompt still gets appended correctly', 'Y'), true, 'append failed after malformed lines');
   assert.strictEqual(readRows(h).length, 4, 'later append missing after malformed lines');
   assert.strictEqual(history.append(h, 'pasted log line '.repeat(2000), 'X'), true, 'long prompt not saved');
-  const saved = readRows(h).pop().p;
-  assert.ok(saved.length < 8100 && saved.endsWith('...[cut]'), `long prompt not cut: ${saved.length}`);
+  const saved = must(readRows(h).pop(), 'last row').p;
+  assert.ok(saved.length < 8100 && saved.endsWith('...[cut]'), `long prompt not cut: ${String(saved.length)}`);
 
   // 4: embeddings, search gates, model and dimension checks, and refresh detection.
   const he = home();
   const prompts = ['zebra giraffe habitat question', 'what is the weather in paris', 'unrelated docker thing'];
   for (const p of prompts) assert.strictEqual(history.append(he, p, 'X'), true, `could not append ${p}`);
-  const dims = (t) => /zebra/.test(t) ? [1, 0, 0, 0] : /weather/.test(t) ? [0, 0, 0, 1] : [0, 0, 1, 0];
-  const fake = async (texts) => texts.map(dims);
+  const dims = (t: string) => /zebra/.test(t) ? [1, 0, 0, 0] : /weather/.test(t) ? [0, 0, 0, 1] : [0, 0, 1, 0];
+  const fake = (texts: string[]) => Promise.resolve(texts.map(dims));
   assert.deepStrictEqual(await history.embedHistory(he, fake, 'fake-test'), { total: 3, added: 3 }, 'initial embed result incorrect');
   const beforeVectors = fs.readFileSync(vecFile(he), 'utf8'), beforeStat = fs.statSync(vecFile(he)).mtimeMs;
   assert.deepStrictEqual(await history.embedHistory(he, fake, 'fake-test'), { total: 3, added: 0 }, 'repeat embed result incorrect');
@@ -95,7 +98,7 @@ process.on('exit', () => {
   assert.strictEqual(fs.statSync(vecFile(he)).mtimeMs, beforeStat, 'repeat embedding rewrote vectors.json');
   assert.deepStrictEqual(history.searchHistory(he, [1, 0, 0, 0], 'fake-test'), [], 'identical prompt vector should be suppressed');
   assert.ok(history.searchHistory(he, [0.8, 0.6, 0, 0], 'fake-test').some((e) => e.p === prompts[0]), 'nearby zebra vector should match');
-  assert.ok(!history.searchHistory(he, [0.8, 0.6, 0, 0], 'fake-test', { exclude: prompts[0] }).some((e) => e.p === prompts[0]), 'exclude did not remove exact text');
+  assert.ok(!history.searchHistory(he, [0.8, 0.6, 0, 0], 'fake-test', { exclude: must(prompts[0], 'prompt 0') }).some((e) => e.p === prompts[0]), 'exclude did not remove exact text');
   assert.deepStrictEqual(history.searchHistory(he, [0.8, 0.6, 0, 0], 'different-model'), [], 'model mismatch should return no results');
   assert.deepStrictEqual(history.searchHistory(he, [1, 0], 'fake-test'), [], 'wrong vector length should return no results');
   const missing = home();
@@ -106,24 +109,24 @@ process.on('exit', () => {
   assert.strictEqual(history.hasUnembedded(he, 'fake-test'), false, 'embedded prompts should be current');
 
   // 5: forget removes matching rows and their vectors, case-insensitively.
-  const zebraId = readRows(he).find((e) => /zebra/i.test(e.p)).id;
+  const zebraId = must(readRows(he).find((e) => /zebra/i.test(e.p)), 'zebra row').id;
   assert.strictEqual(history.forget(he, 'ZEBRA'), 1, 'forget should remove one zebra row');
   rows = readRows(he);
   assert.ok(!rows.some((e) => /zebra/i.test(e.p)), 'forgotten row remains in history');
   assert.ok(rows.some((e) => /weather/.test(e.p)) && rows.some((e) => /docker/.test(e.p)), 'forget removed unrelated rows');
-  const vectorData = JSON.parse(fs.readFileSync(vecFile(he), 'utf8'));
+  const vectorData = JSON.parse(fs.readFileSync(vecFile(he), 'utf8')) as { vec: Record<string, unknown> };
   assert.ok(!Object.hasOwn(vectorData.vec, zebraId), 'forgotten id remains in vectors');
   assert.strictEqual(history.forget(he, '   '), 0, 'blank forget should return zero');
   assert.strictEqual(history.forget(he, 'no matching entry here'), 0, 'unmatched forget should return zero');
 
   // 6: eight simultaneous writers must leave eight intact lines and no temp files.
   const hp = home();
-  const workers = Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+  const workers = Array.from({ length: 8 }, (_, i) => new Promise<void>((resolve, reject) => {
     const n = i + 1;
     const code = `require(${JSON.stringify(historyPath)}).append(${JSON.stringify(hp)}, ${JSON.stringify(`parallel prompt number ${n} with enough words`)}, 'X')`;
     const child = spawn(process.execPath, ['-e', code], { stdio: 'ignore' });
     child.once('error', reject);
-    child.once('exit', (status) => status === 0 ? resolve() : reject(new Error(`parallel child ${n} exited ${status}`)));
+    child.once('exit', (status) => { if (status === 0) resolve(); else reject(new Error(`parallel child ${n} exited ${String(status)}`)); });
   }));
   await Promise.all(workers);
   rows = readRows(hp);
@@ -135,8 +138,8 @@ process.on('exit', () => {
   assert.strictEqual(history.formatHistory([]), '', 'empty history format should be empty');
   const one = history.formatHistory([{ t: '2026-11-02T06:00:00.000Z', p: 'a related prompt' }]);
   assert.ok(one.startsWith('Earlier prompts of yours that look related:\n'), 'history heading missing');
-  assert.ok(one.split('\n')[1].startsWith('- [you asked 2026-11-02] '), 'history date line missing');
-  const long = history.formatHistory([{ t: '2026-11-02T06:00:00.000Z', p: 'x'.repeat(300) }]).split('\n')[1];
+  assert.ok(must(one.split('\n')[1], 'line 1').startsWith('- [you asked 2026-11-02] '), 'history date line missing');
+  const long = must(history.formatHistory([{ t: '2026-11-02T06:00:00.000Z', p: 'x'.repeat(300) }]).split('\n')[1], 'line 1');
   assert.strictEqual(long.slice(long.indexOf('] ') + 2), 'x'.repeat(200) + '...', 'long history prompt was not truncated at 200 chars');
 
   // 8: hook wiring skips automated, slash, and short prompts, then stores a user prompt.
@@ -149,9 +152,9 @@ process.on('exit', () => {
   assert.strictEqual(fs.existsSync(histDir(hh)), false, 'automated hook created history');
   const normal = runHook(hh, 'please show a progress bar while the build runs now');
   assert.strictEqual(normal.status, 0, 'user hook exit status');
-  let hookRows = readRows(hh);
+  const hookRows = readRows(hh);
   assert.strictEqual(hookRows.length, 1, 'user hook should save exactly one prompt');
-  assert.strictEqual(hookRows[0].cwd, 'X', 'hook did not save cwd');
+  assert.strictEqual(must(hookRows[0], 'hook row').cwd, 'X', 'hook did not save cwd');
   for (const prompt of ['/compact please do it now ok', 'too short']) {
     const result = runHook(hh, prompt);
     assert.strictEqual(result.status, 0, `skipped hook exit status for ${prompt}`);
@@ -189,8 +192,8 @@ process.on('exit', () => {
       'prompt from machine b number two',
       'prompt from machine a number three',
     ], 'merged history should be in time order');
-    const fileA = path.join(histDir(shared), sharedFiles.find((f) => f.endsWith('.pc-a.jsonl')));
-    const fileB = path.join(histDir(shared), sharedFiles.find((f) => f.endsWith('.pc-b.jsonl')));
+    const fileA = path.join(histDir(shared), must(sharedFiles.find((f) => f.endsWith('.pc-a.jsonl')), 'pc-a file'));
+    const fileB = path.join(histDir(shared), must(sharedFiles.find((f) => f.endsWith('.pc-b.jsonl')), 'pc-b file'));
     const contentA = fs.readFileSync(fileA, 'utf8');
     const contentBBefore = fs.readFileSync(fileB, 'utf8');
     assert.strictEqual(history.forget(shared, 'machine b'), 1, 'forget should remove the matching row across machines');
@@ -203,13 +206,13 @@ process.on('exit', () => {
     const legacyFile = path.join(legacyDir, '2020-01.jsonl');
     const legacyText = `${JSON.stringify({ t: '2020-01-05T00:00:00.000Z', p: 'old legacy prompt' })}\n`;
     fs.writeFileSync(legacyFile, legacyText);
-    assert.strictEqual(readRows(legacy)[0].p, 'old legacy prompt', 'legacy month file should load');
+    assert.strictEqual(must(readRows(legacy)[0], 'legacy row').p, 'old legacy prompt', 'legacy month file should load');
     process.env.BRAIN_MACHINE = 'pc-a';
     assert.strictEqual(history.append(legacy, 'new prompt from current machine', 'X'), true, 'append beside legacy file failed');
     assert.strictEqual(fs.readFileSync(legacyFile, 'utf8'), legacyText, 'append should not modify the legacy file');
     assert.ok(fs.readdirSync(legacyDir).some((f) => /^\d{4}-\d{2}\.pc-a\.jsonl$/.test(f)), 'append should create a separate machine file');
     rows = readRows(legacy);
-    assert.strictEqual(rows[0].p, 'old legacy prompt', 'legacy entry should sort before newer append');
+    assert.strictEqual(must(rows[0], 'row 0').p, 'old legacy prompt', 'legacy entry should sort before newer append');
   } finally {
     if (previousMachine === undefined) delete process.env.BRAIN_MACHINE;
     else process.env.BRAIN_MACHINE = previousMachine;
@@ -217,4 +220,4 @@ process.on('exit', () => {
 
   finished = true;
   console.log('ALL PASSED');
-})().catch((err) => { console.error(err); process.exit(1); });
+})().catch((err: unknown) => { console.error(err); process.exit(1); });

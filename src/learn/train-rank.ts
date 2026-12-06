@@ -13,14 +13,14 @@ import * as paths from '../core/paths.ts';
 import { getProject } from '../core/projects.ts';
 import { getEmbedder } from '../core/embed.ts';
 import { isObj, asStrings } from '../types/json.ts';
-import { loadCases } from '../../eval/cases.js';
+import { loadCases } from '../../eval/cases.ts';
+import type { EvalCase } from '../types/domain.ts';
 import { getReranker, rerankPool, LIVE_POOL } from './rerank.ts';
 import * as nnRank from './nn-rank.ts';
 const MISTAKE_ROW_W = 0.5, MAX_CODE = 6;
 
-// One eval case (eval-cases.json). ponytail: eval/cases.js is not typed yet (B7); the file is the owner's, trusted like the JS code
-interface Case { id?: string; q: string; doc?: string; sec?: string; code?: string; project?: string; known?: boolean; none?: boolean; set?: string }
-const readCases = loadCases as (file: string, opts: { half?: string | undefined }) => Case[];
+type Case = EvalCase;   // one eval-cases.json row
+const readCases = loadCases;
 interface RowNode { label?: string | null; file?: string | null; section?: string | null; key?: string }
 interface QRow { n: RowNode; f: number[]; y: boolean }   // one candidate: its features and whether it is the right one
 interface QGroup { c: Case; kind?: string; area: string | null; base: boolean; rows: QRow[]; mistake?: boolean; weight?: number; pv?: ArrayLike<number> | undefined }
@@ -155,7 +155,7 @@ async function main() {
   const isWrite = argv.includes('--write') || argv.includes('--out') || argv.includes('--train'), forceLoao = argv.includes('--loao');
   if (!isWrite || forceLoao) {
     const areas = [...new Set(qs.filter((q) => !q.mistake).map((q) => q.area))]; let base = 0, got = 0; const per: string[] = [], misses: string[] = [], atK: Record<number, number> = {};
-    for (const a of areas) { const te = qs.filter((q) => !q.mistake && q.area === a), tr = foldRows(qs, a, { heldCases: te.map((q) => q.c), sim: (row, c) => { const m = qs.find((q) => q.mistake && q.rows.some((r) => r.n === row)); const h = te.find((q) => q.c === c); return m && h ? simVecSafe(m.pv, h.pv) : 0; } }), stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, ten = stats ? applyStd(te, stats) : te, fitted = fit(trn, model, stats), b = te.filter((q) => q.base).length, l = ten.filter((q) => hit(q, fitted)).length; base += b; got += l; per.push(`${a ?? 'null'} ${b}->${l}/${te.length}`); for (const k of [1, 2, 3, 4, 5, 6, 8]) atK[k] = (atK[k] || 0) + ten.filter((q) => (q.kind === 'code' ? hitAt(q, fitted, k) : pick(q.rows, fitted, k).some((r) => r.y))).length; for (const q of te) if (!hit(q, fitted)) misses.push(`${q.c.id ?? ''} "${q.c.q}"\n      want ${q.c.doc || q.c.code || ''} ${q.c.sec || ''}\n      got  ${pickRows(q.rows, fitted).slice(0, 6).map((r) => r.n.file || r.n.label || '').join(' | ')}`); }
+    for (const a of areas) { const te = qs.filter((q) => !q.mistake && q.area === a), tr = foldRows(qs, a, { heldCases: te.map((q) => q.c), sim: (row, c) => { const m = qs.find((q) => q.mistake && q.rows.some((r) => r.n === row)); const h = te.find((q) => q.c === c); return m && h ? simVecSafe(m.pv, h.pv) : 0; } }), stats = kind === 'code' || model === 'nn' ? standardize(tr) : null, trn = stats ? applyStd(tr, stats) : tr, ten = stats ? applyStd(te, stats) : te, fitted = fit(trn, model, stats), b = te.filter((q) => q.base).length, l = ten.filter((q) => hit(q, fitted)).length; base += b; got += l; per.push(`${a ?? 'null'} ${b}->${l}/${te.length}`); for (const k of [1, 2, 3, 4, 5, 6, 8]) atK[k] = (atK[k] || 0) + ten.filter((q) => (q.kind === 'code' ? hitAt(q, fitted, k) : pick(q.rows, fitted, k).some((r) => r.y))).length; for (const q of te) if (!hit(q, fitted)) misses.push(`${q.c.id} "${q.c.q}"\n      want ${q.c.doc || q.c.code || ''} ${q.c.sec || ''}\n      got  ${pickRows(q.rows, fitted).slice(0, 6).map((r) => r.n.file || r.n.label || '').join(' | ')}`); }
     console.log(`leave-one-area-out (train on the other areas, test on this one), plain -> learned:\n  ${per.join('  ')}`);
     console.log(`TOTAL ${kind} questions: ${kind === 'code' ? 'cross-encoder' : 'plain'} ${pct(base, qs.length)} -> learned ${pct(got, qs.length)}`);
     if (kind === 'doc') console.log('right section among the first k doc lines (learned, leave-one-area-out): ' + Object.entries(atK).map(([k, n]) => `k=${k} ${pct(n, qs.filter((q) => !q.mistake).length)}`).join('  '));

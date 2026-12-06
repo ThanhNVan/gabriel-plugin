@@ -5,15 +5,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync, execFileSync } from 'node:child_process';
+import type { MapResult } from '../src/map/search.ts';
+import type { Hit, SearchOpts, Trace } from '../src/map/search-code.ts';
+import type { MapNode } from '../src/types/domain.ts';
+
+// the value, or a failed assert
+const must = <T>(v: T | null | undefined, what: string): T => { assert.ok(v !== null && v !== undefined, what); return v; };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-test-'));
 const home = path.join(tmp, 'home'), root = path.join(tmp, 'docs'), root2 = path.join(tmp, 'docs2');
 process.env.MK_DOCS = root;
 process.env.BRAIN_HOME = home;   // the same rules folder as the mk-status child process, so both read one mk.db
 // the projects come from projects.json in the data folder: write this test's own (the owner's config is never read here)
-process.env.GABRIEL_DATA = path.join(tmp, 'data');
-fs.mkdirSync(process.env.GABRIEL_DATA, { recursive: true });
-fs.writeFileSync(path.join(process.env.GABRIEL_DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [
+const DATA = path.join(tmp, 'data');
+process.env.GABRIEL_DATA = DATA;
+fs.mkdirSync(DATA, { recursive: true });
+fs.writeFileSync(path.join(DATA, 'projects.json'), JSON.stringify({ version: 1, legacyProject: 'alpha', projects: [
   { name: 'alpha', label: 'Alpha', root, graph: 'graphify-out/graph.json', prior: 0.5, learn: true, aliases: ['alpha'], cwdHints: ['alpha'], sessionGate: true },
   { name: 'beta', label: 'Beta', root: root2, graph: 'graphify-out/graph.json', prior: 0, learn: false, aliases: ['beta'] },
   { name: 'ref', label: 'Ref docs', root: path.join(tmp, 'ref'), fallback: true },
@@ -40,7 +47,7 @@ const mk = await import('../src/map/mk.ts');
   assert.strictEqual(mk.codeText('.collect_metrics()', 'x/y/z.py'), 'collect metrics | x y', 'method label: name words, no dots or parens');
 }
 
-const write = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
+const write = (f: string, t: string) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
 write(path.join(root, 'technical-docs', 'for-dev', '01-intro.md'), [
   '# 01 — Intro', '', '## Orders', '',
   'The `OrderHandler` in `Services/Shop/OrderHandler.cs` saves a new order and raises `OrderCreated` for the billing service.', '',
@@ -60,10 +67,10 @@ const nodes = [
   { id: 'hub', label: 'ResultBase', source_file: 'Services/Shared/ResultBase.cs', source_location: 'L1', community: 3, community_name: 'Shared' },
 ];
 const links = [{ source: 'h', target: 'r', relation: 'calls', confidence_score: 1 }, { source: 'h', target: 'hub', relation: 'references', confidence_score: 1 }];
-for (let i = 0; i < 700; i++) { nodes.push({ id: 'x' + i, label: 'Thing' + i, source_file: 'Services/Shared/Thing' + i + '.cs', source_location: 'L1', community: 3, community_name: 'Shared' }); links.push({ source: 'x' + i, target: 'hub', relation: 'references', confidence_score: 1 }); }
+for (let i = 0; i < 700; i++) { nodes.push({ id: 'x' + String(i), label: 'Thing' + String(i), source_file: 'Services/Shared/Thing' + String(i) + '.cs', source_location: 'L1', community: 3, community_name: 'Shared' }); links.push({ source: 'x' + String(i), target: 'hub', relation: 'references', confidence_score: 1 }); }
 write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, links, built_at_commit: 'abc12345def' }));
 
-(async () => {
+void (async () => {
   try {
     // no map yet: nothing found, nothing thrown, and "stale" says a build is due
     assert.strictEqual(mk.search(home, 'how does the order handler save an order'), null, 'no map must give null');
@@ -92,7 +99,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     assert.ok(rp && Array.isArray(rp.pool), 'pool: true must give res.pool');
     assert.ok(rp.pool.length <= 50, 'pool is at most 50');
     assert.strictEqual(new Set(rp.pool.map((p) => p.label)).size, rp.pool.length, 'pool labels are unique');
-    assert.ok(rp.code.every((c, i) => rp.pool[i].label === c.n.label), 'pool starts with the shown code');
+    assert.ok(rp.code.every((c, i) => rp.pool?.[i]?.label === c.n.label), 'pool starts with the shown code');
     assert.ok(rp.pool.length >= rp.code.length, 'pool holds every shown code');
     assert.strictEqual(res.pool, undefined, 'no pool without opts.pool');
 
@@ -127,7 +134,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       write(path.join(root3, 'technical-docs', '01-repair.md'), '# 01 — Repair\n\n## Patch\n\nCall `tireRepair()` to patch the hole.\n');
       write(path.join(root3, 'technical-docs', '02-adds.md'), '# 02 — Adds\n\n## Add\n\nRun `addDocs` after each edit.\n');
       write(path.join(root3, 'technical-docs', '03-short.md'), '# 03 — Short\n\n## Short\n\nRun `run()` and `ab` and `add`.\n');
-      const node3 = (id, label) => ({ id, label, source_file: 'src/' + id + '.ts', source_location: 'L1', community: 1, community_name: 'Tire' });
+      const node3 = (id: string, label: string) => ({ id, label, source_file: 'src/' + id + '.ts', source_location: 'L1', community: 1, community_name: 'Tire' });
       write(path.join(root3, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [node3('a', 'tireRepair()'), node3('b', 'addDocs()'), node3('c', 'run()')], links: [], built_at_commit: 'ccc111' }));
       const r3 = await mk.build(home3, { root: root3, project: 'beta', noEmbed: true });
       assert.strictEqual(r3.docLinked, 2, 'the two sections that name a code label link to it; the short names do not');
@@ -138,9 +145,9 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const root4 = path.join(tmp, 'docs4'), home4 = path.join(tmp, 'home4');
       write(path.join(root4, 'technical-docs', '01-status.md'), '# 01 — Status\n\n## Change status\n\nThe `SetOrderTaskStatusHandler` changes the status of an order task.\n');
       write(path.join(root4, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
-      const n4 = (id, label) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Tasks' });
+      const n4 = (id: string, label: string) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Tasks' });
       // Mediator is a shared hub (over 600 links, like a base event class): the spreading search does not pass through it, the two-link step does
-      const fill = Array.from({ length: 650 }, (_, i) => n4('f' + i, 'Filler' + i));
+      const fill = Array.from({ length: 650 }, (_, i) => n4('f' + String(i), 'Filler' + String(i)));
       write(path.join(root4, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [n4('s', 'SetOrderTaskStatusHandler'), n4('m', 'Mediator'), n4('q', 'OrderTaskStatusQuery'), n4('u', 'UnrelatedWidget'), ...fill],
         links: [{ source: 's', target: 'm', relation: 'calls', confidence_score: 1 }, { source: 'm', target: 'q', relation: 'calls', confidence_score: 1 }, { source: 'm', target: 'u', relation: 'calls', confidence_score: 1 },
           ...fill.map((f) => ({ source: f.id, target: 'm', relation: 'references', confidence_score: 1 }))], built_at_commit: 'ddd444' }));
@@ -148,10 +155,10 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const r4 = mk.search(home4, 'how does the set order task status handler change the status', { project: 'beta' });
       assert.ok(r4 && r4.code.some((c) => c.n.label === 'SetOrderTaskStatusHandler'), 'the handler is a code hit');
       const chain = r4.code.filter((c) => c.chain).map((c) => c.n.label);
-      assert.deepStrictEqual(chain, ['OrderTaskStatusQuery'], 'only the type with the same stem is added, two links away: ' + chain);
+      assert.deepStrictEqual(chain, ['OrderTaskStatusQuery'], 'only the type with the same stem is added, two links away: ' + chain.join(','));
       assert.match(mk.format(r4), /- code OrderTaskStatusQuery \(src\/OrderTaskStatusQuery\.cs:3\) 2 links away/);
       // the chain step can be set per call: max 0 turns it off; a stem of 5 parts matches nothing here; a bad stem falls back to the default 3
-      const chainOf = (opts) => mk.search(home4, 'how does the set order task status handler change the status', { project: 'beta', ...opts }).code.filter((c) => c.chain).map((c) => c.n.label);
+      const chainOf = (opts: SearchOpts) => must(mk.search(home4, 'how does the set order task status handler change the status', { project: 'beta', ...opts }), 'r4 map').code.filter((c) => c.chain).map((c) => c.n.label);
       assert.deepStrictEqual(chainOf({ chain: { max: 0 } }), [], 'max 0: no two-link lines');
       assert.deepStrictEqual(chainOf({ chain: { stem: 5 } }), [], 'stem 5: OrderTaskStatusQuery does not share 5 name parts');
       assert.deepStrictEqual(chainOf({ chain: { stem: 'x' } }), ['OrderTaskStatusQuery'], 'bad stem: the default 3 is used');
@@ -162,7 +169,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const root6 = path.join(tmp, 'docs6'), home6 = path.join(tmp, 'home6');
       write(path.join(root6, 'technical-docs', '01-submit.md'), '# 01 — Submit\n\n## Submit order\n\nThe `SubmitOrderCommand` sends a new order to the shop.\n\n## Ship parcel\n\nThe `ShipParcelCommand` sends a parcel out.\n');
       write(path.join(root6, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
-      const n6 = (id, label, file) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Shop' });
+      const n6 = (id: string, label: string, file: string) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Shop' });
       write(path.join(root6, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [
         n6('c', 'SubmitOrderCommand', 'Services/Shop/Submit/SubmitOrderCommand.cs'),
         n6('ch', 'SubmitOrderCommandHandler', 'Services/Shop/Submit/SubmitOrderCommandHandler.cs'),
@@ -173,19 +180,19 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       // unit tests of pairHandlers on the built map (node:sqlite, the same file the search reads)
 
       const db6 = new DatabaseSync(mk.dbFile(home6), { readOnly: true });
-      const rowOf = (label) => db6.prepare("SELECT * FROM nodes WHERE kind = 'code' AND label = ? AND project = 'beta'").get(label);
+      const rowOf = (label: string) => db6.prepare("SELECT * FROM nodes WHERE kind = 'code' AND label = ? AND project = 'beta'").get(label) as MapNode | undefined;
       const cmd = rowOf('SubmitOrderCommand'), handler = rowOf('SubmitOrderCommandHandler');
       const shipCmd = rowOf('ShipParcelCommand');
       assert.ok(cmd && handler && shipCmd, 'the fixture rows exist');
       // same folder: the Command slot is replaced by its handler, the slot count stays 1
       const S1 = { db: db6, project: 'beta', code: [{ a: 1, n: cmd }] };
       mk.pairHandlers(S1);
-      assert.strictEqual(S1.code[0].n.label, 'SubmitOrderCommandHandler', 'the same-folder handler replaces the command');
+      assert.strictEqual(S1.code[0]?.n.label, 'SubmitOrderCommandHandler', 'the same-folder handler replaces the command');
       assert.strictEqual(S1.code.length, 1, 'the block does not grow');
       // handler in another folder (ShipParcelCommandHandler is in Services/Other): not swapped
       const S2 = { db: db6, project: 'beta', code: [{ a: 1, n: shipCmd }] };
       mk.pairHandlers(S2);
-      assert.strictEqual(S2.code[0].n.label, 'ShipParcelCommand', 'a handler in another folder is not used');
+      assert.strictEqual(S2.code[0]?.n.label, 'ShipParcelCommand', 'a handler in another folder is not used');
       // handler already shown: nothing changes
       const S3 = { db: db6, project: 'beta', code: [{ a: 1, n: cmd }, { a: 0.5, n: handler }] };
       mk.pairHandlers(S3);
@@ -199,7 +206,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       // the prompt words are in the doc, not in the names, so the event comes in by its doc link and the handler only by the new step
       write(path.join(root7, 'technical-docs', '01-sale.md'), '# 01 — Sale\n\n## Sale\n\nThe `ZetaRaisedEvent` tells billing that a sale was made.\n');
       write(path.join(root7, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
-      const n7 = (id, label, file) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Shop' });
+      const n7 = (id: string, label: string, file: string) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Shop' });
       write(path.join(root7, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [
         n7('e', 'ZetaRaisedEvent', 'Services/Shop/Events/ZetaRaisedEvent.cs'),
         n7('oh', 'OnZetaRaised', 'Services/Shop/Handlers/OnZetaRaised.cs'),
@@ -208,8 +215,8 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const r7 = mk.search(home7, 'which message tells billing about a sale', { project: 'beta' });
       assert.ok(r7 && r7.code.some((c) => c.n.label === 'ZetaRaisedEvent'), 'the event class is a code hit');
       const labels7 = r7.code.map((c) => c.n.label);
-      assert.strictEqual(labels7[labels7.indexOf('ZetaRaisedEvent') + 1], 'OnZetaRaised', 'the handler comes right after the event: ' + labels7);
-      assert.strictEqual(r7.code[labels7.indexOf('OnZetaRaised')].chain, true, 'the handler is marked as a chain line');
+      assert.strictEqual(labels7[labels7.indexOf('ZetaRaisedEvent') + 1], 'OnZetaRaised', 'the handler comes right after the event: ' + labels7.join(','));
+      assert.strictEqual(r7.code[labels7.indexOf('OnZetaRaised')]?.chain, true, 'the handler is marked as a chain line');
     }
 
     // the printed block names the commit and stays short
@@ -234,14 +241,14 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     const pShort = mk.search(home, parcel, { project: 'beta' });
     assert.strictEqual(mk.remember(home, 's5', pShort, Date.now()), true);
     assert.deepStrictEqual(mk.touched(home, 's5', 'C:\\w\\Services\\Post\\Short.cs', { now: Date.now() }), { ignored: 'no named code in the file' }, 'a mapped file with no named code gives its own reason');
-    assert.strictEqual(mk.searchAll(home, parcel, { strong: 0 }).project, 'beta', 'the router picks the project that knows the prompt');
-    assert.strictEqual(mk.searchAll(home, order, { strong: 0 }).project, 'alpha', 'and the Alpha prompt stays with Alpha');
-    assert.strictEqual(mk.searchAll(home, 'beta ' + order, { strong: 0 }).project, 'alpha', 'naming a project that does not know the prompt does not block the others');
-    assert.strictEqual(mk.searchAll(home, 'in beta ' + parcel, { strong: 0 }).project, 'beta', 'a named project that knows the prompt wins');
+    assert.strictEqual(mk.searchAll(home, parcel, { strong: 0 })?.project, 'beta', 'the router picks the project that knows the prompt');
+    assert.strictEqual(mk.searchAll(home, order, { strong: 0 })?.project, 'alpha', 'and the Alpha prompt stays with Alpha');
+    assert.strictEqual(mk.searchAll(home, 'beta ' + order, { strong: 0 })?.project, 'alpha', 'naming a project that does not know the prompt does not block the others');
+    assert.strictEqual(mk.searchAll(home, 'in beta ' + parcel, { strong: 0 })?.project, 'beta', 'a named project that knows the prompt wins');
     // opts.trace: search() and searchAll() say why a map was or was not shown
-    { const t = {}; assert.strictEqual(mk.search(home, 'zzzz qqqq xxxx wwww', { project: 'alpha', trace: t }), null); assert.strictEqual(t.reason, 'no-seeds'); }
-    { const t = {}; assert.ok(mk.search(home, order, { project: 'alpha', trace: t })); assert.strictEqual(t.reason, 'shown'); assert.ok(t.best > 0); }
-    { const t = {}; mk.searchAll(home, order, { trace: t }); assert.strictEqual(t.sets.alpha.reason, 'shown'); assert.ok('beta' in t.sets); }
+    { const t: Trace = {}; assert.strictEqual(mk.search(home, 'zzzz qqqq xxxx wwww', { project: 'alpha', trace: t }), null); assert.strictEqual(t.reason, 'no-seeds'); }
+    { const t: Trace = {}; assert.ok(mk.search(home, order, { project: 'alpha', trace: t })); assert.strictEqual(t.reason, 'shown'); assert.ok((t.best ?? 0) > 0); }
+    { const t: Trace = {}; mk.searchAll(home, order, { trace: t }); assert.strictEqual(t.sets?.alpha?.reason, 'shown'); assert.ok('beta' in (t.sets ?? {})); }
     // a pinned session (opts.pins, from "gabriel use <name>") searches only those sets; an unknown pin is ignored
     const pa = mk.searchAll(home, parcel, { pins: ['alpha'] });
     assert.ok(!pa || pa.project !== 'beta', 'pinned to alpha: beta is never chosen');
@@ -265,14 +272,14 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     assert.ok(gated && [gated.project, ...(gated.also || []).map((a) => a.project)].includes('beta'), 'gate on alpha must not hide beta');
     // three pins: alpha and beta are both gated and weak, so both are dropped and gamma (no sessionGate) shows. Projects file rewritten here, then restored.
     {
-      const cfgFile = path.join(process.env.GABRIEL_DATA, 'projects.json'), cfgText = fs.readFileSync(cfgFile, 'utf8'), cfg = JSON.parse(cfgText);
-      cfg.projects.find((p) => p.name === 'beta').sessionGate = true;
+      const cfgFile = path.join(DATA, 'projects.json'), cfgText = fs.readFileSync(cfgFile, 'utf8'), cfg = JSON.parse(cfgText) as { projects: Record<string, unknown>[] };
+      must(cfg.projects.find((p) => p.name === 'beta'), 'beta in config').sessionGate = true;
       cfg.projects.splice(2, 0, { name: 'gamma', label: 'Gamma', root: root2, graph: 'graphify-out/graph.json', prior: 0, learn: false, aliases: ['gamma'] });
       fs.writeFileSync(cfgFile, JSON.stringify(cfg));
       try {
         await mk.build(home, { root: root2, project: 'gamma', noEmbed: true });
         const three = mk.searchAll(home, both, { pins: ['alpha', 'beta', 'gamma'], session: 'fresh3', strong: 1.5 });   // strong: 1.5 so the weak beta (best 1.46) is gated too; gamma has no sessionGate
-        assert.ok(three && three.project === 'gamma', 'two gated pins are both dropped and the third shows: ' + (three && three.project));
+        assert.ok(three && three.project === 'gamma', 'two gated pins are both dropped and the third shows: ' + String(three?.project));
         assert.ok(!(three.also || []).some((a) => a.project === 'alpha' || a.project === 'beta'), 'dropped pins do not return as short blocks');
       } finally { fs.writeFileSync(cfgFile, cfgText); }
     }
@@ -292,16 +299,16 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     // long docs must not push out the first code lines (the 2026-11-19 RowGoalHintInterceptor case: 6 long docs, 0 code shown)
     const head = mk.format({ ...pab, also: [], docs: [], code: [] }).length, fill = 2200 - head - 10 - '- doc d.md:1 > : \n'.length - 210;   // one doc that leaves 10 characters of the 2200 budget
     const fat = mk.format({ ...pab, also: [], docs: [{ n: { file: 'd.md', loc: 'L1', section: 'S'.repeat(fill), text: 'x'.repeat(210) } }], code: pab.code.slice(0, 1) });
-    assert.ok(fat.includes('- code ' + pab.code[0].n.label), 'the first code line still shows when the docs fill the budget');
+    assert.ok(fat.includes('- code ' + must(pab.code[0], 'pab code 0').n.label), 'the first code line still shows when the docs fill the budget');
     await mk.build(home, { root: root2, project: 'beta', noEmbed: true });   // a rebuild replaces the project rows and leaves the others
     assert.ok(mk.search(home, order, {}) && mk.search(home, parcel, { project: 'beta' }), 'both projects still answer after a rebuild');
     assert.strictEqual(mk.stale(home, 'beta'), false, 'the rebuilt project is not stale');
-    assert.ok(mk.status(home, 'beta').nDoc > 0 && mk.status(home, 'alpha').nDoc > 0, 'status reads each project');
+    assert.ok((mk.status(home, 'beta').nDoc ?? 0) > 0 && (mk.status(home, 'alpha').nDoc ?? 0) > 0, 'status reads each project');
 
     // ---- learning from use ----
-    const Q = 'how does the order handler save an order', T0 = Date.now(), actOf = (r, label) => (r.code.find((c) => c.n.label === label) || { a: 0 }).a;
+    const Q = 'how does the order handler save an order', T0 = Date.now(), actOf = (r: MapResult | null, label: string) => (must(r, 'a map').code.find((c) => c.n.label === label) ?? { a: 0 }).a;
     const file = 'C:\\work\\Alpha\\src\\Services\\Billing\\InvoiceWriter.cs';
-    const before = mk.search(home, Q, { now: T0 });
+    const before = must(mk.search(home, Q, { now: T0 }), 'map before learning');
     assert.strictEqual(actOf(before, 'InvoiceWriter'), 0, 'before learning the invoice writer is not part of an order-handler answer');
     assert.ok(before.seedKeys.length > 0 && before.seedKeys.every(([k]) => /^[cd]\|/.test(k)), 'seeds are remembered by stable key');
     // a touch without a recent map, a foreign file and an unknown file are all ignored
@@ -309,19 +316,19 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     assert.strictEqual(mk.remember(home, 's1', before, T0), true);
     // session gate: a weak, unnamed match shows no map in a new session, but does in a session that already had an Alpha map, or inside the repo folder
     assert.strictEqual(mk.searchAll(home, Q, { session: 'fresh' }), null, 'a weak match in a new session shows no map (alpha has sessionGate: true)');
-    assert.strictEqual((mk.searchAll(home, Q, { session: 'fresh', pins: ['alpha'] }) || {}).project, 'alpha', 'one pin: the session gate does not hide the only pinned set');
+    assert.strictEqual(mk.searchAll(home, Q, { session: 'fresh', pins: ['alpha'] })?.project, 'alpha', 'one pin: the session gate does not hide the only pinned set');
     // sessionGate is off by default: beta (no sessionGate) shows a weak, unnamed match from outside its folder in a new session; alpha (sessionGate: true) hid it
     const weakParcel = 'how do parcels get routed by zone', outside = 'C:\\elsewhere';
-    assert.strictEqual(mk.searchAll(home, weakParcel, { session: 'fresh2', cwd: outside }).project, 'beta', 'default (no sessionGate): a weak match from outside shows');
+    assert.strictEqual(mk.searchAll(home, weakParcel, { session: 'fresh2', cwd: outside })?.project, 'beta', 'default (no sessionGate): a weak match from outside shows');
     assert.strictEqual(mk.searchAll(home, Q, { session: 'fresh2', cwd: outside }), null, 'sessionGate: true: the weak alpha match from outside is hidden');
-    assert.strictEqual(mk.searchAll(home, Q, { session: 's1' }).project, 'alpha', 'the same match shows in a session that already had a map');
-    assert.strictEqual(mk.searchAll(home, Q, { cwd: 'C:\\repos\\Alpha' }).project, 'alpha', 'and inside the repo folder');
+    assert.strictEqual(mk.searchAll(home, Q, { session: 's1' })?.project, 'alpha', 'the same match shows in a session that already had a map');
+    assert.strictEqual(mk.searchAll(home, Q, { cwd: 'C:\\repos\\Alpha' })?.project, 'alpha', 'and inside the repo folder');
     assert.ok(mk.touched(home, 's1', 'C:\\other\\notes.txt', { now: T0 }).ignored, 'a file outside src is ignored');
     assert.ok(mk.touched(home, 's1', 'C:\\w\\src\\Services\\Nope\\Missing.cs', { now: T0 }).ignored, 'a file that is not in the map is ignored');
     assert.ok(mk.touched(home, 's1', file, { now: T0 + 3 * 3600000 }).ignored, 'a map older than 45 minutes teaches nothing');
     // one confirmation is a whisper, repeated confirmations make the link visible
     const t1 = mk.touched(home, 's1', file, { now: T0 });
-    assert.ok(t1.learned > 0 && t1.targets.includes('InvoiceWriter'), 'opening the file soon after a map teaches the network');
+    assert.ok((t1.learned ?? 0) > 0 && (t1.targets ?? []).includes('InvoiceWriter'), 'opening the file soon after a map teaches the network');
     assert.ok(mk.touched(home, 's1', file, { now: T0 }).ignored, 'the same file counts once per map');
     // '*' (after a Codex step) uses the newest map; that map is Beta here, so an Alpha file is not in its map
     assert.strictEqual(mk.remember(home, 's3', { ...before, project: 'beta' }, T0 + 1), true);
@@ -340,7 +347,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     const shown = mk.learnShow(home, 5, T0);
     assert.ok(shown.total > 0 && /InvoiceWriter/.test(shown.lines.join('\n')), 'learn-show lists the strongest links');
     // a rebuild merges the old map in: links to neurons that still exist stay, links to removed ones go
-    const g1 = JSON.parse(fs.readFileSync(path.join(root, 'graphify-out', 'graph.json'), 'utf8'));
+    const g1 = JSON.parse(fs.readFileSync(path.join(root, 'graphify-out', 'graph.json'), 'utf8')) as { nodes: typeof nodes; links: typeof links; built_at_commit: string };
     g1.nodes.push({ id: 'extra', label: 'ExtraThing', source_file: 'Services/Shop/ExtraThing.cs', source_location: 'L1', community: 1, community_name: 'Shop' });
     fs.writeFileSync(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify(g1));
     const r2 = await mk.build(home, { root, noEmbed: true });
@@ -353,14 +360,14 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     assert.strictEqual(mk.learnShow(home, 5, T0).total, 0, 'nothing is left to show');
     mk.remember(home, 's2', mk.search(home, Q, { now: T0 }), T0); mk.touched(home, 's2', 'C:\\w\\src\\Services\\Shop\\OrderRepository.cs', { now: T0 });
     // the learned count and the reset work per doc set; a reset of one set leaves the others alone
-    assert.ok(mk.status(home, 'alpha').learned > 0, 'alpha counts its own learned links');
+    assert.ok((mk.status(home, 'alpha').learned ?? 0) > 0, 'alpha counts its own learned links');
     assert.strictEqual(mk.status(home, 'beta').learned, 0, 'beta has none: the count is per doc set');
     assert.strictEqual(mk.learnReset(home, 'beta'), 0, 'a reset of beta deletes nothing of alpha');
-    assert.ok(mk.status(home, 'alpha').learned > 0);
+    assert.ok((mk.status(home, 'alpha').learned ?? 0) > 0);
     const badSet = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'learn-reset', 'nope'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' });
     assert.strictEqual(badSet.status, 1, 'an unknown doc set exits with 1');
     assert.ok(/unknown doc set: nope/.test(badSet.stdout + badSet.stderr), 'an unknown doc set is named');
-    assert.ok(mk.status(home, 'alpha').learned > 0, 'an unknown doc set deletes nothing');
+    assert.ok((mk.status(home, 'alpha').learned ?? 0) > 0, 'an unknown doc set deletes nothing');
     assert.ok(mk.learnReset(home, 'alpha') > 0, 'a reset of alpha deletes its links');
     assert.strictEqual(mk.status(home, 'alpha').learned, 0);
     assert.ok(mk.learnReset(home) >= 0 && mk.learnShow(home, 5, T0).total === 0, 'learn-reset forgets everything');
@@ -373,15 +380,15 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       await assert.rejects(mk.build(home, { root, noEmbed: true }), /graph not found/, 'a missing graph must stop the build');
     } finally { fs.renameSync(gfile + '.away', gfile); }
     assert.deepStrictEqual(mk.status(home), before2, 'the old map is unchanged after a failed build');
-    assert.ok(mk.search(home, 'how does the order handler save an order', {}).code.some((c) => c.n.label === 'OrderHandler'), 'the old map still answers');
+    assert.ok(must(mk.search(home, 'how does the order handler save an order', {}), 'old map').code.some((c) => c.n.label === 'OrderHandler'), 'the old map still answers');
 
     // mk-status all: the Alpha line shows its graph path, and GRAPH MISSING when the file is gone
     const statusRun = () => execFileSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'mk-status', 'all'], { env: { ...process.env, BRAIN_HOME: home }, encoding: 'utf8' }).split('\n');
     // the whole Alpha block: its header line and the lines below it, up to the empty line
-    const blockOf = (label) => { const ls = statusRun(), i = ls.findIndex((l) => l.startsWith(label)); if (i < 0) return ''; const out = []; for (let j = i; j < ls.length && ls[j] !== ''; j++) out.push(ls[j]); return out.join('\n'); };
+    const blockOf = (label: string) => { const ls = statusRun(), i = ls.findIndex((l) => l.startsWith(label)); if (i < 0) return ''; const out: string[] = []; for (const l of ls.slice(i)) { if (l === '') break; out.push(l); } return out.join('\n'); };
     const statusAlpha = () => blockOf('Alpha');
     // the fix line printed right after a set's status line (null when there is none)
-    const fixOf = (label) => blockOf(label).split('\n').find((l) => l.startsWith('  fix: ')) || null;
+    const fixOf = (label: string) => blockOf(label).split('\n').find((l) => l.startsWith('  fix: ')) || null;
     assert.ok(statusAlpha().includes(path.join(root, 'graphify-out', 'graph.json')) && !/GRAPH MISSING/.test(statusAlpha()), 'mk-status shows the graph path');
     fs.renameSync(gfile, gfile + '.away');
     try {
@@ -391,19 +398,19 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     // Ref docs has no map and no graph: its first problem is the missing map
     assert.strictEqual(fixOf('Ref docs'), '  fix: node src/brain.js build-mk ref', 'a set with no map gets the build-mk fix');
     // a healthy set (fresh map, graph, eval cases) prints no fix line; without its eval cases it gets the suggest fix
-    const evalFile = path.join(process.env.GABRIEL_DATA, 'private', 'alpha', 'eval-cases.json');
+    const evalFile = path.join(DATA, 'private', 'alpha', 'eval-cases.json');
     write(evalFile, '[]');
     assert.strictEqual(fixOf('Alpha'), null, 'a healthy set prints no fix line');
     fs.rmSync(evalFile);
-    assert.strictEqual(fixOf('Alpha'), '  fix: node eval/suggest-cases.js --project alpha', 'a set with no eval cases gets the suggest-cases fix');
+    assert.strictEqual(fixOf('Alpha'), '  fix: node eval/suggest-cases.ts --project alpha', 'a set with no eval cases gets the suggest-cases fix');
     write(evalFile, '[]');
 
     // build-mk: an unknown set name stops with an error (it does not build the default set); a build never clears a lock that names another set
-    const buildCli = (args) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'build-mk', ...args], { env: { ...process.env, BRAIN_HOME: home, GABRIEL_NO_DOWNLOAD: '1' }, encoding: 'utf8', timeout: 600000 });
+    const buildCli = (args: string[]) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'brain.js'), 'build-mk', ...args], { env: { ...process.env, BRAIN_HOME: home, GABRIEL_NO_DOWNLOAD: '1' }, encoding: 'utf8', timeout: 600000 });
     const unknown = buildCli(['nosuchset']);
     assert.strictEqual(unknown.status, 1, 'an unknown set name must exit 1');
     assert.ok((unknown.stdout + unknown.stderr).includes('unknown doc set: nosuchset'), 'the message names the unknown set');
-    const lockFile = path.join(process.env.GABRIEL_DATA, 'mk.lock');
+    const lockFile = path.join(DATA, 'mk.lock');
     fs.writeFileSync(lockFile, 'other');
     buildCli([]);
     assert.strictEqual(fs.existsSync(lockFile) && fs.readFileSync(lockFile, 'utf8'), 'other', 'a default-set build must not remove a lock that names another set');
@@ -417,10 +424,10 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
 
     // exact lines (src/map/repo.ts wired into search and format): a set with a repo folder shows the line on disk; no repo, or a folder that is gone, shows the old text
     {
-      const projFile = path.join(process.env.GABRIEL_DATA, 'projects.json'), projJson = fs.readFileSync(projFile, 'utf8');
+      const projFile = path.join(DATA, 'projects.json'), projJson = fs.readFileSync(projFile, 'utf8');
       const repo = path.join(tmp, 'alpha-repo');
-      const setRepo = (dir) => { const j = JSON.parse(projJson); j.projects.find((p) => p.name === 'alpha').repo = dir; fs.writeFileSync(projFile, JSON.stringify(j)); };
-      const showQ = () => mk.format(mk.search(home, 'how does the order handler save an order', { project: 'alpha' }));
+      const setRepo = (dir: string | null) => { const j = JSON.parse(projJson) as { projects: Record<string, unknown>[] }; must(j.projects.find((p) => p.name === 'alpha'), 'alpha in config').repo = dir; fs.writeFileSync(projFile, JSON.stringify(j)); };
+      const showQ = () => mk.format(must(mk.search(home, 'how does the order handler save an order', { project: 'alpha' }), 'alpha map'));
       try {
         // no repo: the old text, exactly (the graph line, the neighbour with its file only)
         setRepo(null);
@@ -440,7 +447,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
         {
           const casesFile = path.join(tmp, 'eval-exact.json');
           fs.writeFileSync(casesFile, JSON.stringify([{ id: 'T-1', q: 'how does the order handler save an order', set: 'dev', tier: 'easy', project: 'alpha', code: 'OrderHandler', fn: 'OrderHandler', file: 'Services/Shop/OrderHandler\\.cs$' }]));
-          const runEval = (...extra) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'eval', 'eval-map.js'), '--project', 'alpha', '--cases', casesFile, '--no-meaning', ...extra], { encoding: 'utf8' }).stdout;
+          const runEval = (...extra: string[]) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'eval', 'eval-map.ts'), '--project', 'alpha', '--cases', casesFile, '--no-meaning', ...extra], { encoding: 'utf8' }).stdout;
           const withRepo = runEval();
           assert.ok(withRepo.includes('exact: 1/1 (100%)'), 'eval: the fn case is exact with the repo ' + withRepo);
           const noRepo = runEval('--no-repo');
@@ -454,7 +461,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
             { ...base, id: 'H-2', q: 'zzqx unrelated words only', half: 'tune' },
             { ...base, id: 'H-3', q: 'how does the order handler save an order' },
           ]));
-          const runHalf = (h) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'eval', 'eval-map.js'), '--project', 'alpha', '--cases', halfFile, '--no-meaning', '--half', h], { encoding: 'utf8' }).stdout;
+          const runHalf = (h: string) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'eval', 'eval-map.ts'), '--project', 'alpha', '--cases', halfFile, '--no-meaning', '--half', h], { encoding: 'utf8' }).stdout;
           const chk = runHalf('check'), tun = runHalf('tune');
           assert.ok(chk.includes('half: check (2 cases)') && chk.includes('exact: 2/2 (100%)'), 'eval --half check: H-1 and H-3 only ' + chk);
           assert.ok(tun.includes('half: tune (2 cases)') && tun.includes('exact: 1/2 (50%)'), 'eval --half tune: H-2 and H-3 only ' + tun);
@@ -473,7 +480,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
         // a moved file: the class now lives in Moved/OrderHandler.cs (git repo, committed): the line shows the new path, the real line and "moved"
         const moved = path.join(tmp, 'moved-repo');
         write(path.join(moved, 'Moved', 'OrderHandler.cs'), ['using System;', '', 'public class OrderHandler', '{', '}', ''].join('\n'));
-        const gitM = (args) => execFileSync('git', ['-C', moved, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
+        const gitM = (args: string[]) => execFileSync('git', ['-C', moved, '-c', 'user.name=t', '-c', 'user.email=t', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
         gitM(['init', '-q']);
         gitM(['add', '.']);
         gitM(['commit', '-q', '-m', 'init']);
@@ -494,26 +501,26 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       const root8 = path.join(tmp, 'docs8'), home8 = path.join(tmp, 'home8');
       write(path.join(root8, 'technical-docs', '01-status.md'), '# 01 — Status\n\n## Change status\n\nThe `SetOrderTaskStatusCommandHandler` changes the status of an order task.\n');
       write(path.join(root8, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
-      const n8 = (id, label) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Tasks' });
-      const fill8 = Array.from({ length: 650 }, (_, i) => n8('f' + i, 'Filler' + i));
+      const n8 = (id: string, label: string) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Tasks' });
+      const fill8 = Array.from({ length: 650 }, (_, i) => n8('f' + String(i), 'Filler' + String(i)));
       write(path.join(root8, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [n8('s', 'SetOrderTaskStatusCommandHandler'), n8('m', 'Mediator'), n8('on', 'OnOrderTaskStatusChanged'), n8('x', 'OnParcelShipped'), ...fill8],
         links: [{ source: 's', target: 'm', relation: 'calls', confidence_score: 1 }, ...fill8.map((f) => ({ source: f.id, target: 'm', relation: 'references', confidence_score: 1 }))], built_at_commit: 'ddd888' }));
       await mk.build(home8, { root: root8, project: 'beta', noEmbed: true });
       const res8 = mk.search(home8, 'how does the set order task status command handler change the status', { project: 'beta' }) || { code: [] };
       const labels8 = res8.code.map((c) => c.n.label);
-      assert.ok(labels8.includes('SetOrderTaskStatusCommandHandler'), 'chain by name: the hit is shown ' + labels8);
-      assert.ok(res8.code.some((c) => c.chain && c.n.label === 'OnOrderTaskStatusChanged'), 'chain by name: the On<stem> handler is added with no graph link (role words Command, Handler dropped) ' + labels8);
-      assert.ok(!labels8.includes('OnParcelShipped'), 'chain by name: a handler with another stem is not added ' + labels8);
+      assert.ok(labels8.includes('SetOrderTaskStatusCommandHandler'), 'chain by name: the hit is shown ' + labels8.join(','));
+      assert.ok(res8.code.some((c) => c.chain && c.n.label === 'OnOrderTaskStatusChanged'), 'chain by name: the On<stem> handler is added with no graph link (role words Command, Handler dropped) ' + labels8.join(','));
+      assert.ok(!labels8.includes('OnParcelShipped'), 'chain by name: a handler with another stem is not added ' + labels8.join(','));
     }
 
     // handler table: a handler that shares no name words with its event is placed after the event (graph links kept in table 'handler')
     {
-      const handlerCase = async (tag, extra, links, q) => {
+      const handlerCase = async (tag: string, extra: [string, string][], links: Record<string, unknown>[], q: string): Promise<Hit[]> => {
         const root9 = path.join(tmp, 'docs-h' + tag), home9 = path.join(tmp, 'home-h' + tag);
         write(path.join(root9, 'technical-docs', '01-notes.md'), '# 01 — Notes\n\n## Events\n\nAn event is raised and a handler takes it.\n');
         write(path.join(root9, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
-        const n9 = (id, label) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Events' });
-        const fill9 = Array.from({ length: 650 }, (_, i) => n9('f' + i, 'Filler' + i));
+        const n9 = (id: string, label: string) => ({ id, label, source_file: 'src/' + label + '.cs', source_location: 'L3', community: 1, community_name: 'Events' });
+        const fill9 = Array.from({ length: 650 }, (_, i) => n9('f' + String(i), 'Filler' + String(i)));
         const nodes9 = [n9('m', 'Mediator'), ...extra.map(([id, label]) => n9(id, label)), ...fill9];
         const links9 = [...links, ...fill9.map((f) => ({ source: f.id, target: 'm', relation: 'references', confidence_score: 1 }))];
         write(path.join(root9, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: nodes9, links: links9, built_at_commit: 'eee999' }));
@@ -521,60 +528,60 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
         const code9 = (mk.search(home9, q, { project: 'beta' }) || { code: [] }).code;
         return code9;
       };
-      const after = (code9, label) => { const i = code9.findIndex((c) => c.n.label === label); return i < 0 ? null : code9[i + 1] || null; };
+      const after = (code9: Hit[], label: string) => { const i = code9.findIndex((c) => c.n.label === label); return i < 0 ? null : code9[i + 1] ?? null; };
 
       // (a) handled_by: event ZetaRaisedEvent, handler OnZetaWork (only the word Zeta is shared, so the name rules skip it)
       const ca = await handlerCase('a', [['ev', 'ZetaRaisedEvent'], ['on', 'OnZetaWork']], [{ source: 'ev', target: 'on', relation: 'handled_by', event: 'ZetaRaisedEvent', confidence_score: 1 }], 'raised event handled');
       const na = after(ca, 'ZetaRaisedEvent');
-      assert.ok(na && na.n.label === 'OnZetaWork' && na.chain === true, 'handled_by: the handler follows its event as a chain line, got ' + ca.map((c) => c.n.label));
+      assert.ok(na && na.n.label === 'OnZetaWork' && na.chain === true, 'handled_by: the handler follows its event as a chain line, got ' + ca.map((c) => c.n.label).join(','));
 
       // (b) sends_to_handler with no event field: the same placement
       const cb = await handlerCase('b', [['ev', 'ZetaSentEvent'], ['on', 'OnZetaJob']], [{ source: 'ev', target: 'on', relation: 'sends_to_handler', confidence_score: 1 }], 'sent event handled');
       const nb = after(cb, 'ZetaSentEvent');
-      assert.ok(nb && nb.n.label === 'OnZetaJob' && nb.chain === true, 'sends_to_handler: the handler follows its event as a chain line, got ' + cb.map((c) => c.n.label));
+      assert.ok(nb && nb.n.label === 'OnZetaJob' && nb.chain === true, 'sends_to_handler: the handler follows its event as a chain line, got ' + cb.map((c) => c.n.label).join(','));
 
       // (c) a references link is not a handler link: an On node with no shared words is not added
       const cc = await handlerCase('c', [['ev', 'ZetaRaisedEvent'], ['q', 'OnQuietThing']], [{ source: 'ev', target: 'q', relation: 'references', confidence_score: 1 }], 'zeta raised event handled');
-      assert.ok(!cc.some((c) => c.chain && c.n.label === 'OnQuietThing'), 'references: a plain link is not a handler line, got ' + cc.map((c) => c.n.label));
+      assert.ok(!cc.some((c) => c.chain && c.n.label === 'OnQuietThing'), 'references: a plain link is not a handler line, got ' + cc.map((c) => c.n.label).join(','));
 
       // (d) the event field: the sender is a controller method; the event class ZetaCmd is the top hit and gets the handler too
       const cd = await handlerCase('d', [['ctl', 'Dispatcher.Dispatch'], ['zc', 'ZetaCmd'], ['hz', 'HandleZetaThing']], [{ source: 'ctl', target: 'hz', relation: 'sends_to_handler', event: 'ZetaCmd', confidence_score: 1 }], 'zeta cmd');
       const nd = after(cd, 'ZetaCmd');
-      assert.ok(nd && nd.n.label === 'HandleZetaThing' && nd.chain === true, 'event field: the handler follows the event class as a chain line, got ' + cd.map((c) => c.n.label));
+      assert.ok(nd && nd.n.label === 'HandleZetaThing' && nd.chain === true, 'event field: the handler follows the event class as a chain line, got ' + cd.map((c) => c.n.label).join(','));
     }
 
     // meaning code slots: the class names closest in meaning to the question take the slots (codeK), a weak meaning adds nothing,
     // and a name in two files picks the lower-deg file (the same rule as the class-name text in build)
     {
-      const fixtureHome = (tag, nodes, links) => {
+      const fixtureHome = (tag: string, nodes: Record<string, unknown>[], links: Record<string, unknown>[]) => {
         const h = path.join(tmp, 'home-' + tag), r = path.join(tmp, 'docs-' + tag);
         write(path.join(r, 'technical-docs', '01-widgets.md'), '# 01 — Widgets\n\n## Widgets\n\nThe widget factory runner builds each widget maker.\n');
         write(path.join(r, 'technical-docs', '02-filler.md'), ['# 02 — Filler', '', ...Array.from({ length: 60 }, (_, i) => `Spare note ${i} about item${i}.\n`)].join('\n'));
         write(path.join(r, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, links, built_at_commit: 'eee999' }));
         return { h, r };
       };
-      const setVecc = (h, pairs) => {   // vector rows for the class names (dimension 4), the way build writes them when an embedder runs
+      const setVecc = (h: string, pairs: [string, number[]][]) => {   // vector rows for the class names (dimension 4), the way build writes them when an embedder runs
         const d = new DatabaseSync(mk.dbFile(h));
         const ins = d.prepare('INSERT OR REPLACE INTO vecc(label, v, project) VALUES(?,?,?)');
         for (const [label, v] of pairs) ins.run(label, Buffer.from(Float32Array.from(v).buffer), 'beta');
         d.close();
       };
-      const n9 = (id, label, file) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Widgets' });
+      const n9 = (id: string, label: string, file: string) => ({ id, label, source_file: file, source_location: 'L3', community: 1, community_name: 'Widgets' });
       const q9 = 'how is the widget factory runner built', pv9 = [1, 0, 0, 0];
       const makers = ['AlphaWidgetMaker', 'BetaWidgetMaker', 'GammaWidgetMaker', 'DeltaWidgetMaker', 'EpsilonWidgetMaker'];
       const vecs = [[1, 0, 0, 0], [0.9, 0.4359, 0, 0], [0.8, 0.6, 0, 0], [0.7, 0.7141, 0, 0], [0.6, 0.8, 0, 0]];   // dot with pv9: 1.0, 0.9, 0.8, 0.7, 0.6
-      const nodes9 = [n9('w0', 'WidgetFactoryRunner', 'Services/Widgets/WidgetFactoryRunner.cs'), ...makers.map((l, i) => n9('m' + i, l, 'Services/Widgets/' + l + '.cs'))];
+      const nodes9 = [n9('w0', 'WidgetFactoryRunner', 'Services/Widgets/WidgetFactoryRunner.cs'), ...makers.map((l, i) => n9('m' + String(i), l, 'Services/Widgets/' + l + '.cs'))];
 
       // 1: codeK 4 (and no gap limit) adds 4 of the 5 closest names
       const f1 = fixtureHome('k', nodes9, []);
       await mk.build(f1.h, { root: f1.r, project: 'beta', noEmbed: true });
-      setVecc(f1.h, makers.map((l, i) => [l, vecs[i]]));
+      setVecc(f1.h, makers.map((l, i): [string, number[]] => [l, must(vecs[i], 'vector')]));
       const k4 = mk.search(f1.h, q9, { project: 'beta', pv: pv9, codeK: 4, codeGap: 1 }) || { code: [] };
       const k4n = k4.code.map((c) => c.n.label).filter((l) => makers.includes(l)).length;
-      assert.ok(k4n >= 4, 'codeK 4 adds 4 close class names, got ' + k4n + ' ' + k4.code.map((c) => c.n.label));
+      assert.ok(k4n >= 4, 'codeK 4 adds 4 close class names, got ' + String(k4n) + ' ' + k4.code.map((c) => c.n.label).join(','));
       const k2 = mk.search(f1.h, q9, { project: 'beta', pv: pv9 }) || { code: [] };
       const k2n = k2.code.map((c) => c.n.label).filter((l) => makers.includes(l)).length;
-      assert.strictEqual(k2n, 1, 'default gap 0.05: only the name within 0.05 of the best (Beta is 0.1 below) is added, got ' + k2n + ' ' + k2.code.map((c) => c.n.label));
+      assert.strictEqual(k2n, 1, 'default gap 0.05: only the name within 0.05 of the best (Beta is 0.1 below) is added, got ' + String(k2n) + ' ' + k2.code.map((c) => c.n.label).join(','));
 
       // Code meaning can seed the spread only after the normal gate succeeds.
       const baseOpts = { project: 'beta', pv: pv9, codeSim: 2, learn: false };
@@ -608,7 +615,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       // 2: every score under CODE_SIM (0.55): the code list is the same as with the threshold raised above every score
       const f2 = fixtureHome('weak', nodes9, []);
       await mk.build(f2.h, { root: f2.r, project: 'beta', noEmbed: true });
-      setVecc(f2.h, makers.map((l) => [l, [0.3, 0.9539, 0, 0]]));   // dot 0.3
+      setVecc(f2.h, makers.map((l): [string, number[]] => [l, [0.3, 0.9539, 0, 0]]));   // dot 0.3
       const weakOn = mk.search(f2.h, q9, { project: 'beta', pv: pv9 }) || { code: [] };
       const weakOff = mk.search(f2.h, q9, { project: 'beta', pv: pv9, codeSim: 2 }) || { code: [] };
       assert.deepStrictEqual(weakOn.code.map((c) => c.n.label), weakOff.code.map((c) => c.n.label), 'weak meaning adds no class name');
@@ -621,8 +628,8 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       setVecc(f3.h, [['DupWidget', [0.9, 0.4359, 0, 0]]]);
       const dup = mk.search(f3.h, q9, { project: 'beta', pv: pv9, codeK: 4, codeGap: 1 }) || { code: [] };
       const dupHits = dup.code.filter((c) => c.n.label === 'DupWidget');
-      assert.ok(dupHits.length > 0, 'the duplicate name is added ' + dup.code.map((c) => c.n.label));
-      assert.ok(dupHits.every((c) => c.n.file === 'Services/Old/DupWidget.cs'), 'the lower-deg file is picked ' + dupHits.map((c) => c.n.file));
+      assert.ok(dupHits.length > 0, 'the duplicate name is added ' + dup.code.map((c) => c.n.label).join(','));
+      assert.ok(dupHits.every((c) => c.n.file === 'Services/Old/DupWidget.cs'), 'the lower-deg file is picked ' + dupHits.map((c) => c.n.file).join(','));
     }
 
     // the class-name meaning text includes the code body from the project's repo (a fake embedder records the texts)
@@ -637,8 +644,8 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
         write(path.join(rootG, 'technical-docs', '01-orders.md'), '# 01 — Orders\n\n## Orders\n\nThe order handler saves orders.\n');
         write(path.join(rootG, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [{ id: 'h', label: 'OrderHandler', source_file: 'Services/Shop/OrderHandler.cs', source_location: 'L1', community: 1, community_name: 'Shop' }], links: [], built_at_commit: 'ggg111' }));
         write(path.join(repoG, 'Services', 'Shop', 'OrderHandler.cs'), ['public class OrderHandler', '{', '    public void Handle() { SaveOrder(); }', '}', ''].join('\n'));
-        const seen = [];
-        const fake = async (texts) => { seen.push(...texts); return texts.map(() => [1, 0, 0, 0]); };
+        const seen: string[] = [];
+        const fake = (texts: string[]) => { seen.push(...texts); return Promise.resolve(texts.map(() => [1, 0, 0, 0])); };
         await mk.build(homeG, { root: rootG, project: 'gamma', embed: fake });
         const { richText } = await import('../src/map/mk.ts');
         const want = richText('OrderHandler', 'Services/Shop/OrderHandler.cs', 'gamma');
@@ -653,57 +660,57 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     {
       const brain = await import('../src/brain.ts');
       const text = 'how does the order handler save an order';
-      const codeOf = (s) => s.split('\n').filter((l) => l.startsWith('- code ')).map((l) => l.slice(7).split(' (')[0]);
+      const codeOf = (s: string) => s.split('\n').filter((l) => l.startsWith('- code ')).map((l) => l.slice(7).split(' (')[0]);
       const cwd = 'alpha';   // the alpha project has sessionGate: its map needs the repo name in cwd here
-      const pool = mk.searchAll(home, text, { pool: true, cwd }).pool;
+      const pool = must(mk.searchAll(home, text, { pool: true, cwd })?.pool, 'a pool');
       const plain = await brain.mapFor(home, text, null, Date.now(), '', cwd, null);
       const plainFirst = codeOf(plain)[0];
       const target = pool.find((p) => p.label !== plainFirst);
       assert.ok(target, 'the pool has a label that is not first in the plain map');
       const idx = pool.indexOf(target);
-      const fakeScore = async (q, texts) => texts.map((_, i) => (i === idx ? 9 : 0));
+      const fakeScore = (_q: string, texts: string[]) => Promise.resolve(texts.map((_, i) => (i === idx ? 9 : 0)));
       const boosted = await brain.mapFor(home, text, null, Date.now(), '', cwd, fakeScore);
-      assert.strictEqual(codeOf(boosted)[0], target.label, 'the reranked best label comes first, got ' + codeOf(boosted));
-      const broken = async () => { throw new Error('boom'); };
+      assert.strictEqual(codeOf(boosted)[0], target.label, 'the reranked best label comes first, got ' + codeOf(boosted).join(','));
+      const broken = () => Promise.reject(new Error('boom'));
       assert.strictEqual(await brain.mapFor(home, text, null, Date.now(), '', cwd, broken), plain, 'a scorer error keeps the same text');
     }
 
     // ---- mistake log (plan 2026-12-01, Task 1) ----
     {
       const T = T0 + 7 * 86400000;
-      const r = mk.search(home, Q, { now: T, learn: false });   // learn: false — the links learned above must not print the chosen file
+      const r = must(mk.search(home, Q, { now: T, learn: false }), 'map r');   // learn: false — the links learned above must not print the chosen file
       mk.format(r);
       // a code file of alpha that this map did not print (InvoiceWriter left the map in the rebuild above)
-      const mRow = (() => { const d = new (DatabaseSync)(mk.dbFile(home), { readOnly: true }); try { return d.prepare("SELECT file FROM nodes WHERE project = 'alpha' AND kind = 'code' AND file IS NOT NULL AND length(label) >= 4 ORDER BY (label = 'ExtraThing') DESC, id").all().find((x) => !r.printed.includes(x.file)); } finally { d.close(); } })();
+      const mRow = (() => { const d = new (DatabaseSync)(mk.dbFile(home), { readOnly: true }); try { return (d.prepare("SELECT file FROM nodes WHERE project = 'alpha' AND kind = 'code' AND file IS NOT NULL AND length(label) >= 4 ORDER BY (label = 'ExtraThing') DESC, id").all() as { file: string }[]).find((x) => !(r.printed ?? []).includes(x.file)); } finally { d.close(); } })();
       assert.ok(mRow, 'the fixture has a code file that this map did not print');
       const mFile = 'C:\\work\\Alpha\\src\\' + mRow.file.replace(/\//g, '\\'), mBase = path.basename(mRow.file).replace(/\.[^.]+$/, ''), mRx = new RegExp(mBase);
       assert.ok(Array.isArray(r.printed) && r.printed.length > 0, 'format records printed paths');
       assert.ok(r.printed.every((f) => [...r.docs, ...r.code].some((x) => x.n.file === f)), 'printed paths belong to rows');
 
-      const cut = { ...r, docs: Array.from({ length: 30 }, (_, i) => ({ n: { file: 'cut-' + i + '.md', loc: 'L1', section: 'S', text: 'x'.repeat(400) } })), code: [] };
+      const cut: Parameters<typeof mk.format>[0] = { ...r, docs: Array.from({ length: 30 }, (_, i) => ({ n: { file: 'cut-' + String(i) + '.md', loc: 'L1', section: 'S', text: 'x'.repeat(400) } })), code: [] };
       mk.format(cut);
-      assert.ok(cut.printed.length < 30 && !cut.printed.includes('cut-29.md'), 'rows cut by the text budget are not printed');
+      assert.ok(cut.printed && cut.printed.length < 30 && !cut.printed.includes('cut-29.md'), 'rows cut by the text budget are not printed');
 
       const mistakeRows = () => mk.listMistakes(home, { project: 'alpha' }).filter((x) => mRx.test(x.file));
       assert.strictEqual(mk.remember(home, 'm1', r, T, { prompt: Q, printed: r.printed }), true);
       mk.touched(home, 'm1', mFile, { now: T });
       let rows = mistakeRows();
       assert.strictEqual(rows.length, 1);
-      assert.strictEqual(rows[0].n, 1);
-      assert.strictEqual(rows[0].kind, 'code');
-      assert.ok(rows[0].targets.length > 0 && rows[0].targets.every((k) => /^c\|/.test(k)), 'targets are code node keys of the file');
+      assert.strictEqual(must(rows[0], 'row 0').n, 1);
+      assert.strictEqual(must(rows[0], 'row 0').kind, 'code');
+      assert.ok(must(rows[0], 'row 0').targets.length > 0 && must(rows[0], 'row 0').targets.every((k) => /^c\|/.test(k)), 'targets are code node keys of the file');
 
       mk.remember(home, 'm2', r, T, { prompt: Q, printed: r.printed });
       mk.touched(home, 'm2', mFile, { now: T });
       rows = mistakeRows();
-      assert.strictEqual(rows[0].n, 2);
-      assert.ok(rows[0].sessions.includes('m1') && rows[0].sessions.includes('m2'));
+      assert.strictEqual(must(rows[0], 'row 0').n, 2);
+      assert.ok(must(rows[0], 'row 0').sessions.includes('m1') && must(rows[0], 'row 0').sessions.includes('m2'));
 
       mk.remember(home, 'm1', r, T, { prompt: Q, printed: r.printed });
       mk.touched(home, 'm1', mFile, { now: T });
-      assert.strictEqual(mistakeRows()[0].n, 2, 'a session counts once');
+      assert.strictEqual(must(mistakeRows()[0], 'mistake row').n, 2, 'a session counts once');
 
-      const c = r.code[0], count = mk.listMistakes(home, { project: 'alpha' }).length;
+      const c = must(r.code[0], 'code 0'), count = mk.listMistakes(home, { project: 'alpha' }).length;
       mk.remember(home, 'm6', r, T, { prompt: Q, printed: r.printed });
       mk.touched(home, 'm6', 'C:\\work\\Alpha\\src\\' + c.n.file.replace(/\//g, '\\'), { now: T });
       assert.strictEqual(mk.listMistakes(home, { project: 'alpha' }).length, count, 'a printed code file is not a mistake');
@@ -712,7 +719,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       mk.touched(home, '*', mFile, { now: T + 1 });
       rows = mk.listMistakes(home, { project: 'alpha', limit: 500 });
       assert.ok(rows.every((x) => !x.sessions.includes('*')));
-      assert.ok(mistakeRows()[0].sessions.includes('m7'));
+      assert.ok(must(mistakeRows()[0], 'mistake row').sessions.includes('m7'));
 
       assert.strictEqual(mk.remember(home, 'm8x', null, T, { prompt: 'zz unrelated words qq', printed: [] }), false, 'a no-map prompt outside every project folder is not stored');
       assert.strictEqual(mk.cwdProject('C:\\repos\\Alpha\\src'), 'alpha', 'cwdHints name the project of a folder');
@@ -722,13 +729,13 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
       mk.touched(home, 'm8', 'C:\\work\\Alpha\\src\\Services\\Nope\\Missing.cs', { now: T });
       assert.strictEqual(mk.listMistakes(home, { project: 'alpha', limit: 500 }).filter((x) => x.kind === 'unknown').length, unknownBefore, 'a no-map row never records a file outside the map');
       const t8 = mk.touched(home, 'm8', mFile, { now: T });
-      assert.ok(!(t8.learned > 0));
+      assert.ok(!((t8.learned ?? 0) > 0));
       assert.ok(mk.listMistakes(home, { project: 'alpha' }).some((x) => x.prompt === 'zz unrelated words qq' && mRx.test(x.file)));
 
       const secret = 'abcd1234efgh5678ijkl';
       mk.remember(home, 'm9', r, T, { prompt: 'fix the order handler, api_key=' + secret, printed: r.printed });
       mk.touched(home, 'm9', mFile, { now: T });
-      const redacted = mistakeRows().find((x) => x.sessions.includes('m9'));
+      const redacted = must(mistakeRows().find((x) => x.sessions.includes('m9')), 'redacted row');
       assert.ok(redacted.prompt.includes('[hidden]') && !redacted.prompt.includes(secret));
 
       assert.strictEqual(mk.remember(home, 'm10', { ...r, project: 'ref' }, T, { prompt: Q, printed: [] }), false);
@@ -739,7 +746,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
           try { db.exec(sql); } catch { /* older SQLite or schema */ }
         }
       } finally { db.close(); }
-      const learnCount = () => { const d = new (DatabaseSync)(mk.dbFile(home)); try { return d.prepare('SELECT count(*) AS n FROM learn').get().n; } finally { d.close(); } };
+      const learnCount = () => { const d = new (DatabaseSync)(mk.dbFile(home)); try { return (d.prepare('SELECT count(*) AS n FROM learn').get() as { n: number }).n; } finally { d.close(); } };
       const priorLearnCount = learnCount();
       mk.remember(home, 'm11', r, T, { prompt: Q, printed: r.printed });
       mk.touched(home, 'm11', mFile, { now: T });
@@ -751,6 +758,6 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes, lin
     fs.writeFileSync(mk.dbFile(home), 'not a database');
     assert.strictEqual(mk.search(home, 'how does the order handler save an order'), null, 'a broken file must give null');
     console.log('ALL PASSED');
-  } catch (e) { console.log('FAILED: ' + e.message); process.exitCode = 1; }
+  } catch (e) { console.log('FAILED: ' + (e instanceof Error ? e.message : String(e))); process.exitCode = 1; }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* the temp folder is cleaned by the OS later */ }
 })();

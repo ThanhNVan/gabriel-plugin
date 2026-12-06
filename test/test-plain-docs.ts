@@ -52,7 +52,8 @@ async function main() {
 
   // 4. status and stale do not throw; stale is false right after the build
   const st = mk.status(home, 'sample');
-  assert.ok(st && typeof st === 'object', 'status returns an object');
+  assert.notStrictEqual(st, null, 'status returns an object');
+  assert.strictEqual(typeof st, 'object', 'status returns an object');
   assert.strictEqual(mk.stale(home, 'sample'), false, 'not stale right after the build');
 
   // 5. a project that names a graph file which does not exist is refused
@@ -66,5 +67,5 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.error(e); process.exitCode = 1; })
+  .catch((e: unknown) => { console.error(e); process.exitCode = 1; })
   .finally(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* still in use */ } });

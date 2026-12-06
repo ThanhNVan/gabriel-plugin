@@ -18,26 +18,26 @@ Cases live in `eval-cases.json`. It holds a list of cases. Each case is one obje
 - `tier`: `easy`, `middle` or `hard`. Optional.
 - `project`: the project the question is about. No value means the default project.
 - `fn`: a function name, like `parsePin`. Optional. With `file`, it makes an exact case.
-- `file`: a regular expression for the code file, with forward slashes, like `pin\.js$`. Optional. Used with `fn`.
+- `file`: a regular expression for the code file, with forward slashes, like `pin\.ts$`. Optional. Used with `fn`.
 
 Matching ignores case.
 
 ## Suggest, review, save
 
-1. Run `node eval/suggest-cases.js --project <name>`. It writes `eval-cases.suggested.json`, with one case per `##` or `###` section.
+1. Run `node eval/suggest-cases.ts --project <name>`. It writes `eval-cases.suggested.json`, with one case per `##` or `###` section.
 2. Rewrite each question in your own words. Do not copy the heading: a heading is too easy to match.
 3. Save the file as `eval-cases.json`. The script never writes that file.
 
 ## Score the map
 
-Run `node eval/eval-map.js --project <name>`. It runs every case and prints a summary.
+Run `node eval/eval-map.ts --project <name>`. It runs every case and prints a summary.
 
 - `--all` scores every project that has a cases file.
 - `--route` lets the real router pick the project. An answer from another project counts as a miss. Add `--cwd <dir>` to route as if the prompt came from that folder (it uses `cwdHints`). A case can also set its own `"cwd"`.
 - `--rank <file>` scores other weights, like a candidate file.
 - `--chain <seeds>,<max>,<stem>` (for example `--chain 4,3,3`) tries the "two links away" step with these values. Without it, the project's `chain` setting is used (see [ADDING-DOCS](ADDING-DOCS.md), section 10).
 - `--half tune|check` runs only the cases with that `half` field. A case with no `half` runs in both. Tune settings on one half, then judge on the other. Run the check half once, at the end.
-  - To set the halves, run `node eval/split-halves.js <cases.json> --dry-run`, then `--write`. It splits each area in two, keeps a `half` that a case already has, and backs up the file first (`.bak-<time>`).
+  - To set the halves, run `node eval/split-halves.ts <cases.json> --dry-run`, then `--write`. It splits each area in two, keeps a `half` that a case already has, and backs up the file first (`.bak-<time>`).
 - `--rerank` runs the local reranker after the search, the same way the prompt hook does (`pool: true`, then `rerankMap`). Without it, the eval scores the map before the rerank. Each `--json` row then also gets `topScore`, the highest reranker score in its code list.
 - `--session-gate` keeps the session gate of `searchAll()` on (by default the eval turns it off). Use it with `--route` and `--cwd <folder>`.
 - `GABRIEL_GENERIC_SPEC=0` (environment) turns off the generic-words rule in `search()`, to compare a run with and without it.
@@ -63,17 +63,17 @@ Run `node eval/eval-map.js --project <name>`. It runs every case and prints a su
 
 ## Replay: learn, then score later questions
 
-`node eval/replay.js --project <name> --cases <file> [--half tune|check] [--learners a,b] [--refresh 25]` runs the cases in order.
+`node eval/replay.ts --project <name> --cases <file> [--half tune|check] [--learners a,b] [--refresh 25]` runs the cases in order.
 
 - Each case is searched and judged first. Only then does a missed case (DOC or FAIL) teach the learners. A case never sees its own lesson.
 - The learners refresh (rebuild what they need) after every `--refresh` lessons.
 - It runs in a copy of the data folder (`projects.json`, `mk.db`, the project's question indexes and private folder). It prints `REAL DATA CHANGED` and exits with 2 when a real file changed.
-- The search flags are the same as for `eval-map.js` (`--route`, `--session-gate`, `--cwd`, `--rerank`, `--learn`).
+- The search flags are the same as for `eval-map.ts` (`--route`, `--session-gate`, `--cwd`, `--rerank`, `--learn`).
 - It prints `replay strict`, `right doc or code`, `rendered`, `quiet`, and `curve` (the strict count per block of 50 cases).
 
 ## Train the doc ranking
 
-Run `node src/learn/train-rank.js --project <name>` for the honest check. It prints the leave-one-area-out score.
+Run `node src/learn/train-rank.ts --project <name>` for the honest check. It prints the leave-one-area-out score.
 
 - `--write` writes the project's rank file.
 - `--out <file>` writes another file instead.
@@ -86,7 +86,7 @@ Training needs the local meaning model. Without it, the script stops with a mess
 
 ## Retrain: keep the better weights
 
-Run `node src/learn/retrain.js <name>`. It does these steps:
+Run `node src/learn/retrain.ts <name>`. It does these steps:
 
 1. Rebuilds the map.
 2. Scores the current weights.
@@ -94,7 +94,7 @@ Run `node src/learn/retrain.js <name>`. It does these steps:
 4. Scores the new weights.
 5. Keeps the new weights only when the strict count is not lower. No name means the default doc set. The old file is saved as `rank.prev.json` next to it. To go back, copy `rank.prev.json` over `rank.json`. If the new strict count is missing, the current weights stay. If only the old count is missing, the new weights are kept.
 
-With `--force` (`node src/learn/retrain.js <name> --force`), the run keeps the new weights even when the strict count falls. It prints a line saying so, and saves the old file as `rank.prev.json`.
+With `--force` (`node src/learn/retrain.ts <name> --force`), the run keeps the new weights even when the strict count falls. It prints a line saying so, and saves the old file as `rank.prev.json`.
 
 It prints both scores. If there are no cases yet, it writes suggestions and stops.
 
@@ -135,7 +135,7 @@ Each row asks for one code class or method. Rows look like this:
 The question index adds plain questions for each doc section. It helps a question find a section that uses other words.
 
 1. Write `<data>/sets/<name>/doc-questions.json`. Keys are doc keys from the map (they start with `d|`). Each key maps to a list of questions.
-2. Run `node src/brain.js build-dq --project <name>`. It writes `dq.<name>.bin` and `dq.<name>.idx.json`.
+2. Run `node src/brain.ts build-dq --project <name>`. It writes `dq.<name>.bin` and `dq.<name>.idx.json`.
 
 The index is used in two ways:
 

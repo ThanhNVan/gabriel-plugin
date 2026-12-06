@@ -10,9 +10,9 @@
   },
   "scripts": {
     "test": "node test/run-all.ts",
-    "privacy": "node tools/check-public.js",
-    "prepack": "node tools/check-public.js --release",
-    "lint": "eslint .",
+    "privacy": "node tools/check-public.ts",
+    "prepack": "node tools/check-public.ts --release",
+    "lint": "eslint --flag unstable_ts_config .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

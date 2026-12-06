@@ -56,11 +56,11 @@ On a first install, `/gabriel:setup` warns that the full setup is big, then offe
 
 - **Graph** of the code (graphify), kept out of the code repo. Optional graph passes add the links graphify misses, such as events to handlers and frontend calls to backend routes ([GRAPH-ENHANCEMENT](docs/user/GRAPH-ENHANCEMENT.md)).
 - **Full docs set** from 27 guides in `templates/full-project/guides/`: business rules, workflows, state machines, modules, known bugs and more. Each doc is checked against the code.
-- **Code catalog**: every graph node and every source file gets a row, so the docs miss nothing (`tools/project-coverage.js`).
+- **Code catalog**: every graph node and every source file gets a row, so the docs miss nothing (`tools/project-coverage.ts`).
 - **7 project skills** in `~/.claude/skills/<name>-*`: create-plan, execute-task, debug-bug, review-pr, update-docs, close-out-plan, coding-checklist.
 - **Prompt rules**: the hook adds the matching lines of `defaults/preferences.md` (or your own `preferences.md`) to each prompt.
 
-It asks all questions once, shows what it will write, and resumes after a stop. Add `--dry-run` to see the list only. Undo: `node <plugin>/tools/make-project-skills.js --undo <docs home>` deletes only the files it made and you did not edit. Rule: [R42](docs/dev/business/02-business-rules.md#r42-full-project-preset).
+It asks all questions once, shows what it will write, and resumes after a stop. Add `--dry-run` to see the list only. Undo: `node <plugin>/tools/make-project-skills.ts --undo <docs home>` deletes only the files it made and you did not edit. Rule: [R42](docs/dev/business/02-business-rules.md#r42-full-project-preset).
 
 Installed from a local folder? Claude Code runs a copy in `~/.claude/plugins/cache/`. After you change the folder, run `claude plugin update gabriel@gabriel` and restart Claude Code.
 
@@ -109,7 +109,7 @@ A skill is a command you type in Claude Code, starting with `/gabriel:`. You onl
 Claude Code puts the plugin name before every plugin skill (`/gabriel:<name>`). To add one:
 
 1. Make the folder `skills/<name>/` and write a `SKILL.md` in it. Copy `skills/why/SKILL.md` as a start.
-2. Call gabriel from the file as `node "${CLAUDE_PLUGIN_ROOT}/src/brain.js" <mode> "$ARGUMENTS"`.
+2. Call gabriel from the file as `node "${CLAUDE_PLUGIN_ROOT}/src/brain.ts" <mode> "$ARGUMENTS"`.
 3. Run `claude plugin update gabriel@gabriel`, then restart Claude Code.
 
 A command with no prefix (for example `gabriel <question>`) lives outside the plugin, in your host's own folder. Start from `templates/user-command/gabriel.md`. In the copy, replace `<path-to>` with the folder that holds `gabriel-plugin`.
@@ -119,7 +119,7 @@ A command with no prefix (for example `gabriel <question>`) lives outside the pl
 | Claude Code | `~/.claude/commands/gabriel.md` | `/gabriel <question>` |
 | Codex CLI | `~/.codex/skills/gabriel/SKILL.md` (or `$CODEX_HOME/skills/`). Add `name: gabriel` to the frontmatter. | Ask for the `gabriel` skill by name |
 
-Then start a new session. The command runs `brain.js context`, which works in any host (see [docs/user/HOSTS.md](docs/user/HOSTS.md)).
+Then start a new session. The command runs `brain.ts context`, which works in any host (see [docs/user/HOSTS.md](docs/user/HOSTS.md)).
 
 ### All commands and options
 
@@ -181,7 +181,7 @@ Claude Code still sends your prompts, and the text gabriel adds, to Claude as us
 ## Requirements
 
 - Windows, macOS or Linux. CI tests all three.
-- Node.js 22.5 or newer. gabriel uses the built-in `node:sqlite` module.
+- Node.js 24 or newer. gabriel runs its TypeScript files directly and uses the built-in `node:sqlite` module.
 - npm.
 - One host: Claude Code with plugin support, Codex CLI, Gemini CLI or GitHub Copilot. Any other tool can call `gabriel context`. See [docs/user/HOSTS.md](docs/user/HOSTS.md).
 
@@ -190,7 +190,7 @@ Claude Code still sends your prompts, and the text gabriel adds, to Claude as us
 | Folder | What it holds |
 |---|---|
 | `.claude-plugin/`, `hooks/`, `skills/` | The plugin files. Claude Code reads them. |
-| `src/` | The code. `src/brain.js` and `src/setup.js` are the entry points. One line per file: [src/README.md](src/README.md). |
+| `src/` | The code. `src/brain.ts` and `src/setup.ts` are the entry points. One line per file: [src/README.md](src/README.md). |
 | `docs/` | All docs. Start at the index: [docs/README.md](docs/README.md). `docs/user/` is for users, `docs/dev/` for developers. |
 | `graphify-out/` | The code graph of this repo. |
 | `eval/`, `test/`, `tools/` | Quality checks, tests and doc checks. |

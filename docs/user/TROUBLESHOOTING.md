@@ -7,7 +7,7 @@ Start with `/gabriel:status`. It shows each doc set as built, stale or missing. 
 For a direct check, run:
 
 ```
-node "<plugin folder>/src/brain.js" mk-status all
+node "<plugin folder>/src/brain.ts" mk-status all
 ```
 
 ## No map is shown for a prompt
@@ -16,11 +16,11 @@ A map appears only when a prompt matches your docs well enough. Check these in o
 
 1. **Ask why.** Run `/gabriel:why "your question"`. One line per doc set says why no map showed. Follow its next step.
 2. **The prompt is short.** Prompts with fewer than 4 words, and prompts that start with `/`, skip the search. Ask a longer question.
-3. **The map is not built.** Run `/gabriel:status`. If it says "no map", run `/gabriel:setup`. Or run `node "<plugin folder>/src/brain.js" build-mk <name>`.
+3. **The map is not built.** Run `/gabriel:status`. If it says "no map", run `/gabriel:setup`. Or run `node "<plugin folder>/src/brain.ts" build-mk <name>`.
 4. **The doc set is small.** A few short files may show no map. The gate is tuned for bigger sets. Add docs, or check the match yourself:
 
    ```
-   node "<plugin folder>/src/brain.js" mk "your question"
+   node "<plugin folder>/src/brain.ts" mk "your question"
    ```
 
    This prints the map for the text, or "(no map for this text)". Add `--project <name>` to pick a doc set.
@@ -51,16 +51,16 @@ Setup prints `found N docs` with the count per type. Check these in order.
 Setup retries the download 3 times, with waits of 5, 15 and 45 seconds. If all retries fail, setup continues in words-only mode and prints:
 
 ```
-node "<plugin folder>/src/setup.js" --only model
+node "<plugin folder>/src/setup.ts" --only model
 ```
 
 Run that line later, when the network works. gabriel works without the model. It loses meaning matches only.
 
 ## Node is too old
 
-gabriel needs Node.js 22.5 or newer. Setup step 1 stops with `node ... is too old`.
+gabriel needs Node.js 24 or newer. Setup step 1 stops with `node ... is too old`.
 
-1. Install Node.js 22.5 or newer.
+1. Install Node.js 24 or newer.
 2. Open a new terminal. Check with `node --version`.
 3. Run `/gabriel:setup` again.
 
@@ -78,7 +78,7 @@ Some packages need an install script. npm can block it. Setup then fails at step
 
 ## Windows paths with spaces
 
-Quote every path with a space, including `--data`. From PowerShell, `setup.ps1` passes its arguments to `src/setup.js`:
+Quote every path with a space, including `--data`. From PowerShell, `setup.ps1` passes its arguments to `src/setup.ts`:
 
 ```
 pwsh -File "D:\My Tools\gabriel\setup.ps1" --dry-run
@@ -90,11 +90,11 @@ Symptom: each prompt shows the same block twice. Find your host below.
 
 **Claude Code.** Cause: an old manual hook is still in your Claude Code settings. The plugin adds its own hook too.
 
-Fix: open your Claude Code settings file and remove the old hook entry that runs `brain.js hook`. Keep the plugin's hook. The plugin's hook is in `hooks/hooks.json`.
+Fix: open your Claude Code settings file and remove the old hook entry that runs `brain.ts hook`. Keep the plugin's hook. The plugin's hook is in `hooks/hooks.json`.
 
 **Codex CLI.** Cause: the `UserPromptSubmit` entry for gabriel is in `hooks.json` twice. Setup never adds a second entry, so this comes from a manual edit or a second copy of the file.
 
-Fix: search `~/.codex/hooks.json` (or `hooks.json` in `CODEX_HOME`) for `brain.js`. Keep one `hook --host codex` and one `touched --host codex` entry. Or run `node "<plugin folder>/src/setup.js" --remove-host codex --apply`, then `--host codex --apply`. See [HOSTS](HOSTS.md).
+Fix: search `~/.codex/hooks.json` (or `hooks.json` in `CODEX_HOME`) for `brain.ts`. Keep one `hook --host codex` and one `touched --host codex` entry. Or run `node "<plugin folder>/src/setup.ts" --remove-host codex --apply`, then `--host codex --apply`. See [HOSTS](HOSTS.md).
 
 **Gemini CLI.** Same cause and fix as Codex, in `~/.gemini/settings.json`, with `--host gemini`.
 
@@ -143,7 +143,7 @@ Fix, one of:
 - Fix the `graph` entry for the set in `projects.json`.
 - Delete the `graph` entry if the set should have no code links. The set then builds without them.
 
-Check with `node "<plugin folder>/src/brain.js" mk-status all`.
+Check with `node "<plugin folder>/src/brain.ts" mk-status all`.
 
 ## The docs name almost no code (wrong repo)
 
@@ -155,7 +155,7 @@ Fix: check the repo. If it is wrong, run `/gabriel:add-docs <name> --code <right
 
 ## `GRAPH MISSING` in status
 
-`/gabriel:status` (or `node "<plugin folder>/src/brain.js" mk-status all`) shows a `GRAPH MISSING` header for a set, with a `graph <path>   GRAPH MISSING` line under it. The graph file is gone. The background check does not rebuild that set, so its map stops following the docs.
+`/gabriel:status` (or `node "<plugin folder>/src/brain.ts" mk-status all`) shows a `GRAPH MISSING` header for a set, with a `graph <path>   GRAPH MISSING` line under it. The graph file is gone. The background check does not rebuild that set, so its map stops following the docs.
 
 Fix: the same as `graph not found` above. `mk-status all` prints the fix line `fix: /gabriel:add-docs <name> --code <repo> --relink` under the set.
 
@@ -205,6 +205,6 @@ The first three show on every other prompt until you refresh. All show even with
 
 ## Still stuck
 
-- Run `node "<plugin folder>/src/brain.js" check` (problems in note headers) or `learn-show` (learned links).
+- Run `node "<plugin folder>/src/brain.ts" check` (problems in note headers) or `learn-show` (learned links).
 - Set `GABRIEL_DEBUG=1`, ask again, then read `<data>/debug.log` (`~/.gabriel` by default). It lists each caught error. Unset `GABRIEL_DEBUG` after.
 - Open an issue in the project repository with the output of `/gabriel:status` and the Node version. Remove any private text first.

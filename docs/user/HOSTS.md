@@ -5,16 +5,16 @@ gabriel works with several AI coding agents. The engine is the same for all of t
 | Host | How you connect it | Rules it reads | Setup writes |
 |---|---|---|---|
 | Claude Code | Plugin (`/plugin install gabriel@gabriel`) | `~/.claude`: `CLAUDE.md` and memory notes | Nothing. The plugin ships its own hooks. |
-| Codex CLI | `setup.js --host codex --apply` | `$CODEX_HOME` or `~/.codex`: `AGENTS.md` | `hooks.json` in that folder |
-| Gemini CLI | `setup.js --host gemini --apply` | `~/.gemini`: `GEMINI.md` | `settings.json` in that folder |
-| GitHub Copilot (CLI, VS Code) | `setup.js --host copilot` prints lines for its instructions file | `$COPILOT_HOME` or `~/.copilot`: `copilot-instructions.md` | Nothing. Copilot has no prompt hook gabriel can use. |
-| Any other tool | Call `brain.js context "<prompt>"` | `GABRIEL_RULES_HOME`, or `~/.claude` | Nothing |
+| Codex CLI | `setup.ts --host codex --apply` | `$CODEX_HOME` or `~/.codex`: `AGENTS.md` | `hooks.json` in that folder |
+| Gemini CLI | `setup.ts --host gemini --apply` | `~/.gemini`: `GEMINI.md` | `settings.json` in that folder |
+| GitHub Copilot (CLI, VS Code) | `setup.ts --host copilot` prints lines for its instructions file | `$COPILOT_HOME` or `~/.copilot`: `copilot-instructions.md` | Nothing. Copilot has no prompt hook gabriel can use. |
+| Any other tool | Call `brain.ts context "<prompt>"` | `GABRIEL_RULES_HOME`, or `~/.claude` | Nothing |
 
 The data folder is shared by all hosts. See [PRIVACY](PRIVACY.md).
 
 Pick a host with `--host <name>`. Or set the environment variable `GABRIEL_HOST`. With neither, gabriel uses `claude`.
 
-Run `node "<plugin folder>/src/setup.js" --host <name>` to see the config for a host. Nothing is written. Add `--apply` to write it.
+Run `node "<plugin folder>/src/setup.ts" --host <name>` to see the config for a host. Nothing is written. Add `--apply` to write it.
 
 ## Claude Code
 
@@ -29,21 +29,21 @@ Codex keeps its hooks in `~/.codex/hooks.json`. If `CODEX_HOME` is set, the file
 Install:
 
 ```
-node "<plugin folder>/src/setup.js" --host codex
-node "<plugin folder>/src/setup.js" --host codex --apply
+node "<plugin folder>/src/setup.ts" --host codex
+node "<plugin folder>/src/setup.ts" --host codex --apply
 ```
 
 What `--apply` writes. It adds two hook groups, and it keeps your other hooks and settings:
 
-- `UserPromptSubmit`: runs `brain.js hook --host codex`. Timeout 60 seconds.
-- `PostToolUse`: runs `brain.js touched --host codex`. Timeout 5 seconds. The matcher is `apply_patch|Read|Edit|Write`.
+- `UserPromptSubmit`: runs `brain.ts hook --host codex`. Timeout 60 seconds.
+- `PostToolUse`: runs `brain.ts touched --host codex`. Timeout 5 seconds. The matcher is `apply_patch|Read|Edit|Write`.
 
 Before it writes, it saves a backup: `hooks.json.gabriel-backup-<time>`. A second `--apply` adds nothing. If the file is not valid JSON, gabriel changes nothing.
 
 Remove:
 
 ```
-node "<plugin folder>/src/setup.js" --remove-host codex --apply
+node "<plugin folder>/src/setup.ts" --remove-host codex --apply
 ```
 
 This removes only gabriel's two groups. It makes a backup first.
@@ -63,20 +63,20 @@ Gemini keeps its settings in `~/.gemini/settings.json`. Other settings in that f
 Install:
 
 ```
-node "<plugin folder>/src/setup.js" --host gemini --apply
+node "<plugin folder>/src/setup.ts" --host gemini --apply
 ```
 
 What `--apply` writes. It adds two hooks under `"hooks"`:
 
-- `BeforeAgent`: runs `brain.js hook --host gemini`. Timeout 60000 ms.
-- `AfterTool`: runs `brain.js touched --host gemini`. Timeout 5000 ms. The matcher is `write_file|replace|read_file`.
+- `BeforeAgent`: runs `brain.ts hook --host gemini`. Timeout 60000 ms.
+- `AfterTool`: runs `brain.ts touched --host gemini`. Timeout 5000 ms. The matcher is `write_file|replace|read_file`.
 
 It makes a backup first, as for Codex. It never adds a second copy.
 
 Remove:
 
 ```
-node "<plugin folder>/src/setup.js" --remove-host gemini --apply
+node "<plugin folder>/src/setup.ts" --remove-host gemini --apply
 ```
 
 Limits:
@@ -93,7 +93,7 @@ Copilot CLI and VS Code Copilot have hooks, in `~/.copilot/hooks/*.json`. But Co
 Instead, Copilot runs gabriel itself. Its instructions file tells it to:
 
 ```
-node "<plugin folder>/src/setup.js" --host copilot
+node "<plugin folder>/src/setup.ts" --host copilot
 ```
 
 This prints two lines. Add them to `~/.copilot/copilot-instructions.md` (or `.github/copilot-instructions.md` in a repo). Start a new Copilot session after the edit.
@@ -109,8 +109,8 @@ Limits:
 Call `context` and put the text in your prompt:
 
 ```
-node "<plugin folder>/src/brain.js" context "<your prompt>" --host generic
-node "<plugin folder>/src/brain.js" context "<your prompt>" --host generic --session <session id>
+node "<plugin folder>/src/brain.ts" context "<your prompt>" --host generic
+node "<plugin folder>/src/brain.ts" context "<your prompt>" --host generic --session <session id>
 ```
 
 - It prints plain text: the same block the hooks send. It prints nothing for short prompts and for slash commands.

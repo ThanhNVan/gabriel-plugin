@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const CHECK = path.resolve(import.meta.dirname, '..', 'tools', 'check-claims.js');
+const CHECK = path.resolve(import.meta.dirname, '..', 'tools', 'check-claims.ts');
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'check-claims-test-'));
 
 function write(file: string, lines: string[]) {
@@ -96,12 +96,13 @@ try {
   assert.strictEqual(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /function not found: inventedTask\(\)/);
 
-  // React default exports and Python async defs count as definitions.
+  // React default exports, Python async defs and TypeScript generics and return types count as definitions.
   const forms = path.join(ROOT, 'forms');
   write(path.join(forms, 'web', 'Cart.tsx'), ['export default function Cart() {}']);
+  write(path.join(forms, 'web', 'gen.ts'), ['function pickRows<R extends { id: string }>(rows: R[]): R[] { return rows; }', 'const keepName = <T>(n: T) => n;', 'class Box {', '  open<T>(x: T): Promise<T> {', '    return Promise.resolve(x);', '  }', '}']);
   write(path.join(forms, 'svc', 'fetch.py'), ['async def fetch_rows():', '    pass']);
   const formsDocs = path.join(ROOT, 'forms-docs');
-  write(path.join(formsDocs, 'guide.md'), ['`Cart()` and `fetch_rows()`']);
+  write(path.join(formsDocs, 'guide.md'), ['`Cart()` and `fetch_rows()`, `pickRows()`, `keepName()` and `open()`']);
   r = check([formsDocs, '--code', forms]);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 

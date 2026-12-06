@@ -44,7 +44,7 @@ Each `workflows/W<nn>-<name>.md` has these parts, in this order:
 
 Over-detailed docs go stale fast and hide the one fact the reader needs. Every line must help someone do a task or understand a decision.
 
-Check a folder with `node tools/check-docs.js <docs folder> [--code <repo>] [--no-size]`. It reports size, long code blocks, line numbers, placeholders, broken links and anchors, and (with `--code`) missing code paths. It also prints `warn` lines for long sentences (over 25 words), long paragraphs (over 6 sentences), banned words and near-repeated paragraphs across files. The last line is `check-docs: <n> hits, <m> warnings`. Only hits fail the run; `--no-warn` hides the warnings.
+Check a folder with `node tools/check-docs.ts <docs folder> [--code <repo>] [--no-size]`. It reports size, long code blocks, line numbers, placeholders, broken links and anchors, and (with `--code`) missing code paths. It also prints `warn` lines for long sentences (over 25 words), long paragraphs (over 6 sentences), banned words and near-repeated paragraphs across files. The last line is `check-docs: <n> hits, <m> warnings`. Only hits fail the run; `--no-warn` hides the warnings.
 
 - **One fact, one place.** Write it once and link to it. Repeated facts drift apart. When you edit or shrink a doc, replace each repeat with a link to the rule or section that owns it, for example a link to rule R26's heading. First check that the owner has the whole fact, and fix it there if not.
 - **Name the code, do not copy it.** Give the file path and the class or function name. No code blocks longer than 5 lines. No line numbers: they change with every edit.

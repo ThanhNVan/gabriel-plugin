@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const STATS = path.resolve(import.meta.dirname, '..', 'tools', 'graph-stats.js');
+const STATS = path.resolve(import.meta.dirname, '..', 'tools', 'graph-stats.ts');
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'graph-stats-test-'));
 
 function git(repo: string, args: string[]) {

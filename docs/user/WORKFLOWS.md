@@ -10,17 +10,17 @@ Diamonds are decisions. Boxes with a file name are files gabriel reads or writes
 
 You add the plugin, install it, and run `/gabriel:setup`. Setup runs 10 steps. Then `add-docs` adds a doc set and builds its first map.
 
-Code: `skills/setup/SKILL.md` runs `src/setup.js`. The 10 steps are in `run()` in `src/setup.js`. `skills/add-docs/SKILL.md` runs `addDocs()` in `src/setup.js`.
+Code: `skills/setup/SKILL.md` runs `src/setup.ts`. The 10 steps are in `run()` in `src/setup.ts`. `skills/add-docs/SKILL.md` runs `addDocs()` in `src/setup.ts`.
 
-On a first install (or with `--onboard`), the setup skill then offers four optional steps, each asked first: install helper skills, graph a project, write its docs in the [DOC-LAYOUT](../dev/DOC-LAYOUT.md) layout, and download stack docs into `docs/stack/`. These run in Claude, not in `setup.js`.
+On a first install (or with `--onboard`), the setup skill then offers four optional steps, each asked first: install helper skills, graph a project, write its docs in the [DOC-LAYOUT](../dev/DOC-LAYOUT.md) layout, and download stack docs into `docs/stack/`. These run in Claude, not in `setup.ts`.
 
 ```mermaid
 flowchart TD
   A["Add the marketplace: /plugin marketplace add"] --> B["Install: /plugin install gabriel@gabriel"]
-  B --> C["/gabriel:setup runs src/setup.js"]
-  C --> S1["Step 1: check Node 22.5 or newer"]
+  B --> C["/gabriel:setup runs src/setup.ts"]
+  C --> S1["Step 1: check Node 24 or newer"]
   S1 --> D1{"Node new enough?"}
-  D1 -- "no" --> X1["Stop: install Node 22.5 or newer"]
+  D1 -- "no" --> X1["Stop: install Node 24 or newer"]
   D1 -- "yes" --> S2["Step 2: npm ci --omit=dev when the pinned package differs"]
   S2 --> S3["Step 3: create data folder with docs, docs/stack, private, models"]
   S3 --> S4["Step 4: add starter docs/README.md when there are no doc sets"]
@@ -31,7 +31,7 @@ flowchart TD
   W --> S6["Step 6: old data/mk.db found and new mk.db missing?"]
   S6 -- "yes, with --yes: copy old data, see workflow 10" --> S7
   S6 -- "no" --> S7
-  S7["Step 7: brain.js build writes graph.json"] --> S8["Step 8: brain.js build-mk writes mk.db for each doc set"]
+  S7["Step 7: brain.ts build writes graph.json"] --> S8["Step 8: brain.ts build-mk writes mk.db for each doc set"]
   S8 --> S9["Steps 9 and 10: npm test, a failure is printed only, then summary"]
   S9 --> AD["/gabriel:add-docs name folder"]
   AD --> D2{"Folder has doc files?"}
@@ -44,14 +44,14 @@ flowchart TD
 
 ## 2. One prompt
 
-Each prompt runs `brain.js hook`. Short prompts and slash commands get no context. Other prompts get rule notes, a map block and similar earlier prompts, minus items already sent this session.
+Each prompt runs `brain.ts hook`. Short prompts and slash commands get no context. Other prompts get rule notes, a map block and similar earlier prompts, minus items already sent this session.
 
-Code: `hook()`, `gather()`, `dedupe()` and `searchFull()` in `src/brain.js`. `readInput` and `writeOutput` in `src/hosts/*.js`. `searchAll()` and `search()` in `src/map/search.js`, and `format()` in `src/map/format.js`.
+Code: `hook()`, `gather()`, `dedupe()` and `searchFull()` in `src/brain.ts`. `readInput` and `writeOutput` in `src/hosts/*.ts`. `searchAll()` and `search()` in `src/map/search.ts`, and `format()` in `src/map/format.ts`.
 
 ```mermaid
 sequenceDiagram
   participant H as Host
-  participant B as brain.js hook
+  participant B as brain.ts hook
   participant A as Host adapter
   participant R as Rules graph
   participant M as Map mk.db
@@ -85,12 +85,12 @@ sequenceDiagram
 
 ## 3. Learning from use
 
-When a map is shown, gabriel saves the prompt's strongest seeds. A file read or edited soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/learn/mk-learn.js`. `touchedHook()` and `noteMiss()` in `src/brain.js`. `readTouched` in `src/hosts/*.js`. The hook matchers are in `hooks/hooks.json`.
+When a map is shown, gabriel saves the prompt's strongest seeds. A file read or edited soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/learn/mk-learn.ts`. `touchedHook()` and `noteMiss()` in `src/brain.ts`. `readTouched` in `src/hosts/*.ts`. The hook matchers are in `hooks/hooks.json`.
 
 ```mermaid
 flowchart TD
   A["A map was shown: remember() saves the top 10 seeds, the session and the project"] --> B["Agent reads or edits a file"]
-  B --> H["PostToolUse or AfterTool hook runs brain.js touched"]
+  B --> H["PostToolUse or AfterTool hook runs brain.ts touched"]
   H --> D1{"mk.db exists?"}
   D1 -- "no" --> N1["Nothing learned"]
   D1 -- "yes" --> R["host.readTouched gives the file path"]
@@ -111,7 +111,7 @@ flowchart TD
 
 ## 4. Building a map
 
-A build reads one doc set and its optional `graph.json`, then writes a temp file. It copies only that set's rows into `mk.db` in one transaction. The old map serves until then. Code: `build()`, `chunkDoc()` and `integrate()` in `src/map/build.js`. `extractText()` in `src/map/extract.js`. `build-mk` mode in `src/brain.js`. The question index is built by `embedAll()` in `src/map/dq.js`.
+A build reads one doc set and its optional `graph.json`, then writes a temp file. It copies only that set's rows into `mk.db` in one transaction. The old map serves until then. Code: `build()`, `chunkDoc()` and `integrate()` in `src/map/build.ts`. `extractText()` in `src/map/extract.ts`. `build-mk` mode in `src/brain.ts`. The question index is built by `embedAll()` in `src/map/dq.ts`.
 
 ```mermaid
 flowchart TD
@@ -142,7 +142,7 @@ flowchart TD
 
 ## 5. Add docs later
 
-You add or change doc files. Then you run `/gabriel:update`. It registers new folders, rebuilds stale maps, and suggests test questions for new sections. It never changes your saved questions. The hook often runs it for you in the background when it sees a new doc folder with files (`registerNewDocFolders()` in `src/brain.js`). After code changes, `/gabriel:refresh-docs` updates the graph and docs, runs this update, asks about retraining, and last runs `brain.js docs-checked <name>` (writes `docs-checked.json`; see [ARCHITECTURE](ARCHITECTURE.md)). Code: `update()` in `src/setup.js`. `newSuggestions()` in `eval/suggest-cases.js`. `stale()` and `hasMap()` in `src/map/build.js`. `docs-checked` mode in `src/brain.js`.
+You add or change doc files. Then you run `/gabriel:update`. It registers new folders, rebuilds stale maps, and suggests test questions for new sections. It never changes your saved questions. The hook often runs it for you in the background when it sees a new doc folder with files (`registerNewDocFolders()` in `src/brain.ts`). After code changes, `/gabriel:refresh-docs` updates the graph and docs, runs this update, asks about retraining, and last runs `brain.ts docs-checked <name>` (writes `docs-checked.json`; see [ARCHITECTURE](ARCHITECTURE.md)). Code: `update()` in `src/setup.ts`. `newSuggestions()` in `eval/suggest-cases.ts`. `stale()` and `hasMap()` in `src/map/build.ts`. `docs-checked` mode in `src/brain.ts`.
 
 ```mermaid
 flowchart TD
@@ -165,7 +165,7 @@ flowchart TD
 
 ## 6. Measure and retrain
 
-Your saved questions measure the map. `retrain` trains new ranking weights from them. No name means the default doc set. It keeps the new weights only if the strict pass count does not fall (`--force` keeps them anyway). The old file goes to `rank.prev.json`. Code: `eval/suggest-cases.js`, `eval/eval-map.js`, `src/learn/train-rank.js` and `src/learn/retrain.js`. The weights are read by `loadRank()` and used by `rankDocs()` in `src/map/rank.js`.
+Your saved questions measure the map. `retrain` trains new ranking weights from them. No name means the default doc set. It keeps the new weights only if the strict pass count does not fall (`--force` keeps them anyway). The old file goes to `rank.prev.json`. Code: `eval/suggest-cases.ts`, `eval/eval-map.ts`, `src/learn/train-rank.ts` and `src/learn/retrain.ts`. The weights are read by `loadRank()` and used by `rankDocs()` in `src/map/rank.ts`.
 
 ```mermaid
 flowchart TD
@@ -188,7 +188,7 @@ flowchart TD
 
 You train a copy of the meaning model on your questions and score it against the current model. The copy is kept only if the keep rule passes. `--rollback` removes the setting.
 
-Code: `runTune()` in `src/setup.js`. `src/tune/tune.js` holds `stage()`, `measure()`, `decide()`, `keepModel()` and `rollBackModel()`. `src/tune/export-pairs.js`, `src/tune/train.py` and `src/tune/export_onnx.py` do the other steps.
+Code: `runTune()` in `src/setup.ts`. `src/tune/tune.ts` holds `stage()`, `measure()`, `decide()`, `keepModel()` and `rollBackModel()`. `src/tune/export-pairs.ts`, `src/tune/train.py` and `src/tune/export_onnx.py` do the other steps.
 
 ```mermaid
 flowchart TD
@@ -196,13 +196,13 @@ flowchart TD
   D1 -- "no" --> X1["Stop: install Python 3.10 or newer"]
   D1 -- "yes" --> V["Create tune-venv in the data folder"]
   V --> PK["pip install requirements: torch from the CPU index, then tune packages"]
-  PK --> T["tune.js: venv, eval questions and mk.db must exist, no embedModel set"]
+  PK --> T["tune.ts: venv, eval questions and mk.db must exist, no embedModel set"]
   T --> D2{"--yes given or you typed y?"}
   D2 -- "no" --> X2["Cancelled, nothing changed"]
   D2 -- "yes" --> ST["Stage a copy in data/tune/work: copy written files, link models and docs"]
   ST --> P1["Step 1: export-pairs: one pair per question, split 20 percent by file, code-name pairs added to training"]
   P1 --> P2["Step 2: train.py: 2 epochs, batch 32, learning rate 2e-5, device auto: xpu, cuda, then cpu"]
-  P2 --> P3["Step 3: export-onnx.js runs export_onnx.py: ONNX, then 8-bit quantized"]
+  P2 --> P3["Step 3: export-onnx.ts runs export_onnx.py: ONNX, then 8-bit quantized"]
   P3 --> P4["Step 4: rebuild maps in the copy, score base and tuned"]
   P4 --> D3{"Keep rule: held-out total up, no project down by more than 1, full, quiet and code not lower? Or --force"}
   D3 -- "yes" --> KP["Copy model to models local gabriel-tuned, set embedModel, rebuild question index"]
@@ -213,13 +213,13 @@ flowchart TD
 
 ## 8. Other agent hosts
 
-Codex CLI and Gemini CLI get gabriel through their own hook file. `--host` shows the change. `--apply` writes it, after a backup. Other tools call `brain.js context`.
-Code: `hostSetup()`, `addGabriel()` and `removeGabriel()` in `src/setup.js`. Host adapters in `src/hosts/codex.js`, `src/hosts/gemini.js`, `src/hosts/generic.js` and `src/hosts/claude.js`.
+Codex CLI and Gemini CLI get gabriel through their own hook file. `--host` shows the change. `--apply` writes it, after a backup. Other tools call `brain.ts context`.
+Code: `hostSetup()`, `addGabriel()` and `removeGabriel()` in `src/setup.ts`. Host adapters in `src/hosts/codex.ts`, `src/hosts/gemini.ts`, `src/hosts/generic.ts` and `src/hosts/claude.ts`.
 
 ```mermaid
 flowchart TD
   A["setup --host codex or gemini"] --> C1{"Host has a hook file?"}
-  C1 -- "no" --> P0["Claude: a plugin, setup writes nothing. Other tools: call brain.js context"]
+  C1 -- "no" --> P0["Claude: a plugin, setup writes nothing. Other tools: call brain.ts context"]
   C1 -- "yes" --> R["Read the file: codex hooks.json or gemini settings.json"]
   R --> C2{"File is valid JSON?"}
   C2 -- "no" --> E1["Stop: nothing changed"]
@@ -238,7 +238,7 @@ flowchart TD
 
 Code lives in the plugin folder. Your docs, maps and prompt history live in one data folder. Setup downloads packages and one model, once. The prompt hook never downloads anything.
 
-Code: `src/core/paths.js` (`dataDir()`, `rulesHome()`), `src/learn/history.js` (`redact()`), `src/core/embed.js` (`getEmbedder()`, downloads off in the hook), `tools/check-public.js` (skips `private`).
+Code: `src/core/paths.ts` (`dataDir()`, `rulesHome()`), `src/learn/history.ts` (`redact()`), `src/core/embed.ts` (`getEmbedder()`, downloads off in the hook), `tools/check-public.ts` (skips `private`).
 
 ```mermaid
 flowchart LR
@@ -270,7 +270,7 @@ flowchart LR
 
 ## 10. Owner migration from the old brain folder
 
-`migrate-data.js` copies data from the old brain folder. It never changes the source, hashes every file, and a second run finishes what is left. Code: `migrate()` and `MOVES` in `src/cli/migrate-data.js`. Step 6 in `run()` in `src/setup.js` plans the copy. It copies only with `--yes`.
+`migrate-data.ts` copies data from the old brain folder. It never changes the source, hashes every file, and a second run finishes what is left. Code: `migrate()` and `MOVES` in `src/cli/migrate-data.ts`. Step 6 in `run()` in `src/setup.ts` plans the copy. It copies only with `--yes`.
 
 ```mermaid
 flowchart TD

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'project-coverage-'));
-const TOOL = path.resolve(import.meta.dirname, '..', 'tools', 'project-coverage.js');
+const TOOL = path.resolve(import.meta.dirname, '..', 'tools', 'project-coverage.ts');
 
 type CoverageItem = { id: string; status?: string; doc?: string; catalog: string };
 type Coverage = { items: CoverageItem[] };

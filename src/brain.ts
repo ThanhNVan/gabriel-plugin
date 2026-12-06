@@ -745,7 +745,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
           if (gp && !fs.existsSync(gp)) return `/gabriel:add-docs ${p} --code ${path.dirname(path.dirname(gp))} --relink`;
           if (!s.nDoc) return `node src/brain.js build-mk ${p}`;
           if (s.stale) return '/gabriel:update';
-          if (!getProject(p)?.fallback && !fs.existsSync(path.join(paths.privateDir(p), 'eval-cases.json'))) return `node eval/suggest-cases.js --project ${p}`;
+          if (!getProject(p)?.fallback && !fs.existsSync(path.join(paths.privateDir(p), 'eval-cases.json'))) return `node eval/suggest-cases.ts --project ${p}`;
           return null;
         };
         const { statusBlock } = statusMod;

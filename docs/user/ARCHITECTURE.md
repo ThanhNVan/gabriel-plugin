@@ -11,7 +11,7 @@ A graph is a set of nodes joined by links. gabriel calls each node a "neuron" in
 
 ## How a prompt is handled
 
-Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.js hook`. It finds the rules, doc sections and code names that match the prompt, and adds them to the context. Codex CLI, Gemini CLI and other tools run the same steps through their own adapter. See [HOSTS](HOSTS.md).
+Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook`. It finds the rules, doc sections and code names that match the prompt, and adds them to the context. Codex CLI, Gemini CLI and other tools run the same steps through their own adapter. See [HOSTS](HOSTS.md).
 
 The hook never blocks a prompt. Any error prints nothing.
 
@@ -25,7 +25,7 @@ gabriel does the first five steps of retrieval-augmented generation (RAG). The m
 
 ```mermaid
 flowchart LR
-  subgraph IDX["1. Index (offline: build-mk, src/map/build.js)"]
+  subgraph IDX["1. Index (offline: build-mk, src/map/build.ts)"]
     G["graphify-out/graph.json"] --> CN["code neurons + synapses"]
     D["docs/*.md"] --> DC["doc chunks + links"]
     CN --> KW["kw / df keyword tables"]
@@ -35,16 +35,16 @@ flowchart LR
     V --> DB
   end
 
-  Q["2. Question: UserPromptSubmit, brain.js hook()"] --> SK{"slash, under 4 words, or harness message?"}
+  Q["2. Question: UserPromptSubmit, brain.ts hook()"] --> SK{"slash, under 4 words, or harness message?"}
   SK -- yes --> X["no map / tip only"]
   SK -- no --> E
 
   subgraph ENC["3. Encode (two ways)"]
-    E["prompt"] --> W["words + synonyms + heading words (search.js expand)"]
-    E --> PV["prompt vector pv (embed.js getEmbedder)"]
+    E["prompt"] --> W["words + synonyms + heading words (search.ts expand)"]
+    E --> PV["prompt vector pv (embed.ts getEmbedder)"]
   end
 
-  subgraph RET["4. Retrieve (search.js)"]
+  subgraph RET["4. Retrieve (search.ts)"]
     R0["searchAll: route to best doc set"] --> S1["seedByWords + seedByMeaning + memorySeeds"]
     S1 --> GT{"gate: strong enough?"}
     GT -- no --> NM["no map"]

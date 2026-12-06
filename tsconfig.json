@@ -14,10 +14,8 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "skipLibCheck": true,
-    "allowJs": true,
-    "checkJs": false
+    "skipLibCheck": true
   },
   "include": ["src/**/*", "test/**/*", "eval/**/*", "tools/**/*", "*.ts"],
-  "exclude": ["node_modules", "work", "private", "private-data", "graphify-out"]
+  "exclude": ["node_modules", "work", "private", "private-data", "graphify-out", "src/brain.js", "src/setup.js", "src/cli/make-corpus.js"]
 }

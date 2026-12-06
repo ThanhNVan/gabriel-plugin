@@ -7,7 +7,7 @@ allowed-tools: Bash(node:*)
 Run this command. Show its output as it is. Do not change the words.
 
 ```
-node "<path-to>/gabriel-plugin/src/brain.js" context "$ARGUMENTS"
+node "<path-to>/gabriel-plugin/src/brain.ts" context "$ARGUMENTS"
 ```
 
 Then treat the map as a lead, not as proof:

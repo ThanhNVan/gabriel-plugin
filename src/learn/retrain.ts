@@ -1,6 +1,6 @@
 // Retrain one project's doc ranking. The new weights are kept only when they do not lower the strict score.
 //   node src/learn/retrain.ts [name] [--force]     (default: the default project; --force keeps the new weights even if strict falls)
-// 1. No eval-cases.json yet: write suggested cases (eval/suggest-cases.js) and stop. You review and save them, then run again.
+// 1. No eval-cases.json yet: write suggested cases (eval/suggest-cases.ts) and stop. You review and save them, then run again.
 // 2. Rebuild the project's map (brain.js build-mk), score the current weights (eval-map), train new weights into a temp file (train-rank --out),
 //    score those (eval-map --rank). Copy them to the project's rank file only when the new strict count is not lower (--force: always).
 //    Before a kept file replaces an existing rank file, the old one is saved as rank.prev.json next to it.
