@@ -2,7 +2,7 @@
 
 ## Trigger
 
-The user sends a prompt in a host with the gabriel hook. In Claude Code: `UserPromptSubmit` in `hooks/hooks.json` runs `node src/brain.ts hook`.
+The user sends a prompt in a host with the gabriel hook. In Claude Code: `UserPromptSubmit` in `hooks/hooks.json` runs `node src/brain.ts hook --no-map`. With `--no-map`, step 7 adds no map: the agent pulls it with `gabriel_search`. `/gabriel <question>` still adds it.
 
 ## Steps
 
@@ -18,6 +18,9 @@ The user sends a prompt in a host with the gabriel hook. In Claude Code: `UserPr
 10. `dedupe()` drops items already sent in this session. See [R07](../02-business-rules.md#r07-an-item-is-not-sent-twice-in-one-session).
 11. One hint line may be added, in this order (the drift warning on every 2nd prompt, the others once per session): the setup hint (`src/brain.ts` `setupHint()`), the warnings (`driftNote()`, `missNote()`; they ignore `tips: false`), then a tip (`src/cli/tips.ts` `tipFor()`). See [R28](../02-business-rules.md#r28-one-tip-per-session) and [R29](../02-business-rules.md#r29-setup-hint-until-setup-is-done).
 12. `writeOutput()` sends the text to the model (`additionalContext`) and a short view to the user (`systemMessage`, from `humanize()`). The pin line, when set, starts every user note ([R35](../02-business-rules.md#r35-session-pin)). Then `dedupe()`'s `save()` runs.
+
+The agent can also pull docs and code on demand with `gabriel_search` and `gabriel_read`.
+See [Pull tools](../../../user/HOSTS.md#pull-tools-mcp).
 
 ## Diagram
 

@@ -88,16 +88,16 @@ async function searchFull(home: string, text: string, opts: SearchFullOpts = {})
 
 // The project map (mk.ts): a spreading search over the project's docs + its code graph. Empty when there is no map or nothing fits.
 // scoreFn is for tests only: undefined = the local reranker (rerank.ts), null = no rerank.
-async function mapFor(home: string, text: string, pv: number[] | null, started: number, session: string, cwd = '', scoreFn?: unknown) {
+async function mapFor(home: string, text: string, pv: number[] | null, started: number, session: string, cwd = '', scoreFn?: unknown, opts: { pins?: string[] | undefined; ids?: boolean | undefined } = {}) {
   try {
     if (Date.now() - started > MK_BUDGET_MS) return '';
     const mk = mkMod;
-    let res = mk.searchAll(home, text, { pv, cwd, session, pins: pinMod.getPins(home, session), pool: true, deadline: started + MK_BUDGET_MS - 1500 });   // one of the projects in projects.json, or (as a fallback) the general docs
+    let res = mk.searchAll(home, text, { pv, cwd, session, pins: opts.pins ?? pinMod.getPins(home, session), pool: true, deadline: started + MK_BUDGET_MS - 1500 });   // one of the projects in projects.json, or (as a fallback) the general docs
     const rr = rerankMod;
     const left = () => MK_BUDGET_MS - 1500 - (Date.now() - started);
     const score = scoreFn === undefined ? (left() > 0 ? await withTimeout(rr.getReranker(), left()).catch(() => null) : null) : scoreFn;   // a slow cold load must not stall the hook
     res = await rr.rerankMap(res, text, score, left());   // the reranker keeps today's list on any problem
-    const out = mk.format(res);
+    const out = mk.format(res, { ids: opts.ids });
     if (session) mk.remember(home, session, res, Date.now(), { prompt: text, printed: res ? res.printed : [], project: res ? undefined : mk.cwdProject(cwd) || undefined });   // remembers the prompt and files shown with the pre-rerank seeds
     return out;
   } catch (e) { debug('mapFor', e); return ''; }
@@ -385,7 +385,8 @@ function noteHint(sid: string) {
 }
 
 // The items for one prompt: rules, the project map, similar earlier prompts. Logs the prompt and starts the background refreshes.
-async function gather(prompt: string, sid: string, cwd: string) {
+// withMap false (hook --no-map): no map block; the agent pulls docs and code with gabriel_search. A pinned session gets one line naming the sets to pass.
+async function gather(prompt: string, sid: string, cwd: string, { withMap = true, pinned = [] as string[] } = {}) {
   const started = Date.now();
   const { nodes, hist, pv } = await searchFull(homeDir(), prompt);
   try { history.append(homeDir(), prompt, cwd); } catch { /* history is optional */ }
@@ -393,8 +394,10 @@ async function gather(prompt: string, sid: string, cwd: string) {
   refreshMapInBackground(homeDir());
   const parts: string[] = [];
   if (nodes.length) parts.push(format(nodes));
-  const map = await mapFor(homeDir(), prompt, pv, started, sid, cwd);
+  const map = withMap ? await mapFor(homeDir(), prompt, pv, started, sid, cwd) : '';
   if (map) parts.push(map);
+  // a head plus one "- " item: dedupe() keeps only blocks with items (and shows the line once per session context)
+  if (!withMap && pinned.length) parts.push(`gabriel pin:\n- this session is pinned to ${pinned.join(', ')}. Pass project "${pinned.join(',')}" to gabriel_search.`);
   if (hist.length) parts.push(history.formatHistory(hist));
   return parts;
 }
@@ -510,7 +513,8 @@ async function hook(host: HostAdapter) {
     if (asked === null && isManual(homeDir(), sid)) return;   // manual mode: no map and no note until "/gabriel <question>"
     if (asked === '') { await hintOnly(); return; }
     if (asked === null && skipReason(prompt)) { await hintOnly(); return; }
-    const parts = await gather(asked ?? prompt, sid, cwd);
+    // --no-map: the map comes through MCP (gabriel_search); "/gabriel <question>" still shows it, since the user asked for it
+    const parts = await gather(asked ?? prompt, sid, cwd, { withMap: asked !== null || !process.argv.includes('--no-map'), pinned });
     if (!parts.length) { await hintOnly(); return; }
     const { text: additionalContext, skipped, save } = dedupe(homeDir(), capText(parts.join('\n'), host.maxChars), sid, transcriptPath);
     const hint = noteHint(sid);   // the setup hint first; then the warnings; then one tip per session
@@ -540,14 +544,38 @@ async function contextText(prompt: string, sid: string, host: HostAdapter, trans
   return text;
 }
 
-export { build, query, search, searchFull, embedNodes, tokens, capText, skipReason, askedQuestion, driftNote, missNote, noteMiss, isRepoCodeFile, mapFor };
+// For the pull tools (gabriel_search, `context --project`): the rules and the map for the agent's own query, with item ids.
+// No skip rule (the agent asked on purpose) and no history line (a query is not a user prompt).
+async function searchText(query: string, { project = '', session = '', cwd = '', dedupe: useDedupe = true }: { project?: string | undefined; session?: string | undefined; cwd?: string | undefined; dedupe?: boolean | undefined } = {}) {
+  if (!query.trim()) return 'gabriel: empty query.';
+  const started = Date.now();
+  const { nodes, pv } = await searchFull(homeDir(), query);
+  const parts: string[] = [];
+  if (nodes.length) parts.push(format(nodes));
+  const map = await mapFor(homeDir(), query, pv, started, session, cwd, undefined, { pins: project ? project.split(',').map((p) => p.trim()).filter(Boolean) : undefined, ids: true });   // "a,b": the sets of a pinned session
+  if (map) parts.push(map);
+  if (!parts.length) return `gabriel: nothing found for "${query}".`;
+  if (!useDedupe || !session) return parts.join('\n');
+  const { text, save } = dedupe(homeDir(), parts.join('\n'), session, '');
+  save();
+  return text.trim() ? text : 'gabriel: every item for this query is already in context.';
+}
+
+// For gabriel_read and `read <id>`: the item in full. A read counts as "used" for learning, like a file read.
+function readText(id: string, session = '') {
+  const r = mkMod.readItem(homeDir(), id);
+  if (r.file && session) try { mkMod.touched(homeDir(), session, r.file); } catch (e) { debug('readText touched', e); }   // no session: no learning ('*' would pick another session's map)
+  return r.text;
+}
+
+export { build, query, search, searchFull, embedNodes, tokens, capText, skipReason, askedQuestion, driftNote, missNote, noteMiss, isRepoCodeFile, mapFor, contextText, searchText, readText };
 
 // The value after a flag ("--host codex"), or undefined.
 function flagValue(name: string) { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; }
 
 // The prompt, --session and --cwd for `context`: the first word that is not a flag or a flag value.
 function contextArgs(argv: string[]) {
-  const out = { prompt: '', session: flagValue('--session') || '', cwd: flagValue('--cwd') || '' }, valued = new Set(['--host', '--session', '--cwd']);
+  const out = { prompt: '', session: flagValue('--session') || '', cwd: flagValue('--cwd') || '', project: flagValue('--project') || '' }, valued = new Set(['--host', '--session', '--cwd', '--project']);
   for (let i = 3; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (valued.has(a)) i++;
@@ -590,12 +618,17 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
   },
   // plain text for any tool: node brain.ts context "<prompt>" [--host <name>] [--session <id>]
   'context': {
-    args: '"<prompt>" [--host <name>] [--session <id>]',
+    args: '"<prompt>" [--host <name>] [--session <id>] [--project <name>]',
     run: async ({ host }) => {
-      const { prompt, session, cwd } = contextArgs(process.argv);
-      const text = await contextText(prompt, session, host, '', cwd);
+      const { prompt, session, cwd, project } = contextArgs(process.argv);
+      const text = project ? await searchText(prompt, { project, session, cwd }) : await contextText(prompt, session, host, '', cwd);
       if (text) process.stdout.write(text.endsWith('\n') ? text : text + '\n');
     },
+  },
+  // one map item in full: node brain.ts read <set>#<id> [--session <id>]
+  'read': {
+    args: '<set>#<id> [--session <id>]',
+    run: ({ arg }) => { console.log(readText(arg ?? '', flagValue('--session') || '')); },
   },
   'refresh': {
     args: '',

@@ -44,7 +44,7 @@ flowchart TD
 
 ## 2. One prompt
 
-Each prompt runs `brain.ts hook`. Short prompts and slash commands get no context. Other prompts get rule notes, a map block and similar earlier prompts, minus items already sent this session.
+Each prompt runs `brain.ts hook`. Short prompts and slash commands get no context. Other prompts get rule notes and similar earlier prompts, minus items already sent this session. Claude Code and Codex run the hook with `--no-map`: the agent gets the map through `gabriel_search`. Other hosts also get a map block.
 
 Code: `hook()`, `gather()`, `dedupe()` and `searchFull()` in `src/brain.ts`. `readInput` and `writeOutput` in `src/hosts/*.ts`. `searchAll()` and `search()` in `src/map/search.ts`, and `format()` in `src/map/format.ts`.
 

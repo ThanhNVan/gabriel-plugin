@@ -18,7 +18,7 @@ Run `node "<plugin folder>/src/setup.ts" --host <name>` to see the config for a 
 
 ## Claude Code
 
-Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`. The `UserPromptSubmit` hook adds the rules and the map. The `PostToolUse` hook learns from the files you open.
+Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`. The `UserPromptSubmit` hook (`hook --no-map`) adds the rules and handles pins. Claude gets docs and code through the MCP tools `gabriel_search` and `gabriel_read` (see [Pull tools](#pull-tools-mcp)). gabriel learns from the items Claude reads with `gabriel_read`. Type `/gabriel <question>` to see the map in the chat.
 
 To remove it, uninstall the plugin in Claude Code.
 
@@ -35,8 +35,8 @@ node "<plugin folder>/src/setup.ts" --host codex --apply
 
 What `--apply` writes. It adds two hook groups, and it keeps your other hooks and settings:
 
-- `UserPromptSubmit`: runs `brain.ts hook --host codex`. Timeout 60 seconds.
-- `PostToolUse`: runs `brain.ts touched --host codex`. Timeout 5 seconds. The matcher is `apply_patch|Read|Edit|Write`.
+- `UserPromptSubmit`: runs `brain.ts hook --no-map --host codex`. Timeout 60 seconds. It adds the rules; the map comes through MCP.
+- No `PostToolUse` hook: Codex learns through `gabriel_read`. An update removes an old `touched` hook.
 
 Before it writes, it saves a backup: `hooks.json.gabriel-backup-<time>`. A second `--apply` adds nothing. If the file is not valid JSON, gabriel changes nothing.
 
@@ -122,6 +122,19 @@ Limits:
 
 - There is no hook and no line for the user. Your tool must add the text itself.
 - Without `--session`, every prompt shows the rules again.
+
+## Pull tools (MCP)
+
+Claude Code starts the MCP server from the plugin's `.mcp.json`.
+For Codex or Gemini, run `node src/setup.ts --host codex` or `node src/setup.ts --host gemini`.
+Add the printed MCP lines to the named config file.
+
+Any tool can use the CLI fallback:
+
+```
+node src/brain.ts context "<query>" --project <set>
+node src/brain.ts read <set>#<id>
+```
 
 ## Shared data
 

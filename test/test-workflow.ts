@@ -184,8 +184,8 @@ try {
     assert.ok(fs.existsSync(file), 'hooks.json not written');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8')) as { hooks?: Partial<Record<string, { hooks: { command: string }[] }[]>> };
     const cmds = (ev: string) => ((cfg.hooks && cfg.hooks[ev]) || []).flatMap((g) => g.hooks.map((h) => h.command));
-    assert.ok(cmds('UserPromptSubmit').some((c) => /brain\.ts" hook --host codex/.test(c)), JSON.stringify(cfg));
-    assert.ok(cmds('PostToolUse').some((c) => /brain\.ts" touched --host codex/.test(c)), JSON.stringify(cfg));
+    assert.ok(cmds('UserPromptSubmit').some((c) => /brain\.ts" hook --no-map --host codex/.test(c)), JSON.stringify(cfg));
+    assert.deepStrictEqual(cmds('PostToolUse'), [], 'no touched hook: Codex learns through gabriel_read');
     const backups = fs.readdirSync(CODEX_HOME).filter((f) => f.includes('gabriel-backup'));
     assert.deepStrictEqual(backups, [], 'no backup expected when no file existed before');
     const rm = node(SETUP, ['--remove-host', 'codex', '--apply']);

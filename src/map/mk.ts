@@ -13,5 +13,6 @@ import { remember, touched, recordMistake, listMistakes, learnShow, learnReset, 
 import { cwdProject, specificity, search, searchAll, namedProjects, memorySeeds } from './search.ts';
 import { pairHandlers } from './search-code.ts';
 import { format } from './format.ts';
+import { readItem } from './read.ts';
 
-export { CODE_NAMES, NAMES, NN_GAP, rowScore, loadRankFile, codeRankFile, cwdProject, specificity, defaultProject, projectNames, dbFile, docsRoot, graphPathOf, build, stale, hasMap, search, searchAll, namedProjects,format, chunkDoc, listDocs, rankDocs, remember, touched, recordMistake, listMistakes, learnShow, learnReset, forgetMistakes, status, codeFiles, pairHandlers, codeText, richText, commentOf, codeLabels, resetCodeDesc, memorySeeds };
+export { CODE_NAMES, NAMES, NN_GAP, rowScore, loadRankFile, codeRankFile, cwdProject, specificity, defaultProject, projectNames, dbFile, docsRoot, graphPathOf, build, stale, hasMap, search, searchAll, namedProjects,format, chunkDoc, listDocs, rankDocs, remember, touched, recordMistake, listMistakes, learnShow, learnReset, forgetMistakes, status, codeFiles, pairHandlers, codeText, richText, commentOf, codeLabels, resetCodeDesc, memorySeeds, readItem };

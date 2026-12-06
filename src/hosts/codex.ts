@@ -38,8 +38,8 @@ const codex: HostAdapter = {
       const brain = path.join(root, path.relative(ROOT, PATHS.brain));
       const data = process.env.GABRIEL_DATA ? ` --data "${process.env.GABRIEL_DATA}"` : '';   // Codex does not see Claude Code's settings.json env
       return {
-        UserPromptSubmit: [{ hooks: [{ type: 'command', command: `node "${brain}" hook --host codex${data}`, timeout: 60 }] }],
-        PostToolUse: [{ matcher: 'apply_patch|Read|Edit|Write', hooks: [{ type: 'command', command: `node "${brain}" touched --host codex${data}`, timeout: 5 }] }],
+        // rules and pins only: the map comes through the MCP server (gabriel_search), and learning through gabriel_read
+        UserPromptSubmit: [{ hooks: [{ type: 'command', command: `node "${brain}" hook --no-map --host codex${data}`, timeout: 60 }] }],
       };
     },
   },

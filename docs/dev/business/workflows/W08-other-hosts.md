@@ -8,7 +8,7 @@ The user runs `node src/setup.ts --host <name>` to see what gabriel adds for a t
 
 1. **Pick the adapter.** `src/setup.ts` `hostSetup()` calls `src/hosts/index.ts` `get()`. An unknown name is an error.
 2. **Claude Code.** The adapter has no setup. Gabriel is a Claude Code plugin, so `hooks/hooks.json` does the work. Setup writes nothing.
-3. **Codex.** The hook file is `~/.codex/hooks.json` (`src/hosts/codex.ts`). It adds `UserPromptSubmit` (a `hook` call) and `PostToolUse` for `apply_patch`, `Read`, `Edit` and `Write`. Codex reads the file paths from the patch text. Output is cut at 9000 characters. Timeouts are in seconds.
+3. **Codex.** The hook file is `~/.codex/hooks.json` (`src/hosts/codex.ts`). It adds `UserPromptSubmit` (`hook --no-map`: rules and pins, no map). The map comes through the MCP server, and learning through `gabriel_read`. An update removes an old `touched` hook. Output is cut at 9000 characters. Timeouts are in seconds.
 4. **Gemini CLI.** The hook file is `~/.gemini/settings.json` (`src/hosts/gemini.ts`). It adds `BeforeAgent` (a `hook` call) and `AfterTool` for `write_file`, `replace` and `read_file`. Output is only the model text, with no user line. Timeouts are in milliseconds.
 5. **Copilot.** No hook file. Setup prints two lines to add to `~/.copilot/copilot-instructions.md`. They tell Copilot to run `brain.ts context "<question>" --host copilot` before it answers about a project (`src/hosts/copilot.ts`).
 6. **Generic.** No hook file. Any tool can call `node src/brain.ts context "<prompt>" --host generic` (`src/hosts/generic.ts`). The rules folder is `GABRIEL_RULES_HOME`, then `BRAIN_HOME`, then `~/.claude`.

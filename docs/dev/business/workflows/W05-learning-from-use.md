@@ -5,7 +5,7 @@
 Two events in order:
 
 1. A prompt gets a map block (see [W01](W01-one-prompt.md), step 7).
-2. The user, or the model, opens or edits a file after that, with `Read`, `Edit`, `Write`, `MultiEdit` or `NotebookEdit`. The `PostToolUse` hook runs `node src/brain.ts touched`.
+2. The user, or the model, opens or edits a file after that, with `Read`, `Edit`, `Write`, `MultiEdit` or `NotebookEdit`. In Gemini, the `AfterTool` hook runs `node src/brain.ts touched`. In Claude Code and Codex, `gabriel_read` calls `touched()` for the item it reads, in its own MCP session.
 
 ## Steps
 

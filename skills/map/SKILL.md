@@ -14,3 +14,13 @@ Read the map like this:
 - A fallback block holds public background docs. It is reading, not a rule of this repo. Say so when you use it.
 - The map is a lead, not proof. Its header date or commit can be old.
 - A session can be pinned to one or more doc sets. Then each note starts with `📌 pinned: <sets>` and the map searches only those sets. If the question clearly belongs to another set, tell the user to type `gabriel use auto`.
+
+## Ask gabriel yourself
+
+1. Ask the user about a vague prompt before you search.
+2. Call `gabriel_search` with your own exact query.
+3. Call `gabriel_read` on 1 to 3 items you need.
+4. Search by yourself only for what gabriel does not have.
+
+For a CLI fallback, run `node src/brain.ts context "<query>" --project <set>`.
+Then run `node src/brain.ts read <set>#<id>`.

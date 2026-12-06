@@ -33,7 +33,7 @@ const originalHash = hash(codexFile);
   const r = run(['--host', 'codex']);
   assert.strictEqual(r.status, 0, text(r));
   assert.match(r.stdout, /hook config gabriel adds/);
-  assert.match(r.stdout, /hook --host codex/);
+  assert.match(r.stdout, /hook --no-map --host codex/);
   assert.match(r.stdout, /not written yet/);
   assert.strictEqual(hash(codexFile), originalHash, 'dry run must not change the file');
   assert.strictEqual(backups(codexFile).length, 0);
@@ -48,10 +48,10 @@ const originalHash = hash(codexFile);
   assert.strictEqual(cfg.model, 'kept', 'other settings kept');
   assert.strictEqual(cfg.hooks?.UserPromptSubmit?.[0]?.hooks?.[0]?.command, 'echo other-tool', 'other hook kept, first');
   assert.strictEqual(cfg.hooks.UserPromptSubmit.length, 2);
-  assert.ok(cfg.hooks.PostToolUse, 'PostToolUse added');
+  assert.strictEqual(cfg.hooks.PostToolUse, undefined, 'no PostToolUse: learning comes through gabriel_read');
   const cmds = gabrielCommands(cfg);
-  assert.ok(cmds.some((c) => /brain\.ts" hook --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
-  assert.ok(cmds.some((c) => /brain\.ts" touched --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
+  assert.ok(cmds.some((c) => /brain\.ts" hook --no-map --host codex( --data "[^"]+")?$/.test(c)), cmds.join(' | '));
+  assert.ok(!cmds.some((c) => /" touched --host codex/.test(c)), 'no touched hook: ' + cmds.join(' | '));
   assert.strictEqual(cfg.hooks.UserPromptSubmit[1]?.hooks?.[0]?.timeout, 60, 'codex timeouts are seconds');
   const bk = backups(codexFile);
   assert.strictEqual(bk.length, 1, 'one backup');
@@ -98,6 +98,21 @@ const originalHash = hash(codexFile);
   console.log('gemini apply: other settings and hooks kept, ms timeouts, no duplicates');
 }
 
+// An update removes the old Codex touched hook (learning now comes through gabriel_read); other hooks in its group stay.
+{
+  write(codexFile, { hooks: {
+    UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node "some dir/src/brain.ts" hook --host codex', timeout: 60 }] }],
+    PostToolUse: [{ matcher: 'Read', hooks: [{ type: 'command', command: 'node "some dir/src/brain.ts" touched --host codex', timeout: 5 }] },
+      { matcher: 'Edit', hooks: [{ type: 'command', command: 'echo mine' }, { type: 'command', command: 'node "some dir/src/brain.ts" touched --host codex' }] }],
+  } });
+  const r = run(['--host', 'codex', '--apply']);
+  assert.strictEqual(r.status, 0, text(r));
+  const cfg = readCfg(codexFile);
+  assert.deepStrictEqual(cfg.hooks?.PostToolUse, [{ matcher: 'Edit', hooks: [{ type: 'command', command: 'echo mine' }] }], 'only the gabriel touched hooks go');
+  assert.match(gabrielCommands(cfg).join(' | '), /brain\.ts" hook --no-map --host codex/);
+  console.log('codex update: old touched hook removed, other hooks kept');
+}
+
 // An existing TypeScript hook is found.
 {
   write(codexFile, { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node "some dir/src/brain.ts" hook --host codex' }] }] } });
@@ -113,9 +128,9 @@ for (const old of ['brain.js', 'brain.ts']) {
   const r = run(['--host', 'codex', '--apply']);
   assert.strictEqual(r.status, 0, text(r));
   const cmds = gabrielCommands(readCfg(codexFile));
-  const hooks = cmds.filter((c) => /" hook --host codex/.test(c));
+  const hooks = cmds.filter((c) => /" hook (--no-map )?--host codex/.test(c));
   assert.strictEqual(hooks.length, 1, `${old}: one hook command: ${cmds.join(' | ')}`);
-  assert.match(hooks[0] ?? '', /brain\.ts" hook --host codex/, `${old}: the hook names brain.ts`);
+  assert.match(hooks[0] ?? '', /brain\.ts" hook --no-map --host codex/, `${old}: the hook names brain.ts`);
 }
 {
   write(codexFile, { hooks: { UserPromptSubmit: [{ hooks: [
@@ -156,6 +171,15 @@ for (const old of ['brain.js', 'brain.ts']) {
   assert.strictEqual(bad.status, 1);
   assert.match(bad.stderr, /unknown host: nope/);
   console.log('claude / generic / copilot / unknown host: messages only');
+}
+
+{
+  write(codexFile, {});
+  const codex = run(['--host', 'codex']);
+  assert.match(codex.stdout, /\[mcp_servers\.gabriel\][\s\S]*src[\\/]+mcp[\\/]+server\.ts/, 'codex: prints the MCP block');
+  const gemini = run(['--host', 'gemini']);
+  assert.match(gemini.stdout, /"mcpServers"[\s\S]*server\.ts/, 'gemini: prints the MCP block');
+  console.log('  ok: MCP lines');
 }
 
 console.log('ALL PASSED');

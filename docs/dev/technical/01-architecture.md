@@ -53,7 +53,7 @@ flowchart TD
   SK["skills/*/SKILL.md: slash commands"] --> S
 ```
 
-The hook is `node src/brain.ts hook`. The plugin runs it on each prompt (`hooks/hooks.json`). The `touched` mode runs after a file is read or edited, and learns from it.
+The hook is `node src/brain.ts hook`. The plugin runs it on each prompt with `--no-map` (`hooks/hooks.json`): rules and pins only. Claude and Codex get the map through the MCP server (`src/mcp/server.ts`), and `gabriel_read` learns from each item read. Gemini still runs `touched` after a file is read or edited.
 
 ## Data flow
 

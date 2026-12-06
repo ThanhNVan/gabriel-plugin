@@ -451,6 +451,12 @@ function update(argv: string[]) {
 // ---- hosts: node src/setup.ts --host <codex|gemini> [--apply]   |   node src/setup.ts --remove-host <name> --apply ----
 // Prints the hook config by default. Writes only with --apply: a backup first, then a JSON check, then the file. Other hooks are never removed.
 const HOST_USAGE = 'usage: node src/setup.ts --host <claude|codex|gemini|copilot> [--apply]\n       node src/setup.ts --remove-host <claude|codex|gemini|copilot> --apply';
+const SERVER = path.join(pathsModule.pluginRoot(), 'src', 'mcp', 'server.ts');
+const mcpLines = (host: string) => host === 'codex'
+  ? `\n  MCP (add to ~/.codex/config.toml):\n  [mcp_servers.gabriel]\n  command = "node"\n  args = [${JSON.stringify(SERVER)}]\n`
+  : host === 'gemini'
+    ? `\n  MCP (add to ~/.gemini/settings.json):\n  "mcpServers": { "gabriel": { "command": "node", "args": [${JSON.stringify(SERVER)}] } }\n`
+    : '';
 const GABRIEL_HOOK = /brain\.(js|ts)"?\s+(hook|touched)\b/;   // the command gabriel writes: node "<plugin>/src/brain.ts" hook|touched --host <name>
 const isGabriel = (cmd: unknown, name: string) => typeof cmd === 'string' && GABRIEL_HOOK.test(cmd) && cmd.includes(`--host ${name}`);
 const subcommand = (cmd: string) => (GABRIEL_HOOK.exec(cmd) || [])[2];
@@ -468,6 +474,22 @@ function addGabriel(hooks: Record<string, unknown>, want: Want, name: string) {
       if (!mine.length) { list.push(structuredClone(group)); out.added.push(`${event}: ${h.command}`); continue; }
       for (const x of mine) if (x.command !== h.command || x.timeout !== h.timeout) { x.command = h.command; x.timeout = h.timeout; out.updated.push(`${event}: ${h.command}`); }
     }
+  }
+  // a gabriel hook this version no longer writes (e.g. Codex "touched", now learned through gabriel_read) is removed
+  const wanted = new Set(Object.values(want).flat().map((g) => subcommand(g.hooks[0]?.command ?? '')));
+  for (const event of Object.keys(hooks)) {
+    const list = hooks[event];
+    if (!Array.isArray(list)) continue;
+    const emptied = new Set<HookGroup>();
+    for (const g of list as HookGroup[]) {
+      if (!Array.isArray(g.hooks)) continue;
+      const before = g.hooks.length;
+      g.hooks = g.hooks.filter((x) => !(isGabriel(x.command, name) && !wanted.has(subcommand(x.command as string))));
+      if (g.hooks.length < before) { out.updated.push(`${event}: removed old gabriel hook`); if (!g.hooks.length) emptied.add(g); }
+    }
+    if (!emptied.size) continue;
+    const kept = (list as HookGroup[]).filter((g) => !emptied.has(g));   // only groups this removal emptied are dropped
+    if (kept.length) hooks[event] = kept; else Reflect.deleteProperty(hooks, event);
   }
   return out;
 }
@@ -524,6 +546,7 @@ function hostSetup(argv: string[]) {
   const hooks = JSON.parse(JSON.stringify(cfg.hooks || {})) as Record<string, unknown>;   // work on a copy
   const changes = remove ? removeGabriel(hooks, name).removed : (() => { const r = addGabriel(hooks, want, name); return [...r.added, ...r.updated]; })();
   line(`${host.name}: ${file}`);
+  if (!remove && (host.name === 'codex' || host.name === 'gemini')) line(mcpLines(host.name));
   if (!apply) {
     if (remove) line(changes.length ? `would remove: ${changes.join('; ')}` : 'nothing to remove');
     else { line('hook config gabriel adds:'); console.log(JSON.stringify({ hooks: want }, null, 2).split('\n').map((l) => '  ' + l).join('\n')); line(changes.length ? `not written yet: ${String(changes.length)} change(s). Add --apply to write it (a backup is made first).` : 'already set up: no change'); }

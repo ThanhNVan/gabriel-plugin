@@ -32,7 +32,7 @@ try {
       'CODE_NAMES', 'NAMES', 'NN_GAP', 'build', 'chunkDoc', 'codeFiles', 'codeLabels', 'codeRankFile', 'codeText', 'commentOf',
       'cwdProject', 'dbFile', 'defaultProject', 'docsRoot', 'forgetMistakes', 'format', 'graphPathOf', 'hasMap', 'learnReset',
       'learnShow', 'listDocs', 'listMistakes', 'loadRankFile', 'memorySeeds', 'namedProjects', 'pairHandlers', 'projectNames',
-      'rankDocs', 'recordMistake', 'remember', 'resetCodeDesc', 'richText', 'rowScore', 'search', 'searchAll', 'specificity',
+      'rankDocs', 'readItem', 'recordMistake', 'remember', 'resetCodeDesc', 'richText', 'rowScore', 'search', 'searchAll', 'specificity',
       'stale', 'status', 'touched',
     ]);
   });
