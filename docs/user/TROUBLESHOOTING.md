@@ -94,9 +94,9 @@ Fix: open your Claude Code settings file and remove the old hook entry that runs
 
 **Codex CLI.** Cause: the `UserPromptSubmit` entry for gabriel is in `hooks.json` twice. Setup never adds a second entry, so this comes from a manual edit or a second copy of the file.
 
-Fix: search `~/.codex/hooks.json` (or `hooks.json` in `CODEX_HOME`) for `brain.ts`. Keep one `hook --host codex` and one `touched --host codex` entry. Or run `node "<plugin folder>/src/setup.ts" --remove-host codex --apply`, then `--host codex --apply`. See [HOSTS](HOSTS.md).
+Fix: search `~/.codex/hooks.json` (or `hooks.json` in `CODEX_HOME`) for `brain.ts`. Keep one `hook --no-map --host codex` entry. Or run `node "<plugin folder>/src/setup.ts" --remove-host codex --apply`, then `--host codex --apply`. See [HOSTS](HOSTS.md).
 
-**Gemini CLI.** Same cause and fix as Codex, in `~/.gemini/settings.json`, with `--host gemini`.
+**Gemini CLI.** Same cause and fix as Codex, in `~/.gemini/settings.json`, with `--host gemini`. Keep one `hook --host gemini` and one `touched --host gemini` entry.
 
 ## Plugin update removed packages
 

@@ -33,7 +33,7 @@ node "<plugin folder>/src/setup.ts" --host codex
 node "<plugin folder>/src/setup.ts" --host codex --apply
 ```
 
-What `--apply` writes. It adds two hook groups, and it keeps your other hooks and settings:
+What `--apply` writes. It adds one hook group, and it keeps your other hooks and settings:
 
 - `UserPromptSubmit`: runs `brain.ts hook --no-map --host codex`. Timeout 60 seconds. It adds the rules; the map comes through MCP.
 - No `PostToolUse` hook: Codex learns through `gabriel_read`. An update removes an old `touched` hook.
@@ -46,14 +46,12 @@ Remove:
 node "<plugin folder>/src/setup.ts" --remove-host codex --apply
 ```
 
-This removes only gabriel's two groups. It makes a backup first.
+This removes only gabriel's hooks, an old `touched` hook too. It makes a backup first.
 
 Limits:
 
 - Codex caps hook text at about 2,500 tokens. gabriel cuts its block at 9,000 characters.
-- After a patch, the paths come from the patch text (`*** Update File:` and `*** Add File:`). Shell commands have no file path, so gabriel learns nothing from them.
 - Rules in `AGENTS.md` are loaded every session. gabriel never repeats them.
-- The matcher names are a best guess for Codex. If a tool name does not match, check the matcher in `hooks.json`.
 - Codex hook formats come from the official Codex docs (checked 2026-11-13).
 
 ## Gemini CLI

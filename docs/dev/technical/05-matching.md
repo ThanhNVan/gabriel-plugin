@@ -4,7 +4,7 @@ The rules graph, the map build, the search, ranking, routing and learning, step 
 
 ## How a prompt is handled
 
-Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook`.
+Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook --no-map`: rules and pins only. The map search below runs when the agent calls `gabriel_search`, or for `/gabriel <question>`.
 
 ```mermaid
 flowchart TD

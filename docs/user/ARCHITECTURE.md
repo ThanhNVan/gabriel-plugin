@@ -11,7 +11,9 @@ A graph is a set of nodes joined by links. gabriel calls each node a "neuron" in
 
 ## How a prompt is handled
 
-Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook`. It finds the rules, doc sections and code names that match the prompt, and adds them to the context. Codex CLI, Gemini CLI and other tools run the same steps through their own adapter. See [HOSTS](HOSTS.md).
+Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook --no-map`. It adds the rules that match the prompt. The agent gets doc sections and code names through the MCP tools `gabriel_search` and `gabriel_read`. `/gabriel <question>` adds the map to the context.
+
+Codex CLI, Gemini CLI and other tools run the same steps through their own adapter. See [HOSTS](HOSTS.md).
 
 The hook never blocks a prompt. Any error prints nothing.
 
@@ -64,7 +66,7 @@ flowchart LR
   RR --> F
 
   O --> GEN["6. Generate: the model answers (not gabriel)"]
-  GEN -. "files opened or edited" .-> L["Learn: PostToolUse touchedHook"]
+  GEN -. "items read or files edited" .-> L["Learn: gabriel_read, or Gemini AfterTool touchedHook"]
   L -. "memory seeds" .-> S1
 ```
 

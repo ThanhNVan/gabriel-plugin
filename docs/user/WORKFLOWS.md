@@ -85,12 +85,12 @@ sequenceDiagram
 
 ## 3. Learning from use
 
-When a map is shown, gabriel saves the prompt's strongest seeds. A file read or edited soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/learn/mk-learn.ts`. `touchedHook()` and `noteMiss()` in `src/brain.ts`. `readTouched` in `src/hosts/*.ts`. The hook matchers are in `hooks/hooks.json`.
+When a map is shown (also by `gabriel_search`), gabriel saves the prompt's strongest seeds. An item read with `gabriel_read`, or in Gemini a file read or edited, soon after links those seeds to its main types. Links fade and never start a search. A touched file the map does not know goes to `seen/<session>.miss`. Code: `remember()`, `touched()`, `learnShow()` and `learnReset()` in `src/learn/mk-learn.ts`. `touchedHook()`, `readText()` and `noteMiss()` in `src/brain.ts`. `readTouched` in `src/hosts/gemini.ts`; the Gemini matcher is in `src/hosts/gemini.ts`.
 
 ```mermaid
 flowchart TD
-  A["A map was shown: remember() saves the top 10 seeds, the session and the project"] --> B["Agent reads or edits a file"]
-  B --> H["PostToolUse or AfterTool hook runs brain.ts touched"]
+  A["A map was shown: remember() saves the top 10 seeds, the session and the project"] --> B["Agent reads an item or a file"]
+  B --> H["gabriel_read, or the Gemini AfterTool hook, runs touched()"]
   H --> D1{"mk.db exists?"}
   D1 -- "no" --> N1["Nothing learned"]
   D1 -- "yes" --> R["host.readTouched gives the file path"]
