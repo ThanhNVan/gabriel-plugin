@@ -20,6 +20,8 @@ Run `node "<plugin folder>/src/setup.ts" --host <name>` to see the config for a 
 
 Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`. The `UserPromptSubmit` hook (`hook --no-map`) adds the rules and handles pins. In a doc set's folder, it also adds one line that tells Claude to call `gabriel_search` first. The MCP server sends the same advice as server instructions.
 
+The `PreToolUse` hook (`gate`) makes this a rule. When a prompt is about a project, the first file search (`Grep`, `Glob`, `Read`, `Agent`, or a shell search such as `git show`) is denied once. The reason tells Claude to call `gabriel_search` first. When the prompt is not about a project, the tool runs and Claude gets one warning. Reads in `~/.claude` and in the plugin are never stopped.
+
 Claude gets docs and code through the MCP tools `gabriel_search` and `gabriel_read` (see [Pull tools](#pull-tools-mcp)). gabriel learns from the items Claude reads with `gabriel_read`. Type `/gabriel <question>` to see the map in the chat.
 
 To remove it, uninstall the plugin in Claude Code.
@@ -35,9 +37,10 @@ node "<plugin folder>/src/setup.ts" --host codex
 node "<plugin folder>/src/setup.ts" --host codex --apply
 ```
 
-What `--apply` writes. It adds one hook group, and it keeps your other hooks and settings:
+What `--apply` writes. It adds two hook groups, and it keeps your other hooks and settings:
 
 - `UserPromptSubmit`: runs `brain.ts hook --no-map --host codex`. Timeout 60 seconds. It adds the rules; the map comes through MCP.
+- `PreToolUse`: runs `brain.ts gate --host codex` for `Bash` and `mcp__gabriel__.*`. Timeout 10 seconds. It is the same gate as in Claude Code: a shell search on a project question waits for `gabriel_search`. Codex asks you to trust a new hook before it runs it.
 - No `PostToolUse` hook: Codex learns through `gabriel_read`. An update removes an old `touched` hook.
 
 Before it writes, it saves a backup: `hooks.json.gabriel-backup-<time>`. A second `--apply` adds nothing. If the file is not valid JSON, gabriel changes nothing.
@@ -48,7 +51,7 @@ Remove:
 node "<plugin folder>/src/setup.ts" --remove-host codex --apply
 ```
 
-This removes only gabriel's hooks, an old `touched` hook too. It makes a backup first.
+This removes only gabriel's hooks (prompt, gate, and an old `touched` hook). It makes a backup first.
 
 Limits:
 

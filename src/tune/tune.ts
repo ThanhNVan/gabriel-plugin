@@ -9,6 +9,7 @@
 //   node src/tune/tune.ts ... --projects a,b       train and score only these doc sets (default: every set with eval cases)
 //   node src/tune/tune.ts ... --sda                add train pairs: a code definition's doc comment is the anchor
 //   node src/tune/tune.ts ... --llm-q              add train pairs: each question in code-questions.json is the anchor
+//   node src/tune/tune.ts ... --doc-q              add train pairs from doc question files
 // Your real data does not change until the scores say keep. The scores run on a copy of the data folder,
 // because a model change re-embeds every map and the real maps must stay as they are until the decision.
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ type Env = NodeJS.ProcessEnv;
 interface Count { n: number; t: number }
 type Counts = Record<string, Count>;
 interface Scores { held: Counts; full: Counts; quiet: Counts; code?: Counts }
-interface Opts { rollback: boolean; yes: boolean; venv: string | null; force: boolean; noKeep: boolean; real: boolean; templates: number | undefined; train: string[]; sda?: boolean; llmQ?: boolean; projects?: string[] }
+interface Opts { rollback: boolean; yes: boolean; venv: string | null; force: boolean; noKeep: boolean; real: boolean; templates: number | undefined; train: string[]; sda?: boolean; llmQ?: boolean; docQ?: boolean; projects?: string[] }
 
 const SRC = path.resolve(import.meta.dirname, '..');                  // src/
 const BRAIN = PATHS.brain;
@@ -273,6 +274,7 @@ function parseArgs(argv: string[]): Opts {
     else if (a === '--real') o.real = true;
     else if (a === '--sda') o.sda = true;
     else if (a === '--llm-q') o.llmQ = true;
+    else if (a === '--doc-q') o.docQ = true;
     else if (a === '--templates') {
       const n = Number(argv[i + 1]);
       if (argv[i + 1] === undefined || !Number.isInteger(n) || n < 0) throw new Error('--templates needs a whole number');
@@ -325,7 +327,7 @@ async function main(argv: string[]) {
   try {
     const T = stage(work, o.noKeep && typeof cur?.embedModel === 'string' ? cur.embedModel : null);
     stepStart(1, 'export pairs');
-    const pairs = exportPairs({ out: path.join(work, 'pairs'), real: o.real, ...(o.templates === undefined ? {} : { templates: o.templates }), sda: o.sda ?? false, llmQ: o.llmQ ?? false, projects });
+    const pairs = exportPairs({ out: path.join(work, 'pairs'), real: o.real, ...(o.templates === undefined ? {} : { templates: o.templates }), sda: o.sda ?? false, llmQ: o.llmQ ?? false, docQ: o.docQ ?? false, projects });
     console.log(`  ${pairs.train} train pairs, ${pairs.heldout} held-out pairs`);
     stepDone(1, 'export pairs');
 

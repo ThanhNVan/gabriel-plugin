@@ -40,6 +40,8 @@ const codex: HostAdapter = {
       return {
         // rules and pins only: the map comes through the MCP server (gabriel_search), and learning through gabriel_read
         UserPromptSubmit: [{ hooks: [{ type: 'command', command: `node "${brain}" hook --no-map --host codex${data}`, timeout: 60 }] }],
+        // the gate (src/cli/gate.ts): Codex reads files with shell commands; its MCP tools are named mcp__gabriel__<tool>
+        PreToolUse: [{ matcher: 'Bash|mcp__gabriel__.*', hooks: [{ type: 'command', command: `node "${brain}" gate --host codex${data}`, timeout: 10 }] }],
       };
     },
   },

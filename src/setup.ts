@@ -457,7 +457,7 @@ const mcpLines = (host: string) => host === 'codex'
   : host === 'gemini'
     ? `\n  MCP (add to ~/.gemini/settings.json):\n  "mcpServers": { "gabriel": { "command": "node", "args": [${JSON.stringify(SERVER)}] } }\n`
     : '';
-const GABRIEL_HOOK = /brain\.(js|ts)"?\s+(hook|touched)\b/;   // the command gabriel writes: node "<plugin>/src/brain.ts" hook|touched --host <name>
+const GABRIEL_HOOK = /brain\.(js|ts)"?\s+(hook|touched|gate)\b/;   // the command gabriel writes: node "<plugin>/src/brain.ts" hook|touched|gate --host <name>
 const isGabriel = (cmd: unknown, name: string) => typeof cmd === 'string' && GABRIEL_HOOK.test(cmd) && cmd.includes(`--host ${name}`);
 const subcommand = (cmd: string) => (GABRIEL_HOOK.exec(cmd) || [])[2];
 

@@ -10,6 +10,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_gabriel_gabriel__.*|Grep|Glob|Read|Agent|Task|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/brain.ts\" gate",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

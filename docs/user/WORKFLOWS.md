@@ -200,7 +200,7 @@ flowchart TD
   T --> D2{"--yes given or you typed y?"}
   D2 -- "no" --> X2["Cancelled, nothing changed"]
   D2 -- "yes" --> ST["Stage a copy in data/tune/work: copy written files, link models and docs"]
-  ST --> P1["Step 1: export-pairs: one pair per question, split 20 percent by file, code-name pairs added to training"]
+  ST --> P1["Step 1: export-pairs: one pair per question, split 20 percent by file, code-name pairs added to training, doc-question pairs with --doc-q"]
   P1 --> P2["Step 2: train.py: 2 epochs, batch 32, learning rate 2e-5, device auto: xpu, cuda, then cpu"]
   P2 --> P3["Step 3: export-onnx.ts runs export_onnx.py: ONNX, then 8-bit quantized"]
   P3 --> P4["Step 4: rebuild maps in the copy, score base and tuned"]

@@ -260,6 +260,39 @@ const readJson = (f: string): unknown => JSON.parse(fs.readFileSync(f, 'utf8'));
     assert.ok(!readJsonl(path.join(base, 'out-llmq-off', 'pairs.train.jsonl')).some((p) => p.kind === 'llm-q'), 'no llm-q rows when off');
     console.log('  ok: --llm-q: one question kept as llm-q train pair, eval question dropped, off gives 0');
 
+    // 9: --doc-q: doc questions use live train sections only.
+    const { embedText } = await import('../src/core/embed.ts');
+    const docDb = new DatabaseSync(mk.dbFile(), { readOnly: true });
+    const docs = docDb.prepare("SELECT key, file, section, text FROM nodes WHERE kind = 'doc' AND project = 'demo'").all() as { key: string; file: string; section: string; text: string }[];
+    docDb.close();
+    const docSplit = readJson(path.join(outA, 'split.json')) as Split;
+    const live = docs.find((r) => /^f\d+\.md$/.test(r.file) && !docSplit.heldout_files.includes(r.file));
+    const heldDoc = docs.find((r) => docSplit.heldout_files.includes(r.file));
+    assert.ok(live && heldDoc, 'fixture has train and held-out doc rows');
+    const privateDir = path.join(DATA, 'private', 'demo');
+    fs.writeFileSync(path.join(privateDir, 'doc-questions.json'), JSON.stringify({
+      [live.key]: ['a live doc question', cases[0]?.q.toUpperCase(), 'a live doc question', '', 3],
+      [heldDoc.key]: ['a held doc question'],
+      stale: ['a stale doc question'],
+    }));
+    fs.writeFileSync(path.join(privateDir, 'section-questions-x.json'), JSON.stringify([
+      { dqKey: live.key, q: 'a section question' },
+      { dqKey: live.key, q: 'a live doc question' },
+    ]));
+    const dqOut = path.join(base, 'out-docq');
+    const dq = exportPairs({ out: dqOut, seed: 42, min: 10, docQ: true, code: false });
+    const dqRows = readJsonl(path.join(dqOut, 'pairs.train.jsonl')).filter((p) => p.kind === 'doc-q');
+    assert.strictEqual(dq.docQPairs, 2);
+    assert.strictEqual(dq.docQSkipped, 3);
+    assert.deepStrictEqual(dqRows.map((p) => p.anchor), ['a live doc question', 'a section question']);
+    assert.ok(dqRows.every((p) => p.positive === embedText(live) && p.file === live.file));
+    assert.ok(!readJsonl(path.join(dqOut, 'pairs.heldout.jsonl')).some((p) => p.kind === 'doc-q'));
+    const dqOff = exportPairs({ out: path.join(base, 'out-docq-off'), seed: 42, min: 10 });
+    assert.strictEqual(dqOff.docQPairs, 0);
+    assert.ok(!readJsonl(path.join(base, 'out-docq-off', 'pairs.train.jsonl')).some((p) => p.kind === 'doc-q'));
+    assert.deepStrictEqual(parseArgs(['--doc-q']), { docQ: true });
+    console.log('  ok: --doc-q: live questions kept, stale, eval and held-out questions skipped');
+
     console.log('ALL PASSED');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });

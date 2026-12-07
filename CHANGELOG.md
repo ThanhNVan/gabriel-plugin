@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Code rerank: the live map now scores all 50 code pool items (`LIVE_POOL` 20 -> 50 in `src/learn/rerank.ts`). At 20, most class names found by meaning sat past the cut. Held-out strict 77/150 -> 83/150, right doc or code 91 -> 97; tuning sets unchanged; about +0.8 s median per prompt. Test: `test/test-code-rank.ts`.
+- Tune: `--doc-q` (on `tune.ts` and `export-pairs.ts`) adds doc-question pairs to training, from `doc-questions.json` and `section-questions-*.json`. Stale keys, eval questions and held-out doc files are skipped. See [TUNING](docs/user/TUNING.md). Test: `test/test-tune-pairs.ts`.
+
 - Claude Code and Codex get the map through MCP, not the prompt hook. The hook runs `hook --no-map`: rules and pins only. `/gabriel <question>` still shows the map. A pinned session tells the agent which sets to pass to `gabriel_search`. The `PostToolUse` `touched` hook is gone for both: `gabriel_read` learns. Run `node src/setup.ts --host codex --apply` again: it removes the old Codex `touched` hook.
 - Pull tools: `gabriel_search` and `gabriel_read` use the MCP server `src/mcp/server.ts`. The CLI supports `context --project` and `read <id>`.
 - TypeScript: all code in `src/`, `test/`, `eval/`, `tools/` and `eslint.config.ts` is strict TypeScript with no `any`. Node runs the `.ts` files directly (no build step); `npm run typecheck` checks the types and `npm run lint` uses typed rules. The Node floor is now 24 (was 22.5). Run commands name the `.ts` file, for example `node src/brain.ts mk-status all`. The old `.js` entry files are gone: run `node src/setup.ts --host codex --apply` (or `gemini`) again so the host hook names `brain.ts`.

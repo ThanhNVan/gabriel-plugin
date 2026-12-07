@@ -23,7 +23,7 @@ import { isObj, errMessage } from '../types/json.ts';
 interface TuneCase { id?: string; q: string; doc?: string; sec?: string; none?: boolean; code?: string; file?: string; project?: string; target?: { label: string; file: string } }
 const readCases = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8')) as TuneCase[];
 interface CodeRow { label: string; file: string }
-interface PairOpts { projects?: string[]; out?: string; seed?: number; min?: number; code?: boolean; real?: boolean; templates?: number; sda?: boolean; llmQ?: boolean }
+interface PairOpts { projects?: string[]; out?: string; seed?: number; min?: number; code?: boolean; real?: boolean; templates?: number; sda?: boolean; llmQ?: boolean; docQ?: boolean }
 
 const HELD_SHARE = 0.2;
 const CODE_CASE_FILES = ['eval-cases-exact.json', 'eval-cases-chain.json', 'eval-cases-scenario.json', 'eval-cases-written.json'];   // scored as the code total in tune.ts
@@ -80,6 +80,7 @@ function exportPairs(opts: PairOpts = {}) {
   const db = new DatabaseSync(file, { readOnly: true });
   const matched: { project: string; c: TuneCase; row: { file: string; section: string; text: string } }[] = [];   // { project, c, row }: a case with the first doc section it matches
   const codeByProject = new Map<string, { rows: CodeRow[]; skip: Set<string> }>();   // project -> { rows, skip }: class names (first row per label, lowest deg)
+  const docsByProject = new Map<string, Map<string, { file: string; section: string; text: string }>>();
   let unmatched = 0;
   const realRows: { anchor: string; positive: string; project: string; id: string | undefined }[] = [];   // real questions (--real): { anchor, positive, project, id }
   const rcache = new Map<string, string[] | false>();   // file lines for richText (one cache for the whole export)
@@ -89,7 +90,8 @@ function exportPairs(opts: PairOpts = {}) {
       if (!getProject(name)) throw new Error('unknown project: ' + name);
       const cases = readCases(casesFile(name)).filter((c) => c.doc && !c.none);
       // same matching as eval/eval-map.ts judge(): case-insensitive regexes on the doc file and the section
-      const docs = db.prepare("SELECT id, file, section, text FROM nodes WHERE kind = 'doc' AND project = ? ORDER BY id").all(name).map((r) => ({ file: txt(r, 'file'), section: txt(r, 'section'), text: txt(r, 'text') }));
+      const docs = db.prepare("SELECT id, key, file, section, text FROM nodes WHERE kind = 'doc' AND project = ? ORDER BY id").all(name).map((r) => ({ key: txt(r, 'key'), file: txt(r, 'file'), section: txt(r, 'section'), text: txt(r, 'text') }));
+      docsByProject.set(name, new Map(docs.map((r) => [r.key, r])));
       for (const c of cases) {
         const docRe = new RegExp(c.doc ?? '', 'i'), secRe = c.sec ? new RegExp(c.sec, 'i') : null;
         const row = docs.find((r) => docRe.test(r.file) && (!secRe || secRe.test(r.section || '')));
@@ -173,6 +175,39 @@ function exportPairs(opts: PairOpts = {}) {
     }
   }
   train.push(...llmPairs);
+  // --doc-q pairs: doc questions go to training only.
+  const docQPairs: Record<string, unknown>[] = [];
+  let docQSkipped = 0;
+  if (opts.docQ) {
+    const skip = caseQuestionSkip(new Set([...names, ...codeNames]));
+    const seen = new Set<string>();
+    for (const name of names) {
+      const dir = paths.privateDir(name), docs = docsByProject.get(name);
+      const add = (key: string, q: unknown) => {
+        if (typeof q !== 'string' || !q.trim()) return;
+        const row = docs?.get(key);
+        if (!row || skip.has(q.toLowerCase()) || heldFiles.has(row.file)) { docQSkipped++; return; }
+        const id = JSON.stringify([name, key, q]);
+        if (seen.has(id)) return;
+        seen.add(id);
+        docQPairs.push({ anchor: q, positive: embedText(row), project: name, file: row.file, kind: 'doc-q' });
+      };
+      const fp = path.join(dir, 'doc-questions.json');
+      if (fs.existsSync(fp)) {
+        const parsed: unknown = JSON.parse(fs.readFileSync(fp, 'utf8'));
+        for (const [key, qs] of Object.entries(isObj(parsed) ? parsed : {})) {
+          if (Array.isArray(qs)) for (const q of qs) add(key, q);
+        }
+      }
+      for (const f of fs.readdirSync(dir).filter((f) => /^section-questions-.*\.json$/.test(f)).sort()) {
+        const parsed: unknown = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        if (Array.isArray(parsed)) for (const item of parsed) {
+          if (isObj(item) && typeof item.dqKey === 'string') add(item.dqKey, item.q);
+        }
+      }
+    }
+  }
+  train.push(...docQPairs);
   // --sda pairs: train only (the held-out side stays eval questions)
   const sdaPairs: Record<string, unknown>[] = [];
   if (opts.sda) {
@@ -199,11 +234,11 @@ function exportPairs(opts: PairOpts = {}) {
   const templatePairs = Object.values(codeCounts).reduce((s, n) => s + n, 0);
   return {
     out, seed, train: train.length, heldout: heldout.length, unmatched, trainFiles: split.train_files.length, heldoutFiles: split.heldout_files.length, codeCounts,
-    docPairs: matched.length, templatePairs, realPairs: realRows.length, realSkipped, realDropped, sdaPairs: sdaPairs.length, llmPairs: llmPairs.length,
+    docPairs: matched.length, templatePairs, realPairs: realRows.length, realSkipped, realDropped, sdaPairs: sdaPairs.length, llmPairs: llmPairs.length, docQPairs: docQPairs.length, docQSkipped,
   };
 }
 
-const USAGE = `usage: node src/tune/export-pairs.ts [--projects a,b] [--out <dir>] [--seed 42] [--min 50] [--no-code] [--real] [--templates <n>] [--sda] [--llm-q]
+const USAGE = `usage: node src/tune/export-pairs.ts [--projects a,b] [--out <dir>] [--seed 42] [--min 50] [--no-code] [--real] [--templates <n>] [--sda] [--llm-q] [--doc-q]
   --projects a,b   projects to export (default: every project with eval cases)
   --out <dir>      output folder (default <data>/tune)
   --seed <n>       seed for the file split and the code templates (default 42)
@@ -213,6 +248,7 @@ const USAGE = `usage: node src/tune/export-pairs.ts [--projects a,b] [--out <dir
   --templates <n>  keep at most n code-name pairs per project (seeded sample; default all)
   --sda            add train pairs: a code definition's doc comment is the anchor
   --llm-q          add train pairs: each question in <privateDir>/code-questions.json is the anchor
+  --doc-q          add train pairs from doc question files
   --help           show this text`;
 
 function parseArgs(argv: string[]): PairOpts {
@@ -229,6 +265,7 @@ function parseArgs(argv: string[]): PairOpts {
     else if (a === '--templates') o.templates = intArg(a, next());
     else if (a === '--sda') o.sda = true;
     else if (a === '--llm-q') o.llmQ = true;
+    else if (a === '--doc-q') o.docQ = true;
     else throw new Error('unknown argument: ' + a);
   }
   return o;
@@ -246,6 +283,7 @@ if (import.meta.main) {
     console.log(`pair counts: doc ${r.docPairs}, template ${r.templatePairs}, real ${r.realPairs}, real skipped ${r.realSkipped} (real dropped as eval questions: ${r.realDropped})`);
     console.log(`sda pairs: ${r.sdaPairs}`);
     console.log(`llm-q pairs: ${r.llmPairs}`);
+    console.log(`doc-q pairs: ${r.docQPairs}`);
     if (r.unmatched) console.log(`cases with no matching doc section (skipped): ${r.unmatched}`);
     console.log(`written to ${r.out}`);
   } catch (e) {

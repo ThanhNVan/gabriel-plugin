@@ -13,6 +13,7 @@ Graph communities: [Brain Context Engine], [Prompt History Hook], [Tips Module].
 | File | Job | Main exports | Called by |
 |------|-----|--------------|-----------|
 | `src/brain.ts` | The entry: the prompt hook, the post-tool hook, the `context` text, and the build and status modes. Handles pin commands (`pinNote`). Gathers rules, map and history, then dedupes and writes output. `refreshMapInBackground()` starts one stale map build at a time (lock `mk.lock`) and the hourly `drift` mode. Modes `drift` and `docs-checked <name>` write `drift.json` and `docs-checked.json` ([R37](../business/02-business-rules.md#r37-drift-warning)). `mk-status all` prints each set's graph path and `GRAPH MISSING`. | `build`, `query`, `search`, `searchFull`, `embedNodes`, `tokens`, `capText`, `skipReason`, `driftNote`, `missNote`, `noteMiss`, `isRepoCodeFile`, `askedQuestion`, `mapFor`, `MODES`, `buildNote` | `hooks/hooks.json`; the hook commands written by `hosts/codex.ts` and `hosts/gemini.ts`; `setup.ts` build steps; `skills/status`; `eval/eval-rules.ts` |
+| `src/cli/gate.ts` | The `PreToolUse` gate. The prompt hook writes `seen/<session>.ask` with the doc set the prompt routes to (`gather()`). The first file search of that prompt is denied once when a project set matched, or gets one warning when none did. A gabriel tool call opens it. Errors pass (fail open). | `markAsk`, `gate` | `brain.ts` (`gate` mode, `gather()`) |
 | `src/cli/pin.ts` | Reads `gabriel use ...` and keeps the session's pin list in `seen/<session>.pin`. Rules: [R35](../business/02-business-rules.md#r35-session-pin). | `parsePin`, `getPins`, `setPins`, `touchPin`, `nearName`, `MAX_PINS`, `getMode`, `setMode` | `brain.ts` |
 | `src/cli/tips.ts` | Picks one tip per session for the hook note. Off with `"tips": false` in `projects.json`. | `TIPS`, `tipFor` | `brain.ts` |
 | `src/core/debuglog.ts` | Writes one line per caught error to `debug.log` in the data folder. Only with `GABRIEL_DEBUG=1`. Never throws. | `debug` | `brain.ts`, `mk.ts` |
@@ -91,7 +92,7 @@ Graph communities: [Retrain Script], [Ranking Training], [ONNX Export], [ONNX Ex
 | `src/learn/retrain.ts` | Retrains one project's doc ranking. `keepNew()` applies the keep rule ([R26](../business/02-business-rules.md#r26-retrain-keeps-new-weights-only-when-the-strict-score-does-not-fall)). Runs `eval/eval-map.ts` and `train-rank.ts` as child processes. | `keepNew`, `reason` | `skills/retrain` |
 | `src/learn/train-rank.ts` | Trains linear weights or networks for doc and code ranking from eval questions and optional mistakes. | `foldRows`, `train` and other training helpers | `retrain.ts`; run by hand |
 | `src/tune/tune.ts` | Runs the optional meaning-model tune in five steps. Scores a copy of the data. Keeps the model only when `decide` says so, or with `--force`. | `decide`, `parseArgs`, `keepModel`, `caseFilesOf`, `pickVenv` | `skills/tune-embeddings` |
-| `src/tune/export-pairs.ts` | Writes training pairs (question and matching section), split by doc file, plus code-name pairs for training only. | `exportPairs`, `mulberry32`, `seededShuffle`, `CODE_CASE_FILES`, `CASE_FILES`, `parseArgs`, `caseQuestionSkip` | `tune/tune.ts` |
+| `src/tune/export-pairs.ts` | Writes training pairs (question and matching section), split by doc file, plus code-name pairs and, with `--doc-q`, doc-question pairs for training only. | `exportPairs`, `mulberry32`, `seededShuffle`, `CODE_CASE_FILES`, `CASE_FILES`, `parseArgs`, `caseQuestionSkip` | `tune/tune.ts` |
 | `src/tune/code-pairs.ts` | Makes template questions from class names, paired with `codeText()` from `mk.ts`. | `codePairs` | `tune/export-pairs.ts` |
 | `src/tune/export-onnx.ts` | Runs `export_onnx.py` with the tune venv Python. | `exportOnnx` | `tune/tune.ts` (as a child process) |
 | `src/tune/train.py` | Fine-tunes the sentence model on the pairs. Python. | script | `tune/tune.ts` |
@@ -134,7 +135,7 @@ Graph communities: [Public Check Script].
 
 | File | Job |
 |------|-----|
-| `hooks/hooks.json` | The `UserPromptSubmit` hook for Claude Code (`brain.ts hook --no-map`, 60 s): rules and pins only. The map and learning come through the MCP server (`.mcp.json`). |
+| `hooks/hooks.json` | The `UserPromptSubmit` hook for Claude Code (`brain.ts hook --no-map`, 60 s): rules and pins only. The map and learning come through the MCP server (`.mcp.json`). The `PreToolUse` hook (`brain.ts gate`, 10 s) checks file searches and gabriel calls (`src/cli/gate.ts`). |
 | `.claude-plugin/plugin.json` | Plugin name and version. The version must match `package.json`. |
 | `.mcp.json` | Starts the gabriel MCP server for Claude Code. |
 | `.claude-plugin/marketplace.json` | Marketplace entry. Has no version field. |

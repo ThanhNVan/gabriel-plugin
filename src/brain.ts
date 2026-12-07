@@ -23,6 +23,7 @@ import { debug } from './core/debuglog.ts';
 import * as hosts from './hosts/index.ts';
 import * as mkMod from './map/mk.ts';
 import * as pinMod from './cli/pin.ts';
+import * as gateMod from './cli/gate.ts';
 import * as rerankMod from './learn/rerank.ts';
 import * as extractMod from './map/extract.ts';
 import * as tipsMod from './cli/tips.ts';
@@ -398,6 +399,12 @@ async function gather(prompt: string, sid: string, cwd: string, { withMap = true
   if (map) parts.push(map);
   // a head plus one "- " item: dedupe() keeps only blocks with items (and shows the line once per session context)
   if (!withMap && pinned.length) parts.push(`gabriel pin:\n- this session is pinned to ${pinned.join(', ')}. Pass project "${pinned.join(',')}" to gabriel_search.`);
+  if (!withMap) {   // open the PreToolUse gate: the doc set this prompt is about, routed with the meaning vector (no rerank, no map text)
+    let related = '';
+    try { related = mkMod.searchAll(homeDir(), prompt, { pv, cwd, session: sid, pins: pinned, deadline: started + MK_BUDGET_MS - 1500 })?.project ?? ''; } catch (e) { debug('gate route', e); }
+    if (related && getProject(related)?.fallback) related = '';   // the general tech docs are internet background, not a project: warn only
+    gateMod.markAsk(sid, prompt, cwd, related);
+  }
   const here = !withMap && !pinned.length ? mkMod.cwdProject(cwd) : null;   // no map and no pin: point the agent at the folder's doc set
   if (here) parts.push(`gabriel:\n- this folder belongs to ${here}. Call gabriel_search (project "${here}") before you search files.`);
   if (hist.length) parts.push(history.formatHistory(hist));
@@ -500,6 +507,8 @@ async function hook(host: HostAdapter) {
   try {
     const { prompt, sessionId: sid, cwd, transcriptPath } = host.readInput(fs.readFileSync(0, 'utf8'));
     if (history.isAutomated(prompt)) return;   // a harness or subagent message, not the user's prompt: no map, no note, no history
+    // --no-map: close the PreToolUse gate (src/cli/gate.ts); gather() opens it again for an ordinary prompt
+    if (process.argv.includes('--no-map')) gateMod.markAsk(sid, '', cwd);
     const pinned = livePins(homeDir(), sid);
     if (pinned.length) pinMod.touchPin(homeDir(), sid);   // a pin used now lasts another 7 days
     const withPin = (note: string) => pinned.length ? pinLine(pinned) + (note ? '\n' + note : '') : note;
@@ -842,6 +851,15 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
     args: '[--host <name>]',
     run: ({ host }) => {
       touchedHook(host);
+    },
+  },
+  // PreToolUse hook (Claude Code): the first file search of a project question waits for gabriel_search (src/cli/gate.ts)
+  'gate': {
+    args: '',
+    run: () => {
+      let out: Record<string, unknown> | null = null;
+      try { out = gateMod.gate(fs.readFileSync(0, 'utf8')); } catch (e) { debug('gate', e); }   // fail open
+      if (out) process.stdout.write(JSON.stringify(out));
     },
   },
   // after /gabriel:refresh-docs: record the repo HEAD that the docs now match, in <data>/docs-checked.json

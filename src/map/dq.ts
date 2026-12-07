@@ -185,4 +185,4 @@ function load(home: string | undefined, project: string, kind: string = 'doc'): 
 }
 
 export type { VecIndex };
-export { DQ_LEARN_MAX, DQ_LEARN_SIM, learnDq, undoLearnedDq, embedAll, load, writeVecIndex, readVecIndex };
+export { DQ_LEARN_MAX, DQ_LEARN_SIM, learnDq, undoLearnedDq, embedAll, load, writeVecIndex, readVecIndex, cosine };

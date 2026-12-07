@@ -11,6 +11,7 @@ The only downloads are the Python packages and the base model, which the trainin
 
 1. Makes training pairs. Each eval question is paired with the doc section that answers it.
    Code pairs are added to training too: template questions built from each class name, paired with the name's words and its folders (`src/tune/code-pairs.ts`). A template equal to any eval question is dropped. `node src/tune/export-pairs.ts --no-code` leaves code pairs out.
+   `--doc-q` (on `tune.ts` and `export-pairs.ts`) adds doc-question pairs to training. Each question in `doc-questions.json` and in each `section-questions-*.json` file of the set is paired with its doc chunk. A question is dropped when its chunk key is stale, when it equals an eval question, or when its doc file is held out.
 2. Trains the model on those pairs. `train.py --device auto` (the default) picks an Intel GPU (`xpu`), then `cuda`, then the CPU.
 3. Exports the trained model to ONNX with torch.onnx, then makes it smaller (8-bit) with onnxruntime quantization.
 4. Scores the old model and the new one on a copy of your data.
@@ -111,7 +112,8 @@ Maps and models are linked, not copied, where the volume allows it. Files that g
 
 - Keep: the model is copied to `<data>/models/local/gabriel-tuned`. `projects.json` gets `"embedModel": "local/gabriel-tuned"`. The other keys do not change.
   The next prompt rebuilds each map once, in the background. The question index is rebuilt now.
-- Roll back after a bad score: the real model folder is removed (it is normally not there). `projects.json` is not changed.
+- Roll back after a bad score: the real model folder is removed. `projects.json` is not changed.
+  Warning: back up `<data>/models/local/gabriel-tuned` before you tune again. After `--rollback`, the folder of the model you kept before is still there, and a roll-back removes it.
 - `--rollback`: removes `embedModel` from `projects.json`. Use it to go back to the default model.
   The next prompt rebuilds each map once with the default model.
 

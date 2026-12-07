@@ -28,7 +28,7 @@ write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({
   ], links: [{ source: 'h', target: 'r', relation: 'calls', confidence_score: 1 }], built_at_commit: 'abc12345def',
 }));
 const mk = await import('../src/map/mk.ts');
-const { rerankCode, rerankPool, richText } = await import('../src/learn/rerank.ts');
+const { rerankCode, rerankPool, richText, LIVE_POOL } = await import('../src/learn/rerank.ts');
 
 async function main(): Promise<void> {
   await mk.build(home, { root, noEmbed: true });
@@ -36,11 +36,11 @@ async function main(): Promise<void> {
   assert.equal(mk.CODE_NAMES.length, 12);
   assert(mk.CODE_NAMES.every((name) => typeof name === 'string'));
   const q = 'how does the order handler save an order';
-  const pool: PoolItem[] = Array.from({ length: 25 }, (_, i) => ({ label: `Item${String(i)}`, file: `src/Item${String(i)}.js`, a: 0, source: 'ranked', id: i, g: Array<number>(12).fill(0) }));
+  const pool: PoolItem[] = Array.from({ length: LIVE_POOL + 5 }, (_, i) => ({ label: `Item${String(i)}`, file: `src/Item${String(i)}.js`, a: 0, source: 'ranked', id: i, g: Array<number>(12).fill(0) }));
   let scored: string[] = [];
   await rerankPool({ pool, project: 'alpha' }, q, (_q: string, texts: string[]) => { scored = texts; return Promise.resolve(texts.map(() => 1)); });
-  assert.equal(scored.length, 20);
-  assert.deepEqual(scored, pool.slice(0, 20).map((item) => richText(item.label, item.file, 'alpha')));
+  assert.equal(scored.length, LIVE_POOL);
+  assert.deepEqual(scored, pool.slice(0, LIVE_POOL).map((item) => richText(item.label, item.file, 'alpha')));
   const trainingSource = fs.readFileSync(path.join(import.meta.dirname, '../src/learn/train-rank.ts'), 'utf8');
   assert(trainingSource.includes('rerankPool('));
   assert(!trainingSource.includes('rerankCode('));
