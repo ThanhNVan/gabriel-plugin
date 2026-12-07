@@ -47,7 +47,12 @@ function remember(home: Home, session: string | null | undefined, res: { project
   try { db.prepare('INSERT OR REPLACE INTO last(session, t, seeds, done, project, prompt, printed) VALUES(?,?,?,?,?,?,?)').run(session, now, JSON.stringify(res.seedKeys), '[]', project, prompt, printed); return true; } catch { return false; } finally { try { db.close(); } catch { /* closed */ } }
 }
 
+// An agent job prompt (run-codex.ps1 starts each one with "RUN-ID:") is not a user question, so it never becomes a mistake.
+// ponytail: prefix check only; it caught 137 of 178 distinct prompts on real data. Add other agent markers when they show up.
+const isAgentPrompt = (prompt: string | null | undefined) => /^\s*RUN-ID:/i.test(prompt || '');
+
 function recordMistake(db: DatabaseSync, m: NewMistake, now = Date.now()) {
+  if (isAgentPrompt(m.prompt)) return null;
   const prompt = history.redact(m.prompt);
   const pkey = [...words(prompt)].join(' ').toLowerCase();
   const get = db.prepare('SELECT id, sessions, n FROM mistakes WHERE project = ? AND pkey = ? AND file = ?');
@@ -195,4 +200,4 @@ function learnReset(home: Home, project?: string) {
 }
 
 export type { Mistake };
-export { effective, MISTAKES_SQL, remember, recordMistake, mapFile, fileTargets, touched, learnShow, listMistakes, forgetMistakes, learnReset };
+export { effective, MISTAKES_SQL, isAgentPrompt, remember, recordMistake, mapFile, fileTargets, touched, learnShow, listMistakes, forgetMistakes, learnReset };

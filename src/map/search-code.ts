@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { getProject } from '../core/projects.ts';
 import { load } from './dq.ts';
+import { typeMatch } from './code-kind.ts';
 import { exactLines } from './repo.ts';
 import { HUB, SEED_HUB, CODE_VEC_FLOOR, CODE_VEC_SPAN, CODE_VEC_MAX, CODE_Q_WEIGHT, CODE_SIM, CODE_K, MAX_CODE, POOL, POOL_NEAR, GENERIC, CLASS_NAME, NB_CODE, NB_PER, CHAIN_VERBS, CHAIN_ROLES, CHAIN_DEFAULT, chainNum, f32, dot, CODE_FILLER, families } from './shared.ts';
 import { blob, num, str, type Row } from '../types/db.ts';
@@ -314,7 +315,7 @@ function codePool(S: SearchState): void {
     item.g = [ranked.get(item.id) || 0, item.source === 'shown' ? 1 : 0, item.source === 'meaning' ? 1 : 0,
       meanings.get(item.label) || 0, overlap(splitWords(item.label)), overlap(splitWords(item.file.replace(/[\\/]/g, '/'))),
       Math.log(1 + (node?.deg || 0)), docMatch, questions ? (questions.get(item.label) || 0) : 0,
-      learnedPush.get(item.id) || 0, 0, 0];
+      learnedPush.get(item.id) || 0, 0, 0, typeMatch(S.text, item.label)];
   }
   S.pool = pool;
 }

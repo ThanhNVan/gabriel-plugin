@@ -17,7 +17,7 @@ const DECAY = 0.55, ROUNDS = 3, FRONTIER = 300, HUB = 600;     // spreading: dam
 const SEED_DOCS = 30, SEED_CODE = 30, SEED_HUB = 800;          // seeds kept per layer; code nodes with more links than SEED_HUB are never seeds
 // codeVec seeds: best of 9 settings on the tune half (2026-11-28): exact 17->19/33, chain 22->24/35, scenario 20->22/51
 const CODE_VEC_FLOOR = 0.4, CODE_VEC_SPAN = 0.1, CODE_VEC_MAX = 6, CODE_Q_WEIGHT = 0.9;   // CODE_Q_WEIGHT: weight of a code question's meaning (dqc index) vs the class-name row; 0.9 best of 0/0.8/0.9/1.0/1.2 on the tune half (2026-11-29)
-const CODE_NAMES = ['activation', 'shown code', 'meaning neighbour', 'name meaning', 'label word overlap', 'path word overlap', 'log degree', 'named in shown doc', 'code question match', 'learned push', 'cross-encoder', 'cross-encoder rank'];
+const CODE_NAMES = ['activation', 'shown code', 'meaning neighbour', 'name meaning', 'label word overlap', 'path word overlap', 'log degree', 'named in shown doc', 'code question match', 'learned push', 'cross-encoder', 'cross-encoder rank', 'asked type match'];
 const NAMES = ['activation', 'words', 'heading words', 'meaning', 'heading meaning', 'word coverage', 'heading coverage', 'file size', 'first chunk of file', 'depth', 'meaning vs best', 'heading meaning vs best', 'coverage vs best', 'findings or backlog doc', 'non-developer or README', 'best meaning in section', 'query share of chunk', 'file best meaning vs best', 'file word share', 'problem question and findings doc', 'core doc', 'question meaning', 'question meaning vs best'];
 const NN_GAP = 3;
 const MIN_SCORE = 2.5, WORD_SCALE = 12, THESAURUS_WEIGHT = 0.5; // same word scoring as rules.ts

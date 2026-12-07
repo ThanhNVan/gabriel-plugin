@@ -33,7 +33,7 @@ The `noise1` set now says what a leak is. 22 general coding questions must not g
 
 - Outside a Makillez folder, the existing session gate already stops most leaks.
 - Inside a Makillez folder, most leaks stay: their words (`docker`, `codex`, `aipo`) are real Makillez words.
-- Record of each step: `private/plans/2026-11-30-retrieval-precision-dev-log.md`.
+- Record of each step: `work/plans/DEV-LOG.md`.
 
 ## Run 2026-11-23
 

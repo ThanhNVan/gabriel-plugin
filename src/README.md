@@ -31,6 +31,7 @@ The code is TypeScript. Node 24 runs the `.ts` files directly (type stripping, n
 
 - `dq.ts`: Indexes and learns questions for doc sections.
 - `build.ts`: Builds the project map (`mk.db`) from the docs and the code graph, and reports its state.
+- `code-kind.ts`: Finds the class type of a code name and the type a question asks for, for the `asked type match` feature.
 - `code-text.ts`: Makes the text of a code node: label words, doc comments and descriptions.
 - `extract.ts`: Extracts text from document files.
 - `format.ts`: Formats a search result as the map text block.

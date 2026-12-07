@@ -8,7 +8,7 @@ import { getProject, embedModel, DEFAULT_EMBED_MODEL } from '../core/projects.ts
 import { getEmbedder } from '../core/embed.ts';
 import { DB_VERSION, openRead, LEARN_PRUNE, HALF_LIFE_DAYS, HANDLER_REL, REL, defaultProject, docsRoot, legacyProject, dbFile, sqlite, words, families } from './shared.ts';
 import { codeLabels, richText, roleWords } from './code-text.ts';
-import { effective, MISTAKES_SQL, mapFile, fileTargets } from '../learn/mk-learn.ts';
+import { effective, MISTAKES_SQL, isAgentPrompt, mapFile, fileTargets } from '../learn/mk-learn.ts';
 import * as memory from '../learn/memory.ts';
 import { txt, n0 } from './search-code.ts';
 import { num } from '../types/db.ts';
@@ -345,7 +345,7 @@ function integrate(home: string, tmp: string, project: string) {
       const cutoff = Date.now() - 3 * HALF_LIFE_DAYS * 86400000;
       for (const m of db.prepare('SELECT id, file, prompt, kind, targets, n, t FROM mistakes WHERE project = ?').all(project)) {
         const id = num(m, 'id'), kind0 = txt(m, 'kind'), parsed: unknown = JSON.parse(txt(m, 'targets') || '[]');
-        if (n0(m, 't') < cutoff && n0(m, 'n') < 3) { deleteMistake.run(id); out.mistakes++; continue; }
+        if ((n0(m, 't') < cutoff && n0(m, 'n') < 3) || isAgentPrompt(txt(m, 'prompt'))) { deleteMistake.run(id); out.mistakes++; continue; }
         let targets = Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string' && live.has(key)) : [];
         let kind = targets.length ? kind0 : 'unknown';
         if (kind0 === 'unknown') {

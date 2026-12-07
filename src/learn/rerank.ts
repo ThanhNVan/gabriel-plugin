@@ -109,7 +109,7 @@ async function rerankCode<R extends RRes | null | undefined>(res: R, q: string, 
 
 // The main set and each also set, reranked. Same object when nothing changed.
 const LIVE_POOL = 50;   // live map: score the first 50 pool items (all of POOL). Held-out 150, 2026-12-07: 20 = 77 strict / 91 doc-or-code at 2.6 s median, 30 = 79 / 93, 50 = 83 / 97 at 3.3 s. At 20, most "meaning" items sat past the cut
-async function rerankPool<R extends RRes>(r: R, q: string, score: unknown): Promise<R> { const c = Array.isArray(r.pool) && r.pool.length > LIVE_POOL ? { ...r, pool: r.pool.slice(0, LIVE_POOL) } : r, o = await rerankCode(c, q, score, { rich: true }); return o === c ? r : o; }
+async function rerankPool<R extends RRes>(r: R, q: string, score: unknown): Promise<R> { const c = Array.isArray(r.pool) && r.pool.length > LIVE_POOL ? { ...r, pool: r.pool.slice(0, LIVE_POOL) } : r, o = await rerankCode(c, q, score, { rich: true, max: envNumber('GABRIEL_CODE_MAX', 8) }); return o === c ? r : o; }
 async function rerankSets<R extends RRes>(res: R, q: string, score: unknown): Promise<R> {
   const top = await rerankPool(res, q, score);
   const also = await Promise.all((res.also || []).map((r) => rerankPool(r, q, score)));

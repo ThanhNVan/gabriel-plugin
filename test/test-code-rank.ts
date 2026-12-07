@@ -33,10 +33,10 @@ const { rerankCode, rerankPool, richText, LIVE_POOL } = await import('../src/lea
 async function main(): Promise<void> {
   await mk.build(home, { root, noEmbed: true });
   assert(Array.isArray(mk.CODE_NAMES));
-  assert.equal(mk.CODE_NAMES.length, 12);
+  assert.equal(mk.CODE_NAMES.length, 13);
   assert(mk.CODE_NAMES.every((name) => typeof name === 'string'));
   const q = 'how does the order handler save an order';
-  const pool: PoolItem[] = Array.from({ length: LIVE_POOL + 5 }, (_, i) => ({ label: `Item${String(i)}`, file: `src/Item${String(i)}.js`, a: 0, source: 'ranked', id: i, g: Array<number>(12).fill(0) }));
+  const pool: PoolItem[] = Array.from({ length: LIVE_POOL + 5 }, (_, i) => ({ label: `Item${String(i)}`, file: `src/Item${String(i)}.js`, a: 0, source: 'ranked', id: i, g: Array<number>(13).fill(0) }));
   let scored: string[] = [];
   await rerankPool({ pool, project: 'alpha' }, q, (_q: string, texts: string[]) => { scored = texts; return Promise.resolve(texts.map(() => 1)); });
   assert.equal(scored.length, LIVE_POOL);

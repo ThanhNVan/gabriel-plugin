@@ -26,12 +26,13 @@ async function main() {
     add('unknown', 'unknown', [], 3, Date.now(), path.join(root, 'guide', 'notes.md'));
     add('old weak', 'unknown', [], 2, 1);
     add('old strong', 'unknown', [], 3, 1);
+    add('RUN-ID: 1a2b3c4d Goal: rename the widget', 'unknown', [], 3, Date.now());   // an agent job prompt, not a user question
     db.close();
     const bin = path.join(path.dirname(mk.dbFile(home)), 'mem.alpha.bin');
     const idx = path.join(path.dirname(mk.dbFile(home)), 'mem.alpha.idx.json');
     fs.writeFileSync(bin, 'stale'); fs.writeFileSync(idx, 'stale');
     const rebuilt = await mk.build(home, { root, noEmbed: true });
-    assert.strictEqual(rebuilt.merged.mistakes, 4);
+    assert.strictEqual(rebuilt.merged.mistakes, 5);
     mk.remember(home, 'forget', null, Date.now(), { project: 'alpha', prompt: 'prompt', printed: [] });
     db = new DatabaseSync(mk.dbFile(home));
     type MistakeRow = { prompt: string; kind: string; targets: string };
@@ -44,12 +45,14 @@ async function main() {
     assert((JSON.parse(row('unknown').targets) as string[]).length);
     assert(!rows['old weak']);
     assert(rows['old strong']);
+    assert(!Object.keys(rows).some((p) => p.startsWith('RUN-ID')), 'a rebuild drops agent job prompts');
     assert(!fs.existsSync(bin));
     assert(!fs.existsSync(idx));
     db.close();
     db = new DatabaseSync(mk.dbFile(home));
     db.prepare("DELETE FROM mistakes").run();
     for (const project of ['alpha', 'beta']) for (let i = 0; i < 2; i++) mk.recordMistake(db, { project, session: `${project}-${i}`, prompt: `question ${i}`, file: `${i}`, kind: 'doc', targets: [], shown: [] });
+    assert.strictEqual(mk.recordMistake(db, { project: 'alpha', session: 'agent', prompt: '  RUN-ID: 9f8e7d6c Goal: fix it', file: 'x', kind: 'doc', targets: [], shown: [] }), null, 'an agent job prompt is not a mistake');
     db.prepare("INSERT OR REPLACE INTO last(session,t,seeds,done,project,prompt,printed) VALUES(?,?,?,?,?,?,?)").run('forget', Date.now(), '[]', '[]', 'alpha', 'prompt', '[]');
     db.close();
     const paths = await import('../src/core/paths.ts'), projects = await import('../src/core/projects.ts');

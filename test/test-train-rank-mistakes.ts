@@ -39,8 +39,8 @@ assert.notDeepStrictEqual(halfWeight, fullWeight);
 assert.deepStrictEqual(rank.train(weighted, 0, 5, { rowW: true }), rank.train(weighted, 0, 5, { rowW: true }));
 const opposite = [group({ rows: [{ n: {}, f: [1], y: true }, { n: {}, f: [0], y: false }] }), group({ mistake: true, weight: 0.5, rows: [{ n: {}, f: [1], y: false }, { n: {}, f: [0], y: true }] })];
 assert.notDeepStrictEqual(rank.train(opposite, 0, 200, { rowW: true }), rank.train(opposite, 0, 200));
-// a code group counts as a hit only when a right class is among the first 6 by score (the live map shows at most 6)
-const deep = rank.codeGroups([{ id: 'A-1', code: '^Right$', q: 'a' }], [Array.from({ length: 10 }, (_, i) => item(i === 7 ? 'Right' : 'Other' + String(i), 'x.js', [10 - i]))])[0];
+// a code group counts as a hit only when a right class is among the first 8 by score (the live map shows at most 8, MAX_CODE)
+const deep = rank.codeGroups([{ id: 'A-1', code: '^Right$', q: 'a' }], [Array.from({ length: 10 }, (_, i) => item(i === 8 ?'Right' : 'Other' + String(i), 'x.js', [10 - i]))])[0];
 assert.ok(deep, 'one code group');
 assert.strictEqual(rank.hit(deep, [1]), false);
 assert.strictEqual(rank.hit(deep, [-1]), true);

@@ -95,7 +95,7 @@ A "session gate" applies only to a project with `"sessionGate": true` in `projec
 - **Trained weights (optional).** If a project has `sets/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
 - **Picking.** With trained weights: at most 6 docs, at most 2 per file, one per section, and only docs within 3 points of the top score. Default: at most 6 docs, at most 2 per file, and none under 30 percent of the top score. Code names: at most 6, at most 2 types per file, with the same 30 percent rule.
 - **Training.** `node src/learn/train-rank.ts --project <name>` trains the weights from your own questions, for any doc set. `--model nn` trains a small network instead of linear weights (`rank.json` then has an `nn` key). `--kind code` trains the code ranker. See [EVAL](../../user/EVAL.md).
-- **Code ranker (optional).** If a project has `sets/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off.
+- **Code ranker (optional).** If a project has `sets/<name>/code-rank.json` (or `codeRank` in `projects.json`), it orders the reranked code pool instead of the reranker score. `GABRIEL_CODE_RANK=0` turns it off. One feature, `asked type match` (`typeMatch()` in `src/map/code-kind.ts`), is 1 when the question asks for the class type of the name (for example "which endpoint" and `OrderController`), -1 when it asks for another type, and 0 when it asks for none. The reranked list shows up to 8 code names; `GABRIEL_CODE_MAX` changes this, and `MAX_CODE` in `src/learn/train-rank.ts` must match it.
 - **Load check.** A rank file whose feature names, layer sizes or `mean`/`std` lengths do not match is ignored, and the plain order is used. `GABRIEL_RANK_NN=0` ignores a doc network file.
 - **Reranker (optional).** `rerankPool()` in `src/learn/rerank.ts` rescores up to 20 code candidates. It runs when `rerankModel` or `GABRIEL_RERANK_MODEL` is set. See [TUNING](../../user/TUNING.md).
 
@@ -121,7 +121,7 @@ A learned link never starts a search and never passes the gate. It only adds a s
 
 ### Learning from mistakes
 
-A mistake is a prompt whose map did not show the file you opened next. The hook saves it in the `mistakes` table, with up to 3 targets in that file. Targets are code types, or the doc sections that share the most prompt words. See `node src/brain.ts mistakes`.
+A mistake is a prompt whose map did not show the file you opened next. The hook saves it in the `mistakes` table, with up to 3 targets in that file. Targets are code types, or the doc sections that share the most prompt words. An agent job prompt (it starts with `RUN-ID:`) is never saved, and a map rebuild deletes old ones (`isAgentPrompt()` in `src/learn/mk-learn.ts`). See `node src/brain.ts mistakes`.
 
 - **Memory.** `node src/brain.ts build-memory --project <name>` embeds the prompts seen 2 or more times into `mem.<name>.bin`. A new prompt close to one of them (0.82) pushes its targets. A very close one (0.92) can pass the gate. `GABRIEL_MEMORY=0` turns it off.
 - **Learned questions.** `node src/brain.ts learn-dq --project <name>` adds those prompts to `learned-*-questions.json` and rebuilds the [question index](#question-index-optional). `GABRIEL_LEARNED_DQ=0` drops the learned rows at search time. `--undo` removes them.

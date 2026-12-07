@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { askedKinds, kindOf, typeMatch } from '../src/map/code-kind.ts';
+assert.equal(kindOf('OrderController'), 'controller');
+assert.equal(kindOf('CreateOrderCommandHandler'), 'handler');
+assert.equal(kindOf('OrderListComponent'), 'component');
+assert.equal(kindOf('IOrderRepository'), 'repository');
+assert.equal(kindOf('Order'), null);
+assert.deepEqual([...askedKinds('which endpoint takes the new order? it returns 404')], ['controller']);
+assert.deepEqual([...askedKinds('the orders tab is empty, what renders it')], ['component']);
+assert.equal(askedKinds('why is the order total wrong').size, 0);
+assert.equal(typeMatch('which endpoint takes the order', 'OrderController'), 1);
+assert.equal(typeMatch('which endpoint takes the order', 'CreateOrderCommandHandler'), -1);
+assert.equal(typeMatch('why is the total wrong', 'OrderController'), 0);
+console.log('ALL PASSED');

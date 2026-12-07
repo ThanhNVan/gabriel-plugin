@@ -17,7 +17,7 @@ import { loadCases } from '../../eval/cases.ts';
 import type { EvalCase } from '../types/domain.ts';
 import { getReranker, rerankPool, LIVE_POOL } from './rerank.ts';
 import * as nnRank from './nn-rank.ts';
-const MISTAKE_ROW_W = 0.5, MAX_CODE = 6;
+const MISTAKE_ROW_W = 0.5, MAX_CODE = 8;   // = the GABRIEL_CODE_MAX default in rerank.ts
 
 type Case = EvalCase;   // one eval-cases.json row
 const readCases = loadCases;
