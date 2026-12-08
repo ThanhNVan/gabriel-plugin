@@ -141,11 +141,16 @@ function judgeRendered(c: EvalCase, res: Res, root: Res = res): Status {
 
 // One project's eval: prints its summary block. DEFAULT = the project under test (the name is kept from the one-project version).
 // Returns true only when --min is set and missed.
+// The folder a case routes from: its own cwd, then its project's folder, then --cwd. Without this, every case in a mixed set routes as the --cwd project.
+const projectDir = (name: string): string => { const P = getProject(name); return P ? P.repo || P.root || '' : ''; };
+function caseCwd(c: Pick<EvalCase, 'cwd' | 'project'>, cwd: string, dirOf: (project: string) => string = projectDir): string {
+  return c.cwd || (c.project ? dirOf(c.project) : '') || cwd;
+}
 type CaseOpts = { DEFAULT: string; embed: Embedder | null; rankOpt?: Partial<SearchOpts>; rr?: Rerank | null; scorer?: Scorer; route?: boolean; sessionGate?: boolean; cwd?: string; why?: boolean; noRepo?: boolean; learn?: boolean };
 async function searchCase(c: EvalCase, { DEFAULT, embed, rankOpt = {}, rr = null, scorer = null, route = false, sessionGate = false, cwd = '', why = false, noRepo = false, learn = false }: CaseOpts) {
   const pv = embed ? (await embed([c.q]))[0] ?? null : null;
   const t0 = Date.now();
-  let res0 = route ? mk.searchAll(homeDir(), c.q, { pv, learn, ...(sessionGate ? {} : { strong: 0 }), cwd: cwd || c.cwd || '', why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) }) : mk.search(homeDir(), c.q, { pv, learn, project: c.project || DEFAULT, why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) });
+  let res0 = route ? mk.searchAll(homeDir(), c.q, { pv, learn, ...(sessionGate ? {} : { strong: 0 }), cwd: caseCwd(c, cwd), why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) }) : mk.search(homeDir(), c.q, { pv, learn, project: c.project || DEFAULT, why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) });
   if (rr) res0 = await rr.rerankMap(res0, c.q, scorer, 30000);
   const own = c.project || DEFAULT, res = route && res0 && !c.none ? (res0.project === own ? res0 : (res0.also || []).find((a) => a.project === own) || null) : res0;
   return { res0, res, pv, ms: Date.now() - t0 };
@@ -260,5 +265,5 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-export { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, SETS };
+export { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, caseCwd, SETS };
 if (import.meta.main) main().catch((e: unknown) => { console.error(e); process.exitCode = 1; });

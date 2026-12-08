@@ -5,7 +5,7 @@ import { loadThesaurus } from '../core/rules.ts';
 import { debug } from '../core/debuglog.ts';
 import { loadProjects, getProject } from '../core/projects.ts';
 import { DB_VERSION, openRead, DECAY, ROUNDS, FRONTIER, HUB, SEED_DOCS, SEED_CODE, SEED_HUB, MIN_SCORE, WORD_SCALE, THESAURUS_WEIGHT, SIM_FLOOR, SIM_SPAN, SIM_GATE, HEAD_GATE, ROUTE_NAMED, ALSO_CLOSE, FALLBACK_IF_WEAKER_THAN, FALLBACK_FIRST, FALLBACK_GATE, FALLBACK_MARGIN, FALLBACK_PROBE_ALONE, FALLBACK_PROBE_WITH_PROJECT, MAX_DOCS, MAX_CODE, GATE, LEARN_GAIN, LEARN_PRUNE, LEARN_MIN_N, LEARN_CAP, GENERIC, defaultProject, legacyProject, isFallback, dbFile, f32, dot, words, families, coreDoc, META_Q, mkSynonyms } from './shared.ts';
-import { rowScore, loadRank, rankDocs } from './rank.ts';
+import { rowScore, loadRank, rankDocs, gapOf } from './rank.ts';
 import { effective } from '../learn/mk-learn.ts';
 import * as Mem from '../learn/memory.ts';
 import { load } from './dq.ts';
@@ -14,6 +14,7 @@ import type { Hit, PoolItem, Seed, Trace, SearchOpts, SearchState } from './sear
 import { blob, num, type Row } from '../types/db.ts';
 import { isObj } from '../types/json.ts';
 import type { MapNode, Project } from '../types/domain.ts';
+import { cueSwap } from './section-cue.ts';
 
 // What search() returns (null when the gate says no). searchAll() adds also: the short extra blocks.
 interface MapResult {
@@ -327,7 +328,8 @@ function rankDocRows(S: SearchState): null | undefined {
       for (const r of rows) { r.f[10] = fk(r, 3) - tS; r.f[11] = fk(r, 4) - tH; r.f[12] = fk(r, 5) - tC; r.f[15] = secMax.get(secKey(r.n)) as number; }
       if (opts.feat) S.feat = rows.map((r) => ({ n: r.n, f: r.f }));
       if (W) {
-        const picked = rankDocs(rows, W).map((r) => ({ a: r.z, n: r.n }));
+        const byScore = rows.map((r) => ({ a: rowScore(W, r.f), n: r.n })).sort((x, y) => y.a - x.a);
+        const picked = cueSwap(text, rankDocs(rows, W).map((r) => ({ a: r.z, n: r.n })), byScore, MAX_DOCS, gapOf(W));   // section-cue.ts: show the asked section kind of the top doc
         if (picked.length) S.docs = picked;
         if (opts.why) S.why = rows.map((r) => ({ r, z: rowScore(W, r.f) })).sort((a, b) => b.z - a.z).slice(0, 40).map(({ r }) => ({ file: r.n.file, sec: r.n.section || '' }));
       }

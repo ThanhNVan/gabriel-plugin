@@ -102,6 +102,8 @@ A skill is a command you type in Claude Code, starting with `/gabriel:`. You onl
 
 **`/gabriel:tune-embeddings`.** Optional, and slow. It trains gabriel's small meaning model on your questions, and keeps the new model only if it scores better. Most people never need it. See [docs/user/TUNING.md](docs/user/TUNING.md).
 
+**Teach gabriel your domain words.** Users ask in business words ("bill"), but class names use code words (`Invoice`). gabriel cannot link the two by itself. Put the links in `sets/thesaurus.local.json` in your data folder: `{"groups": [["invoice", "bill"], ...]}`. Use single lowercase words. A glossary of business terms and code names is a good source. A question word then also finds its group words. Measure before and after with the eval (see [docs/user/EVAL.md](docs/user/EVAL.md)), and keep only the groups that help.
+
 **The `map` skill** is not a command. It tells Claude how to read the map block, and that the map is a hint to check, not proof.
 
 ### Add your own skill or command

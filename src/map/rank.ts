@@ -70,6 +70,8 @@ function loadRank(project: string): Rank | null {
   return process.env.GABRIEL_RANK_NN === '0' && rank && rank.nn ? null : rank;
 }
 
+// the score gap below the top doc that rankDocs (and cueSwap in section-cue.ts) still accepts
+const gapOf = (weights: Rank | number[] | null | undefined): number => weights && !Array.isArray(weights) && weights.nn ? NN_GAP : 3;
 interface DocRow { n: { file?: string | null; section?: string | null }; f: number[] }
 function rankDocs<R extends DocRow>(rows: R[], weights: Rank | number[] | null | undefined, max = MAX_DOCS): (R & { z: number })[] {
   const scored = rows.map((r) => ({ ...r, z: rowScore(weights, r.f) })).sort((a, b) => b.z - a.z);
@@ -77,10 +79,10 @@ function rankDocs<R extends DocRow>(rows: R[], weights: Rank | number[] | null |
   const top = scored[0]?.z ?? 0;   // the loop runs only when scored is not empty
   for (const r of scored) {
     const key = `${String(r.n.file)}::${String(r.n.section)}`;
-    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= 2 || r.z < top - (weights && !Array.isArray(weights) && weights.nn ? NN_GAP : 3)) continue;
+    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= 2 || r.z < top - gapOf(weights)) continue;
     sections.add(key); per.set(r.n.file, (per.get(r.n.file) || 0) + 1); picked.push(r);
   }
   return picked;
 }
 export type { Rank, LinearRank, NnRank };
-export { rankCache, codeRankFile, loadRankFile, rowScore, loadRank, rankDocs };
+export { rankCache, codeRankFile, loadRankFile, rowScore, loadRank, rankDocs, gapOf };

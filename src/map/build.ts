@@ -6,8 +6,10 @@ import { homeDir } from '../core/rules.ts';
 import { extSet, isDocName, extractText } from './extract.ts';
 import { getProject, embedModel, DEFAULT_EMBED_MODEL } from '../core/projects.ts';
 import { getEmbedder } from '../core/embed.ts';
-import { DB_VERSION, openRead, LEARN_PRUNE, HALF_LIFE_DAYS, HANDLER_REL, REL, defaultProject, docsRoot, legacyProject, dbFile, sqlite, words, families } from './shared.ts';
-import { codeLabels, richText, roleWords } from './code-text.ts';
+import { DB_VERSION, openRead, LEARN_PRUNE, HALF_LIFE_DAYS, HANDLER_REL, REL, defaultProject, docsRoot, legacyProject, dbFile, sqlite, words, families, minedGroups } from './shared.ts';
+import { codeLabels, commentOf, richText, roleWords } from './code-text.ts';
+import { kindOf, coreKey, areaOf } from './code-kind.ts';
+import { mineSynonyms, type MineSource } from './mine-synonyms.ts';
 import { effective, MISTAKES_SQL, isAgentPrompt, mapFile, fileTargets } from '../learn/mk-learn.ts';
 import * as memory from '../learn/memory.ts';
 import { txt, n0 } from './search-code.ts';
@@ -25,7 +27,7 @@ interface Graph { nodes: GNode[]; links: GLink[]; built_at_commit?: string }
 interface Chunk { section: string; text: string; line: number; id?: number }
 interface Doc { rel: string; no: string; chunks: Chunk[]; links: { file: string; anchor: string }[]; ids?: number[] }
 interface BuildOpts { project?: string; root?: string; log?: (s: string) => void; noEmbed?: boolean; embed?: Embedder; progress?: (done: number, total: number, phase: string) => void }
-interface MapStatus { stale: boolean; root: string; mapCommit?: string | null | undefined; built?: number; nCode?: number; nDoc?: number; learned?: number; graphCommit?: string | null; lastUpdateCommit?: string | null }
+interface MapStatus { stale: boolean; root: string; mapCommit?: string | null | undefined; built?: number; nCode?: number; nDoc?: number; nSyn?: number; nLayers?: number; learned?: number; graphCommit?: string | null; lastUpdateCommit?: string | null }
 
 const push = <K>(m: Map<K, number[]>, k: K, v: number) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
 const vals = (r: Row, ks: string[]) => ks.map((k) => r[k] ?? null);   // row values in column order, for an INSERT
@@ -105,12 +107,14 @@ async function build(home: string = homeDir(), opts: BuildOpts = {}) {
     CREATE TABLE df(word TEXT, kind TEXT, n INTEGER, PRIMARY KEY(word, kind));
     CREATE TABLE edges(a INTEGER, b INTEGER, w REAL);
     CREATE TABLE handler(a INTEGER, b INTEGER);
+    CREATE TABLE layers(core TEXT, area TEXT, kind TEXT, node INTEGER);
     CREATE TABLE comm(id INTEGER PRIMARY KEY, name TEXT, size INTEGER);
     CREATE TABLE vec(node INTEGER PRIMARY KEY, v BLOB);
     CREATE TABLE vech(node INTEGER PRIMARY KEY, v BLOB);
     CREATE TABLE vecc(label TEXT PRIMARY KEY, v BLOB);
     CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT);`);
   const addNode = db.prepare('INSERT INTO nodes VALUES(?,?,?,?,?,?,?,?,?,?,?)'), addKw = db.prepare('INSERT INTO kw VALUES(?,?)'), addKw2 = db.prepare('INSERT INTO kw2 VALUES(?,?)'), addEdge = db.prepare('INSERT INTO edges VALUES(?,?,?)');
+  const addLayer = db.prepare('INSERT INTO layers VALUES(?,?,?,?)');
   db.exec('BEGIN');
   let nid = 0;
   // 1. code neurons
@@ -119,6 +123,8 @@ async function build(home: string = homeDir(), opts: BuildOpts = {}) {
     const id = ++nid; codeId.set(n.id, id); labelOf.set(id, n.label || ''); if (n.migration) migr.add(id);
     const kws = words(n.label || '');
     addNode.run(id, 'code', n.label || '', n.source_file || '', n.source_location || '', '', '', n.community ?? -1, 0, kws.size, 'c|' + n.id);   // the graph's own id: stable across rebuilds
+    const kind = kindOf(n.label || ''), core = coreKey(n.label || '');
+    if (kind && core) addLayer.run(core, areaOf(n.source_file || ''), kind, id);
     if (!n.migration) for (const w of kws) addKw.run(w, id);   // no keyword rows for migration nodes
     for (const f of families((n.label || '') + ' ' + roleWords(n.source_file))) addKw2.run(f, id);   // the code-name pass: word families, never used to start a doc search or to spread
     if (n.source_file) push(byFile, n.source_file, id);
@@ -157,12 +163,13 @@ async function build(home: string = homeDir(), opts: BuildOpts = {}) {
     for (const ev of (e.event === undefined ? undefined : byLabel.get(e.event)) ?? []) putHandler(ev, b);
   }
   // 3. doc neurons and their synapses
-  const docs: Doc[] = [];
+  const docs: Doc[] = [], docText = new Map<string, string>();
   let skipped = 0;   // files with no readable text (unreadable, empty, scanned PDF, opt-in file too big or skipped)
   for (const f of files) {
     const text = await extractText(f);
     if (!text.trim()) { skipped++; continue; }
-    docs.push(chunkDoc(path.relative(root, f).replace(/\\/g, '/'), text));
+    const rel = path.relative(root, f).replace(/\\/g, '/');
+    docs.push(chunkDoc(rel, text)); docText.set(rel, text);
   }
   const docIds: number[] = [], byDocName = new Map<string, Doc>(), spanChunks = new Map<string, number[]>();
   let linkedChunks = 0;   // doc chunks with at least one link to a code neuron
@@ -217,11 +224,63 @@ async function build(home: string = homeDir(), opts: BuildOpts = {}) {
   // 4. degrees, word counts per layer, meta
   const setDeg = db.prepare('UPDATE nodes SET deg = ? WHERE id = ?');
   for (const [id, d] of deg) setDeg.run(d, id);
-  db.exec('CREATE INDEX kw_w ON kw(word); CREATE INDEX kw2_w ON kw2(word); CREATE INDEX edges_a ON edges(a); CREATE INDEX nodes_kind ON nodes(kind);');
+  db.exec('CREATE INDEX kw_w ON kw(word); CREATE INDEX kw2_w ON kw2(word); CREATE INDEX edges_a ON edges(a); CREATE INDEX nodes_kind ON nodes(kind); CREATE INDEX layers_c ON layers(core, area);');
   db.exec('CREATE TABLE df2(word TEXT PRIMARY KEY, n INTEGER); INSERT INTO df2 SELECT word, COUNT(*) FROM kw2 GROUP BY word;');
   db.exec('INSERT INTO df SELECT k.word, n.kind, COUNT(*) FROM kw k JOIN nodes n ON n.id = k.node GROUP BY k.word, n.kind;');
+  let synonyms = '[]';
+  try {
+    const sources: MineSource[] = [];
+    for (const d of docs) {
+      for (const c of d.chunks) {
+        sources.push({ kind: 'heading', text: c.section.split(' > ').pop() || '' });
+        if (c.text.includes('(')) sources.push({ kind: 'paren', text: c.text });
+      }
+      // Chunk text loses table markup, so use the extracted lines.
+      for (const line of (docText.get(d.rel) || '').split(/\r?\n/)) {
+        if (!line.startsWith('|')) continue;
+        if (line.includes('**') && line.includes('`')) sources.push({ kind: 'table', text: line });
+        if (/code-catalog/i.test(d.rel)) for (const match of line.matchAll(/`([A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*)`/g)) {
+          const label = match[1];
+          if (label !== undefined) sources.push({ kind: 'catalog', label, text: line.replace(/`[^`]*`/g, ' ').replace(/\|/g, ' ') });
+        }
+      }
+    }
+    if (P.repo) {
+      const selected = g.nodes.map((n) => ({ n, id: codeId.get(n.id) ?? 0 })).filter(({ n }) => /^[A-Z][A-Za-z0-9]{3,}$/.test(n.label || '') && n.source_file)
+        .sort((a, b) => (deg.get(b.id) || 0) - (deg.get(a.id) || 0));
+      const seen = new Set<string>(), cache = new Map<string, string[] | false>();
+      const classes = selected.filter(({ n }) => { const label = n.label || ''; if (seen.has(label)) return false; seen.add(label); return true; }).slice(0, 2000);
+      for (let i = 0; i < classes.length; i++) {
+        const n = classes[i]?.n;
+        if (!n?.label || !n.source_file) continue;
+        const text = commentOf(n.label, n.source_file, project, cache);
+        if (text) sources.push({ kind: 'xmldoc', label: n.label, text });
+        if ((i + 1) % 250 === 0) log(`mining synonyms (${i + 1}/${classes.length} code files)`);
+      }
+      const routeFiles = [...new Set(g.nodes.map((n) => n.source_file || '').filter((f) => /(\.routes|-routing\.module)\.ts$/.test(f)))].slice(0, 200);
+      for (const file of routeFiles) {
+        let lines: string[];
+        try { lines = fs.readFileSync(path.join(P.repo, P.repoBase || '', file), 'utf8').split(/\r?\n/); } catch { continue; }
+        for (let i = 0; i < lines.length; i++) {
+          const component = lines[i]?.match(/component:\s*(\w+Component)/)?.[1];
+          if (!component) continue;
+          const near = lines.slice(Math.max(0, i - 4), i + 5).map((line, j) => ({ line, distance: Math.abs(Math.max(0, i - 4) + j - i) })).sort((a, b) => a.distance - b.distance);
+          const find = (re: RegExp) => near.map(({ line }) => line.match(re)?.[1]).find((v) => v !== undefined) || '';
+          sources.push({ kind: 'route', label: component, text: find(/path:\s*'([^']*)'/).replace(/[-/]/g, ' ') + ' ' + find(/title:\s*'([^']*)'/) });
+        }
+      }
+    }
+    const codeWords = new Set([...labelOf.values()].flatMap((label) => [...words(label)]));
+    const counts = new Map(db.prepare("SELECT word, n FROM df WHERE kind = 'doc'").all().map((r) => [txt(r, 'word'), n0(r, 'n')]));
+    // the "too common" share means nothing in a small set: below 100 sections every plain word is kept
+    const groups = mineSynonyms(sources, codeWords, (w) => (docIds.length < 100 ? 0 : (counts.get(w) || 0) / docIds.length));
+    synonyms = JSON.stringify(groups);
+    const count = (kind: MineSource['kind']) => sources.filter((s) => s.kind === kind).length;
+    log(`synonyms ${groups.length} groups from ${sources.length} sources (heading ${count('heading')}, table ${count('table')}, paren ${count('paren')}, xmldoc ${count('xmldoc')}, route ${count('route')}, catalog ${count('catalog')})`);
+    if (groups.length === 0 && docIds.length >= 20) log('warning: no synonyms mined (no "A: B" headings, glossary tables or class comments found)');
+  } catch (e) { log(`warning: synonym mining failed: ${e instanceof Error ? e.message : String(e)}`); }
   const setMeta = db.prepare('INSERT INTO meta VALUES(?,?)');
-  for (const [k, v] of Object.entries({ version: DB_VERSION, built: Date.now(), commit: g.built_at_commit || '', root, stamp: JSON.stringify(sources(root, project)), nCode: g.nodes.length, nDoc: docIds.length, embed: embedModel() })) setMeta.run(k, String(v));   // embed: the meaning model these numbers come from
+  for (const [k, v] of Object.entries({ version: DB_VERSION, built: Date.now(), commit: g.built_at_commit || '', root, stamp: JSON.stringify(sources(root, project)), nCode: g.nodes.length, nDoc: docIds.length, embed: embedModel(), synonyms })) setMeta.run(k, String(v));   // embed: the meaning model these numbers come from
   db.exec('COMMIT');
   // 5. meaning numbers for the doc chunks (skipped when the local model is not installed)
   let vecs = 0;
@@ -292,6 +351,8 @@ function openMain(home: string): DatabaseSync {
     CREATE TABLE IF NOT EXISTS df2(word TEXT, n INTEGER, project TEXT, PRIMARY KEY(word, project));
     CREATE TABLE IF NOT EXISTS edges(a INTEGER, b INTEGER, w REAL);
     CREATE TABLE IF NOT EXISTS handler(a INTEGER, b INTEGER, project TEXT);
+    CREATE TABLE IF NOT EXISTS layers(core TEXT, area TEXT, kind TEXT, node INTEGER, project TEXT);
+    CREATE INDEX IF NOT EXISTS layers_p ON layers(project, core, area);
     CREATE INDEX IF NOT EXISTS handler_a ON handler(a, project);
     CREATE TABLE IF NOT EXISTS comm(id INTEGER, name TEXT, size INTEGER, project TEXT);
     CREATE TABLE IF NOT EXISTS vec(node INTEGER PRIMARY KEY, v BLOB, project TEXT);
@@ -325,13 +386,14 @@ function integrate(home: string, tmp: string, project: string) {
       const mine = '(SELECT id FROM nodes WHERE project = ?)';
       for (const tbl of ['kw', 'kw2']) db.prepare(`DELETE FROM ${tbl} WHERE node IN ${mine}`).run(project);
       db.prepare(`DELETE FROM edges WHERE a IN ${mine}`).run(project);
-      for (const tbl of ['handler', 'vec', 'vech', 'vecc', 'df', 'df2', 'comm', 'meta', 'nodes']) db.prepare(`DELETE FROM ${tbl} WHERE project = ?`).run(project);
+      for (const tbl of ['handler', 'layers', 'vec', 'vech', 'vecc', 'df', 'df2', 'comm', 'meta', 'nodes']) db.prepare(`DELETE FROM ${tbl} WHERE project = ?`).run(project);
       const off = n0(db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM nodes').get() ?? {}, 'm'), plainKey = project === legacyProject(), learns = !!getProject(project)?.learn;   // the legacy project keeps its old node keys (no prefix); only a project that learns gets its links pruned
       db.prepare(`INSERT INTO nodes SELECT id + ?, kind, label, file, loc, section, text, comm, deg, nkw, ${plainKey ? 'key' : "? || ':' || key"}, ? FROM t.nodes`).run(...(plainKey ? [off, project] : [off, project, project]));
       db.prepare('INSERT INTO kw SELECT word, node + ?, ? FROM t.kw').run(off, project);
       db.prepare('INSERT INTO kw2 SELECT word, node + ?, ? FROM t.kw2').run(off, project);
       db.prepare('INSERT INTO edges SELECT a + ?, b + ?, w FROM t.edges').run(off, off);
       db.prepare('INSERT INTO handler SELECT a + ?, b + ?, ? FROM t.handler').run(off, off, project);
+      db.prepare('INSERT INTO layers SELECT core, area, kind, node + ?, ? FROM t.layers').run(off, project);
       db.prepare('INSERT INTO vec SELECT node + ?, v, ? FROM t.vec').run(off, project);
       db.prepare('INSERT INTO vech SELECT node + ?, v, ? FROM t.vech').run(off, project);
       db.prepare('INSERT INTO vecc SELECT label, v, ? FROM t.vecc').run(project);
@@ -393,6 +455,8 @@ function status(home: string = homeDir(), project: string = defaultProject() || 
     try {
       const m = metaOf(db, project);
       Object.assign(out, { mapCommit: m.commit, built: Number(m.built), nCode: Number(m.nCode), nDoc: Number(m.nDoc), learned: n0(db.prepare('SELECT COUNT(*) AS c FROM learn WHERE ka IN (SELECT key FROM nodes WHERE project = ?)').get(project) ?? {}, 'c') });
+      out.nSyn = minedGroups(db, project).length;
+      try { out.nLayers = n0(db.prepare('SELECT COUNT(*) AS c FROM layers WHERE project = ?').get(project) ?? {}, 'c'); } catch { out.nLayers = 0; }
     } finally { db.close(); }
   } catch { out.mapCommit = null; }
   out.graphCommit = null;

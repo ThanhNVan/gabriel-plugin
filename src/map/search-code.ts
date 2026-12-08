@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { getProject } from '../core/projects.ts';
 import { load } from './dq.ts';
-import { typeMatch } from './code-kind.ts';
+import { typeMatch, coreKey, areaOf, type CodeKind } from './code-kind.ts';
 import { exactLines } from './repo.ts';
 import { HUB, SEED_HUB, CODE_VEC_FLOOR, CODE_VEC_SPAN, CODE_VEC_MAX, CODE_Q_WEIGHT, CODE_SIM, CODE_K, MAX_CODE, POOL, POOL_NEAR, GENERIC, CLASS_NAME, NB_CODE, NB_PER, CHAIN_VERBS, CHAIN_ROLES, CHAIN_DEFAULT, chainNum, f32, dot, CODE_FILLER, families } from './shared.ts';
 import { blob, num, str, type Row } from '../types/db.ts';
@@ -42,6 +42,14 @@ interface SearchState {
 // ---- row readers ----
 const txt = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? '' : str(r, k); };
 const n0 = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? 0 : num(r, k); };
+function layerPartners(db: DatabaseSync, project: string, label: string, file: string, kind: CodeKind): { id: number; label: string; file: string }[] {
+  const core = coreKey(label);
+  if (!core) return [];
+  try {
+    return db.prepare('SELECT n.id, n.label, n.file FROM layers l JOIN nodes n ON n.id = l.node WHERE l.project = ? AND l.core = ? AND l.area = ? AND l.kind = ? AND n.label != ? ORDER BY n.deg DESC LIMIT 5')
+      .all(project, core, areaOf(file), kind, label).map((r) => ({ id: num(r, 'id'), label: txt(r, 'label'), file: txt(r, 'file') }));
+  } catch { return []; }
+}
 const sOrNull = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? null : str(r, k); };
 const nOrNull = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? null : num(r, k); };
 // A nodes row (SELECT *) as a MapNode. Null text is '' and a null number is 0: the old comparisons give the same result.
@@ -321,4 +329,4 @@ function codePool(S: SearchState): void {
 }
 
 export type { NbRow, Hit, PoolItem, Seed, Trace, SearchOpts, SearchState };
-export { toNode, txt, n0, seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addExactLines, codePool };
+export { toNode, txt, n0, layerPartners, seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addExactLines, codePool };

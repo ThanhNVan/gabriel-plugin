@@ -48,4 +48,12 @@ assert.equal(whyOf({ code: '^Foo$' }, null), 'code-not-in-pool');
 assert.equal(whyOf({ doc: 'W01', code: '^Foo$' }, { docs: [{ n: { file: 'W01-a.md', section: 'S' } }], code: [], cands: [], pool: [{ label: 'Foo' }] }), 'code-only-miss');
 assert.equal(whyOf({ doc: 'Z9' }, { docs: [], code: [], cands: [] }), 'wrong-doc');
 
+// routing folder: the case's own cwd, then its project's folder, then --cwd (an esg case must not route as makillez)
+const caseCwd = em.caseCwd as (c: Partial<EvalCase>, cwd: string, dirOf: (project: string) => string) => string;
+const dirOf = (p: string) => p === 'esg' ? 'E:/esg-docs' : '';
+assert.equal(caseCwd({ cwd: 'B' }, 'A', dirOf), 'B');
+assert.equal(caseCwd({ project: 'esg' }, 'A', dirOf), 'E:/esg-docs');
+assert.equal(caseCwd({ project: 'nowhere' }, 'A', dirOf), 'A');
+assert.equal(caseCwd({}, 'A', dirOf), 'A');
+
 console.log('ALL PASSED');

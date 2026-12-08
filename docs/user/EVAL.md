@@ -33,7 +33,7 @@ Matching ignores case.
 Run `node eval/eval-map.ts --project <name>`. It runs every case and prints a summary.
 
 - `--all` scores every project that has a cases file.
-- `--route` lets the real router pick the project. An answer from another project counts as a miss. Add `--cwd <dir>` to route as if the prompt came from that folder (it uses `cwdHints`). A case can also set its own `"cwd"`.
+- `--route` lets the real router pick the project. An answer from another project counts as a miss. Add `--cwd <dir>` to route as if the prompt came from that folder (it uses `cwdHints`). A case can also set its own `"cwd"`. A case routes from its own `cwd`, then from its project's `repo` or `root`, and only then from `--cwd` (`caseCwd()`).
 - `--rank <file>` scores other weights, like a candidate file.
 - `--chain <seeds>,<max>,<stem>` (for example `--chain 4,3,3`) tries the "two links away" step with these values. Without it, the project's `chain` setting is used (see [ADDING-DOCS](ADDING-DOCS.md), section 10).
 - `--half tune|check` runs only the cases with that `half` field. A case with no `half` runs in both. Tune settings on one half, then judge on the other. Run the check half once, at the end.

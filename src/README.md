@@ -31,7 +31,9 @@ The code is TypeScript. Node 24 runs the `.ts` files directly (type stripping, n
 
 - `dq.ts`: Indexes and learns questions for doc sections.
 - `build.ts`: Builds the project map (`mk.db`) from the docs and the code graph, and reports its state.
-- `code-kind.ts`: Finds the class type of a code name and the type a question asks for, for the `asked type match` feature.
+- `code-kind.ts`: Finds the class type of a code name and the type a question asks for, for the `asked type match` feature. It also gives the name core and the service folder for the `layers` table.
+- `mine-synonyms.ts`: At build time, finds groups of doc words and code words that mean the same thing (stored in `meta('synonyms')`; search does not use them yet).
+- `section-cue.ts`: Shows the section kind a question asks for (for example "Unhappy paths" for a symptom question) from the top doc.
 - `code-text.ts`: Makes the text of a code node: label words, doc comments and descriptions.
 - `extract.ts`: Extracts text from document files.
 - `format.ts`: Formats a search result as the map text block.
@@ -39,7 +41,7 @@ The code is TypeScript. Node 24 runs the `.ts` files directly (type stripping, n
 - `rank.ts`: Loads the learned weights that rank doc rows and code rows.
 - `repo-files.ts`: Lists repository files and source types.
 - `repo.ts`: Checks code graphs and finds definitions.
-- `search-code.ts`: Finds the code side of a search: code seeds, named code, handlers, neighbours and the reranker pool.
+- `search-code.ts`: Finds the code side of a search: code seeds, named code, handlers, neighbours and the reranker pool. `layerPartners()` reads the `layers` table.
 - `search.ts`: Finds the docs and the code for a prompt in the project map.
 - `shared.ts`: Holds the shared constants, project helpers and word helpers of the map.
 

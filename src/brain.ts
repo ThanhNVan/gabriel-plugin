@@ -796,7 +796,8 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
         const driftSets: Record<string, DriftSet | undefined> = (() => { try { return (JSON.parse(fs.readFileSync(path.join(paths.dataDir(), 'drift.json'), 'utf8')) as { sets?: Record<string, DriftSet> }).sets || {}; } catch { return {}; } })();   // written by the drift mode
         names.forEach((p, i) => {
           const s = mk.status(home, p), gp = mk.graphPathOf(p), P = getProject(p), rp = P?.repo;
-          for (const l of statusBlock({ label: P?.label ?? p, name: p, s, graphPath: gp, graphExists: !!gp && fs.existsSync(gp), repo: rp, repoExists: !!rp && fs.existsSync(rp), fix: fixFor(p, s, gp), drift: driftSets[p] })) console.log(l);
+          const lines = statusBlock({ label: P?.label ?? p, name: p, s, graphPath: gp, graphExists: !!gp && fs.existsSync(gp), repo: rp, repoExists: !!rp && fs.existsSync(rp), fix: fixFor(p, s, gp), drift: driftSets[p] });
+          lines.forEach((l, index) => { console.log(index === 0 ? `${l}, synonyms ${s.nSyn ?? 0}, layer links ${s.nLayers ?? 0}` : l); });
           if (i < names.length - 1) console.log('');   // one empty line between doc sets
         });
       } else {

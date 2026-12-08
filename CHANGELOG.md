@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Doc search: a question cue (who, trigger, never, refused ...) now shows the matching section of the top doc, for example "Unhappy paths" (`cueSwap()` in `src/map/section-cue.ts`). Held-out strict 202 -> 204/300, tuning sets 385 -> 387/432. Test: `test/test-section-cue.ts`.
+- Build: the map build mines synonym groups (`src/map/mine-synonyms.ts`) and links classes of one name core across types (`layers` table). `mk-status` shows both counts and the build warns when no groups are found. Search does not use the groups: they made the held-out better but the tuning sets worse and added a leak. Tests: `test/test-mine-synonyms.ts`, `test/test-mine-build.ts`.
+- Eval: a case of another project routes from that project's folder, not from `--cwd` (`caseCwd()` in `eval/eval-map.ts`). ESG 13 -> 16/16, AIPO 4 -> 5/7; older per-project numbers are not comparable. Test: `test/test-eval-map.ts`.
+
 - Mistakes: an agent job prompt (it starts with `RUN-ID:`) is no longer saved as a mistake, and a map rebuild deletes old ones (`isAgentPrompt()` in `src/learn/mk-learn.ts`). On real data, 137 of 178 distinct mistake prompts were agent jobs, not user questions. Test: `test/test-mistakes.ts`.
 
 - Code rank: new feature `asked type match` (`src/map/code-kind.ts`). A question that asks for an endpoint, a component, a repository, a handler or a frontend service now ranks names of that type higher. The code rank file has 13 features; a 12-feature file no longer loads.
