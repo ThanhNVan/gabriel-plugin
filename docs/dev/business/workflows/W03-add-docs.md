@@ -2,27 +2,27 @@
 
 ## Trigger
 
-The user runs `/gabriel:add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes]`, or `/gabriel:add-docs <name> --code <repo> --relink` (or `--repo <folder> --relink`) to change only the code repo of a set that exists. The skill `skills/add-docs/SKILL.md` runs `node src/setup.ts add-docs`. The skill is for the user only: the model does not start it. The skill asks for the code repo when `--code` is missing.
+The user runs `/gabriel:add-docs <name> <folder> [--copy] [--code <repo>] [--repo <folder>] [--yes]`. Or the user runs `/gabriel:add-docs <name> --code <repo> --relink` (or `--repo <folder> --relink`) to change only the code repo of an existing set. The skill `skills/add-docs/SKILL.md` runs `node src/setup.ts add-docs`. Only the user starts it. The skill asks for the code repo when `--code` is missing.
 
 ## Steps
 
 In `src/setup.ts` `addDocs()`:
 
-1. **Read the options.** `--copy` copies the files into the data folder. `--code <repo>` names the repo whose `graphify-out/graph.json` is used. `--yes` lifts the size limit. Two positional values are needed: the name and the folder.
-2. **Check the name.** `src/core/paths.ts` `checkName()`. See [R21](../02-business-rules.md#r21-folder-names-are-short-and-plain).
-3. **Check the folder.** It must exist and hold at least one doc file. `listDocFiles()` counts the files and the bytes. Files with an extension that is not read by default are counted and named.
-4. **Check the name is free.** A name already in `projects.json` is refused. See [R22](../02-business-rules.md#r22-add-docs-refuses-a-used-name-or-a-huge-folder).
+1. **Read the options.** `--copy` copies the files into the data folder. `--code <repo>` names the repo whose `graphify-out/graph.json` is used. `--yes` lifts the size limit.
+2. **Check the name.** `src/core/paths.ts` `checkName()` ([R21](../02-business-rules.md#r21-folder-names-are-short-and-plain)).
+3. **Check the folder.** It must exist and hold doc files. `listDocFiles()` counts them. Files with an unread extension are counted and named.
+4. **Check the name is free.** A name already in `projects.json` is refused ([R22](../02-business-rules.md#r22-add-docs-refuses-a-used-name-or-a-huge-folder)).
 5. **Check the size.** Over 20000 files or 500 MB needs `--yes`.
-6. **Find the code graph.** With `--code`, only `<repo>/graphify-out/graph.json` counts. If it is missing, the command stops before any write (no fallback). Without `--code`, it looks in the docs folder. `graphRel()` must reach the file on the same drive. With no graph but code files in the folder, it suggests `/graphify`. See [R33](../02-business-rules.md#r33-a-code-graph-must-exist-and-match-the-docs).
-7. **Copy (with `--copy` only).** Copies the files to `<data>/docs/<name>/`. A failed copy removes the new folder.
-8. **Write `projects.json`.** If the file does not exist yet, it starts from the folders under `docs/` that hold files (`src/core/projects.ts` `hasFiles()`). Then it adds the new entry with its folder, its graph and its alias.
-9. **Build the map.** `src/brain.ts build-mk <name>` runs `src/map/build.ts` `build()` in a child process. It runs after the write, so the child reads the new entry. The build prints a `warning:` line when almost no doc section links to the code.
+6. **Find the code graph.** With `--code`, only `<repo>/graphify-out/graph.json` counts. No fallback. `graphRel()` needs the graph on the docs' drive. A docs folder in the plugin cache gets no graph link without `--code`. With no graph but code files, the command points to `/graphify` ([R33](../02-business-rules.md#r33-a-code-graph-must-exist-and-match-the-docs)).
+7. **Copy (with `--copy` only).** `src/setup.ts` copies the files to `<data>/docs/<name>/`. A failed copy removes the new folder.
+8. **Write `projects.json`.** With no file yet, the folders under `docs/` that hold files come first (`src/core/projects.ts` `hasFiles()`). The new entry is added, with its folder, graph and alias. `cwdHints` gets the lower-case repo name, or the git repo's name above it (`codeHintName()`).
+9. **Build the map.** `src/brain.ts build-mk <name>` runs after the write, in a child process. It prints a `warning:` line when almost no doc section links to the code.
 
 ### Relink (`--relink`)
 
-1. Check the set exists in `projects.json` (`unknown doc set` if not), and that `--code` or `--repo` is given. With `--repo` alone, it writes only the repo fields: no graph write and no map rebuild.
-2. Check `<repo>/graphify-out/graph.json` (same rule as step 6).
-3. Write only that set's `graph` entry, then rebuild its map. Nothing else in the entry changes.
+1. The set must exist in `projects.json`, else `unknown doc set`. `--code` or `--repo` is required.
+2. `<repo>/graphify-out/graph.json` must exist (the same rule as step 6).
+3. Only that set's `graph` entry changes, then its map is rebuilt. With `--repo` alone, no graph write and no map rebuild.
 
 ## Diagram
 
@@ -36,7 +36,7 @@ sequenceDiagram
   participant P as paths.ts and projects.ts
   participant J as projects.json
   participant B as brain.ts build-mk
-  participant M as mk.ts build
+  participant M as map/build.ts build
   participant DB as mk.db
   U->>S: /gabriel:add-docs name folder
   S->>SE: node setup.ts add-docs
@@ -53,14 +53,13 @@ sequenceDiagram
 ## Rules and states
 
 - Name, size, duplicate and copy rules: [R21](../02-business-rules.md#r21-folder-names-are-short-and-plain) and [R22](../02-business-rules.md#r22-add-docs-refuses-a-used-name-or-a-huge-folder).
-- A new doc set starts as Missing, then Ready: [03-state-machines.md](../03-state-machines.md#doc-set-map).
 - Doc sets with no `projects.json`: [R20](../02-business-rules.md#r20-without-projectsjson-every-folder-with-files-is-a-doc-set).
+- A new doc set starts as Missing, then Ready: [doc-set map](../03-state-machines.md#doc-set-map).
 
 ## Result
 
-- `<data>/projects.json` has one new entry: name, root (the folder, or `docs/<name>` with `--copy`), graph path if found, layout `auto`, an alias with the name, and with `--code` a `cwdHints` list. The hint is the lower-case repo name. If the repo sits inside a git repo, it is the git repo's name instead. `--relink` does not change `cwdHints`.
-- `<data>/mk.db` has the new doc set's rows, or a message that the map was not built. A failed build still leaves the entry in `projects.json`. The message gives the retry command.
-- From then on, a prompt that uses the name routes to this doc set (see [R12](../02-business-rules.md#r12-a-named-doc-set-gets-the-prompt-first)).
-- With `--copy`, the files are also in `<data>/docs/<name>/`.
-- With `--relink`, only the `graph` entry of that set changes, and its map is rebuilt.
+- `<data>/projects.json` has one new entry: name, root, graph path if found, layout `auto`, and an alias with the name. With `--copy` the root is `docs/<name>`.
+- `<data>/mk.db` has the new rows. A failed build keeps the entry and prints the retry command.
+- A prompt that uses the name routes to this doc set ([R12](../02-business-rules.md#r12-a-named-doc-set-gets-the-prompt-first)).
+- With `--relink`, only the `graph` entry of that set changes. `cwdHints` stays.
 - Check: `node src/brain.ts mk-status all`.

@@ -1,8 +1,8 @@
 # gabriel repo docs
 
-Developer docs for this repo, in the layout of [DOC-LAYOUT](DOC-LAYOUT.md). Docs are a lead: the code is the proof. User guides stay in [docs/](../user/).
+Developer docs for this repo, in the layout of [DOC-LAYOUT](DOC-LAYOUT.md). Docs are a lead: the code is the proof. User guides are in [docs/user/](../user/).
 
-Checked against commit: 805cd04
+Checked against commit: 3db53103000f0ede6f099fc1e0ce609163d379ac
 
 ## Which doc?
 
@@ -20,13 +20,4 @@ Checked against commit: 805cd04
 
 ## How the docs connect
 
-Caption: how the repo docs link to each other, and how they link to the code and the graph.
-
-```mermaid
-flowchart LR
-  IDX["docs/dev/README.md"] --> BIZ["business/: rules, states, workflows"]
-  IDX --> TECH["technical/: architecture, modules, dev workflow"]
-  BIZ -->|"names files and functions"| CODE["src/, eval/, skills/"]
-  TECH -->|"names files and functions"| CODE
-  GRAPH["graphify-out/graph.json"] -->|"built from"| CODE
-```
+The links between these docs, the code and the graph are drawn in [docs/README.md](../README.md#how-the-docs-connect).

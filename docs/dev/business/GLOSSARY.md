@@ -1,53 +1,53 @@
 # Glossary
 
-Terms in the order a reader meets them.
+Terms in the order a reader meets them. One line per term.
 
 - **Prompt hook**: the step that runs on each prompt and adds context. Claude Code runs it as `brain.ts hook`.
-- **Rules graph**: the graph of rule notes (from rule files and memory). Built into `graph.json`. See `src/core/rules.ts`.
+- **Rules graph**: the graph of rule notes, built from rule files and memory notes (`src/core/rules.ts`).
 - **Rule**: one item of the rules graph: a bullet or a paragraph of a rule file or memory note.
-- **Rule file**: a file the host always loads, or a file a prompt may use: for example `CLAUDE.md`, `AGENTS.md`, `preferences.md`.
+- **Rule file**: a file the host loads, such as `CLAUDE.md`, `AGENTS.md` or `preferences.md`.
 - **Memory note**: a note in a project's `memory/` folder.
-- **In context**: already loaded by the host, so gabriel never returns it again.
+- **In context**: already loaded by the host, so gabriel never returns it again ([R04](02-business-rules.md#r04-rules-already-in-context-are-not-repeated)).
+- **Rules home**: the host's rules folder, for example `~/.claude`.
 - **Doc set**: one named folder of docs that gabriel maps. It is an entry in `projects.json`. Also called a project.
-- **Alias**: a name in `projects.json` that routes a prompt to a doc set when the prompt uses it.
-- **cwdHints**: folder-name hints in `projects.json`. When the working folder path contains one, the doc set gets a small boost.
+- **Alias**: a name in `projects.json` that routes a prompt to a doc set.
+- **cwdHints**: folder-name hints in `projects.json`. A match in the working folder gives the doc set a small boost.
+- **Graph entry**: the `graph` path of a doc set in `projects.json`. A missing file shows as `GRAPH MISSING`.
 - **Map**: the searchable form of a doc set, in `mk.db`. Built from its docs and its code graph.
 - **Map block**: the text the hook adds for the map: doc hits, code hits, `↔` links and "2 links away" lines.
-- **Two links away**: a code name reached by two strong links from a top code hit. Set per doc set by `chain` in `projects.json`. See [R34](02-business-rules.md#r34-two-links-away-code-names).
-- **Session pin**: a list of doc sets (`gabriel use <set>`). The session then searches only those doc sets, until `gabriel use auto`. See [R35](02-business-rules.md#r35-session-pin).
-- **Neuron**: one node of the map: a doc section or a code class or file.
+- **Neuron**: one node of the map: a doc section, a code class or a code file.
 - **Synapse**: a link between two neurons in the map.
-- **Code graph**: `graphify-out/graph.json`, made by `/graphify`. gabriel reads it for code neurons and links. See [R33](02-business-rules.md#r33-a-code-graph-must-exist-and-match-the-docs).
-- **Graph entry**: the `graph` path of a doc set in `projects.json`, relative to its root or absolute. A missing file is `GRAPH MISSING` in status.
-- **Relink**: `add-docs <name> --code <repo> --relink`. Sets only the graph entry of a doc set, then rebuilds its map. See [W03](workflows/W03-add-docs.md).
+- **Seed**: a neuron that a prompt directly hits, by words or meaning. A search spreads from its seeds.
+- **Spreading search**: the map search. It starts from seeds and passes weight along links for a few rounds.
+- **Two links away**: a code name reached by two strong links from a top code hit. Set per doc set by `chain` ([R34](02-business-rules.md#r34-two-links-away-code-names)).
+- **Session pin**: a list of doc sets for one session. The session searches only those sets until `gabriel use auto` ([R35](02-business-rules.md#r35-session-pin)).
+- **Code graph**: `graphify-out/graph.json`, made by `/graphify`. gabriel reads it for code neurons and links ([R33](02-business-rules.md#r33-a-code-graph-must-exist-and-match-the-docs)).
 - **Wrong-repo warning**: the build's warning that almost no doc section links to the code graph. Fix it with a relink.
-- **Seed**: a neuron that a prompt directly hits (by words or meaning). A search spreads from its seeds.
-- **Spreading search**: the map search. It starts from seeds and passes weight to linked neurons for a few rounds.
-- **Fallback**: the general public docs doc set. It answers only when no doc set does, and is marked as background reading.
-- **Sources**: the files a map was built from: the graph and every doc file. A change in them makes the map stale.
+- **Relink**: `add-docs <name> --code <repo> --relink`. It sets only the graph entry of a doc set, then rebuilds its map ([W03](workflows/W03-add-docs.md)).
+- **Fallback**: the general public docs doc set. It answers only when no doc set does, and is marked as background reading ([R10](02-business-rules.md#r10-general-docs-answer-only-when-no-doc-set-does)).
+- **Sources**: the files a map was built from: the graph and every doc file.
 - **Stale**: a map whose sources, format or model changed since the build.
-- **Learned link**: a link the map gets when a file is opened after a map was shown. See [03-state-machines.md](03-state-machines.md#learned-link).
+- **Learned link**: a link the map gets when a file is opened after a map was shown ([03-state-machines](03-state-machines.md#learned-link)).
 - **Session**: one Claude Code conversation, with its own seen list and its own last map.
-- **Seen list**: the items already sent in a session. Used to avoid sending the same item twice.
+- **Seen list**: the items already sent in a session, used to avoid sending the same item twice.
 - **Compaction**: when the host shortens the conversation. The seen list resets then.
-- **Prompt history**: the saved prompts, redacted, in `history/`. Used for "Similar earlier prompts".
+- **Prompt history**: the saved prompts, redacted, in `history/`.
 - **Similar earlier prompt**: a saved prompt whose meaning is close to the new prompt (score 0.60 or more).
 - **Keyword graph**: links between keywords of past prompts, in `src/learn/graphdb.ts`.
-- **Meaning model**: a small local model (`Xenova/all-MiniLM-L6-v2`) that turns text into numbers. Used for meaning search.
-- **Vector**: the numbers the meaning model gives for one text. Kept in `vectors.json` or `mk.db`.
-- **Words and synonyms**: the search without the meaning model. Synonyms come from `src/core/thesaurus.json` and the user's private thesaurus.
-- **Data folder**: the folder with all gabriel state. `~/.gabriel` by default; the full order is in [01-architecture](../technical/01-architecture.md#data-flow).
+- **Meaning model**: a small local model (`Xenova/all-MiniLM-L6-v2`) that turns text into numbers for meaning search.
+- **Vector**: the numbers the meaning model gives for one text, kept in `vectors.json` or `mk.db`.
+- **Words and synonyms**: the search without the meaning model. Synonyms come from `src/core/thesaurus.json` and the user's own thesaurus.
+- **Data folder**: the folder with all gabriel state. `~/.gabriel` for new installs ([01-architecture](../technical/01-architecture.md#data-files)).
 - **Host**: the tool that runs gabriel: `claude`, `codex`, `gemini`, `copilot` or `generic`.
 - **Host adapter**: the code in `src/hosts/` that reads a host's input and writes its output.
-- **Rules home**: the host's rules folder, for example `~/.claude`.
-- **Setup hint**: the one-line note to run `/gabriel:setup`, shown until setup is done.
-- **Tip**: one short tip per session, shown to the user only.
+- **Setup hint**: the one-line note to run `/gabriel:setup`, shown until setup is done ([R29](02-business-rules.md#r29-setup-hint-until-setup-is-done)).
+- **Tip**: one short tip per session, shown to the user only ([R28](02-business-rules.md#r28-one-tip-per-session)).
 - **Eval case**: one test question with the doc section and code class it should find. Kept in `sets/<name>/eval-cases.json`.
-- **Suggested case**: an eval case that gabriel writes from a doc section. The user reviews it before it counts.
-- **Strict score**: the count of eval cases where the expected doc section and code class are found. A case that allows either one passes with one of them. Output line: `strict N/T`.
+- **Suggested case**: an eval case that gabriel writes from a doc section. It counts only after the user reviews it.
+- **Strict score**: the count of eval cases where the expected doc section and code class are found. Output line: `strict N/T`.
 - **Quiet score**: the count of unrelated questions that show no map block.
-- **Held-out cases**: eval cases kept back from training. Used to judge a tuned model.
-- **Rank weights** (`rank.json`): the ranking settings of one doc set, trained by retrain.
-- **Retrain**: trains new rank weights and keeps them only when the strict score does not fall. See [W06](workflows/W06-eval-and-retrain.md).
+- **Held-out cases**: eval cases kept back from training. They judge a tuned model.
+- **Ranking weights** (`rank.json`): the ranking settings of one doc set, trained by retrain.
+- **Retrain**: trains new rank weights and keeps them only when the strict score does not fall ([W06](workflows/W06-eval-and-retrain.md)).
 - **Tune**: optional fine-tune of the meaning model on the user's eval cases. Kept only when it wins.
 - **Stack docs**: public docs for the user's languages and frameworks, saved under `docs/stack/`. Background reading.

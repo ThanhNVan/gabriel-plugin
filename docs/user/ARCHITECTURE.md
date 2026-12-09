@@ -1,79 +1,55 @@
 # Architecture
 
-How gabriel works inside, in short. Read the [README](../../README.md) first. For the step-by-step flows, with diagrams, see [WORKFLOWS.md](WORKFLOWS.md).
+How gabriel works, in short. Read the [README](../../README.md) first. The step-by-step flows are in [WORKFLOWS](WORKFLOWS.md).
 
-gabriel has two parts:
+Key ideas:
+- Gabriel has two parts: a rules graph and a map.
+- Each prompt runs a hook, which adds the matching rules.
+- The agent gets doc sections and code names through two MCP tools.
+- Gabriel does the retrieval steps of RAG. The model writes the answer.
+- The hook never blocks a prompt. Errors print nothing.
+- Other hosts reach gabriel through their own adapter.
 
-- **Rules graph.** Short rules and memory notes from your host's rules folder (`~/.claude` for Claude Code).
-- **Map.** Doc sections and code names from your doc folders.
+## The two parts
 
-A graph is a set of nodes joined by links. gabriel calls each node a "neuron" in its code and in its map search.
+- **Rules graph.** Short rules and memory notes from your host's rules folder. For Claude Code, that is `~/.claude`.
+- **Map.** Doc sections and code names from your doc folders, linked to each other.
+
+A graph is a set of nodes joined by links. Gabriel calls each node a "neuron".
 
 ## How a prompt is handled
 
-Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook (`hooks/hooks.json`). The hook runs `src/brain.ts hook --no-map`. It adds the rules that match the prompt. The agent gets doc sections and code names through the MCP tools `gabriel_search` and `gabriel_read`. `/gabriel <question>` adds the map to the context.
+Each time you send a prompt, Claude Code runs the `UserPromptSubmit` hook from `hooks/hooks.json`. The hook adds the rules that match the prompt. It does not add the map. For Claude Code, the hook does not add the map. The agent asks for doc sections and code names through the MCP tools `gabriel_search` and `gabriel_read`. Type `/gabriel <question>` to show the map in the chat.
+
+Prompts with fewer than 4 words, and prompts that start with `/`, skip the search.
 
 Codex CLI, Gemini CLI and other tools run the same steps through their own adapter. See [HOSTS](HOSTS.md).
 
-The hook never blocks a prompt. Any error prints nothing.
+The hook never blocks a prompt. If an error happens, it prints nothing.
 
-## gabriel as a RAG pipeline
+## Gabriel as a RAG pipeline
 
-gabriel does the first five steps of retrieval-augmented generation (RAG). The model does step 6. Three differences from a plain RAG pipeline:
+Retrieval-augmented generation (RAG) has six steps. Gabriel does the first five. The model does step 6. Three things differ from a plain RAG pipeline:
 
 - The index joins doc chunks and the code graph in one map.
-- The question is encoded two ways: as words and as a meaning vector.
-- A learn step uses the files that the model opens after a map.
+- Each question is encoded two ways: as words and as a meaning vector.
+- A learning step uses the files that the model opens after a map.
 
-```mermaid
-flowchart LR
-  subgraph IDX["1. Index (offline: build-mk, src/map/build.ts)"]
-    G["graphify-out/graph.json"] --> CN["code neurons + synapses"]
-    D["docs/*.md"] --> DC["doc chunks + links"]
-    CN --> KW["kw / df keyword tables"]
-    DC --> KW
-    DC --> V["vec, vech, vecc (local embedder)"]
-    KW --> DB[("map SQLite")]
-    V --> DB
-  end
+The steps are:
 
-  Q["2. Question: UserPromptSubmit, brain.ts hook()"] --> SK{"slash, under 4 words, or harness message?"}
-  SK -- yes --> X["no map / tip only"]
-  SK -- no --> E
+1. Index. Doc chunks, code names and links go into a local database, with word tables and meaning vectors.
+2. Question. The prompt is encoded as words, synonyms and a meaning vector.
+3. Retrieve. Gabriel finds the best doc set, scores the matches, and checks a gate. Below the gate, no map is shown.
+4. Spread. Matches spread activation over the code graph, to find related code names.
+5. Augment. Gabriel formats the map, removes duplicates, and adds rules. It sends the text to the host.
+6. Generate. The model answers. Gabriel does not write the answer.
 
-  subgraph ENC["3. Encode (two ways)"]
-    E["prompt"] --> W["words + synonyms + heading words (search.ts expand)"]
-    E --> PV["prompt vector pv (embed.ts getEmbedder)"]
-  end
-
-  subgraph RET["4. Retrieve (search.ts)"]
-    R0["searchAll: route to best doc set"] --> S1["seedByWords + seedByMeaning + memorySeeds"]
-    S1 --> GT{"gate: strong enough?"}
-    GT -- no --> NM["no map"]
-    GT -- yes --> SP["spread: activation over code graph"]
-    SP --> RK["pickResults, rankDocRows"]
-    RK --> RR["rerankMap (optional model)"]
-  end
-
-  W --> R0
-  PV --> R0
-  DB --> R0
-
-  subgraph AUG["5. Augment"]
-    F["format: map block, 2200 chars"] --> M["capText + dedupe, + rules (6 max) + history (2 max)"]
-    M --> O["writeOutput: additionalContext"]
-  end
-  RR --> F
-
-  O --> GEN["6. Generate: the model answers (not gabriel)"]
-  GEN -. "items read or files edited" .-> L["Learn: gabriel_read, or Gemini AfterTool touchedHook"]
-  L -. "memory seeds" .-> S1
-```
+Learning runs after step 6. When the model opens a file that a map showed, gabriel links the prompt's seeds to that file's main types.
 
 ## Where the detail is
 
-- [How matching works](../dev/technical/05-matching.md): the rules graph, the map build, the search, ranking, routing, learning, dedupe, the hint line, and the files in the data folder.
-- [Architecture for developers](../dev/technical/01-architecture.md): the code parts, the data flow and the key decisions.
+- [How matching works](../dev/technical/05-matching.md): the rules graph, the map build, the search, ranking, routing and learning.
+- [Architecture for developers](../dev/technical/01-architecture.md): the code parts and key decisions.
 
 ## Related
 

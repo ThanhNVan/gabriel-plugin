@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "docs/dev/README.md": {
-    "mtime": 1796635253.6670516,
-    "seen": 1796671629.3584516,
-    "ast_hash": "0a648c27e5abbabd7920ecc696b91d94",
+    "mtime": 1796671825.0540767,
+    "seen": 1796782412.403657,
+    "ast_hash": "d73a6ac3baacc075ee1701fd6a5ed23c",
     "semantic_hash": ""
   },
   "docs/dev/business/01-domain-map.md": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "docs/dev/technical/04-eval-results.md": {
-    "mtime": 1796630338.9020329,
-    "seen": 1796635144.428322,
-    "ast_hash": "280c5222557ad56419ece842d39f1953",
+    "mtime": 1796777608.3661048,
+    "seen": 1796782412.403687,
+    "ast_hash": "358537ca65f3cc50cb12f3ac4644f58f",
     "semantic_hash": ""
   },
   "docs/dev/technical/05-matching.md": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "docs/dev/technical/findings.md": {
-    "mtime": 1796544497.5514936,
-    "seen": 1796635144.4283257,
-    "ast_hash": "527ed06a45479eeb53812412b6294d46",
+    "mtime": 1796777634.8767023,
+    "seen": 1796782412.4036922,
+    "ast_hash": "74439fae56aee688068ebe05f8a596a9",
     "semantic_hash": ""
   },
   "docs/user/ADDING-DOCS.md": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "eval/eval-map.ts": {
-    "mtime": 1796664956.202777,
-    "seen": 1796671629.3582063,
-    "ast_hash": "a0713951ffdc91f2e921d0d2736801ac",
+    "mtime": 1796749345.86129,
+    "seen": 1796782412.403347,
+    "ast_hash": "4150e1a330541bc9300a890d936639f1",
     "semantic_hash": ""
   },
   "eval/eval-model.ts": {
@@ -792,8 +792,8 @@
     "semantic_hash": ""
   },
   "src/learn/rerank.ts": {
-    "mtime": 1796660769.8606596,
-    "seen": 1796671629.3582726,
+    "mtime": 1796777525.2598186,
+    "seen": 1796782412.403424,
     "ast_hash": "f5a46d8ba9691ed9aa64587438879ba6",
     "semantic_hash": ""
   },
@@ -882,8 +882,8 @@
     "semantic_hash": ""
   },
   "src/map/shared.ts": {
-    "mtime": 1796649570.551589,
-    "seen": 1796671629.3582988,
+    "mtime": 1796777521.427835,
+    "seen": 1796782412.4034572,
     "ast_hash": "6e69deb039f6108ed78e6064095ff2a7",
     "semantic_hash": ""
   },
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "test/test-eval-map.ts": {
-    "mtime": 1796664931.1834607,
-    "seen": 1796671629.3583465,
-    "ast_hash": "cc11e3bcfbb83af53f4a783412811eb9",
+    "mtime": 1796777970.0805972,
+    "seen": 1796782412.4035175,
+    "ast_hash": "7b8819254d715580156b4185e1107d34",
     "semantic_hash": ""
   },
   "test/test-extract.ts": {

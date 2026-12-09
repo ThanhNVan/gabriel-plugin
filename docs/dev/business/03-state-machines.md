@@ -1,10 +1,10 @@
 # 03 State machines
 
-Two things have real states in the code: a doc set's map, and a learned link. Rules that move them are in [02-business-rules.md](02-business-rules.md).
+Two things have real states in the code: a doc set's map, and a learned link. The rules that move them are in [02-business-rules.md](02-business-rules.md).
 
 ## Doc-set map
 
-A doc set is a project in `projects.json`. Its map lives in `mk.db`, one set of rows per doc set. The states are:
+A doc set is a project in `projects.json`. Its map lives in `mk.db`, with one set of rows per doc set.
 
 | State | Meaning | How to see it |
 |---|---|---|
@@ -24,26 +24,23 @@ stateDiagram-v2
   Building --> Stale : build fails and old rows stay (R17)
   Ready --> Stale : a doc, the graph, the format or the model changed (R16)
   Stale --> Building : background check starts a build (R18) or update runs
-  note right of Missing
-    The background check rebuilds the first stale doc set; a set whose graph file is missing is skipped.
-    Other doc sets are built on request (R19, R22).
-  end note
 ```
 
 Notes:
 
-- A lock file older than 10 minutes counts as no lock. A new build may then start (R18).
-- The background check runs at most once a minute (R18). It is not a state. It only starts a build from Stale.
+- A lock older than 10 minutes counts as no lock. A new build may then start ([R18](02-business-rules.md#r18-background-builds-one-at-a-time-checked-each-minute)).
+- The background check is not a state. It runs at most once a minute and only starts a build from Stale.
+- A set whose graph file is missing is skipped by the background check. Other sets are built on request ([R19](02-business-rules.md#r19-new-doc-folders-join-only-when-they-hold-files), [R22](02-business-rules.md#r22-add-docs-refuses-a-used-name-or-a-huge-folder)).
 
 ## Learned link
 
-A learned link joins a doc or code neuron to a code neuron. It is made when a file is opened or edited after a map was shown (see [W05](workflows/W05-learning-from-use.md)). Its weight grows each time, fades with time, and is removed when it is too weak or a neuron is gone.
+A learned link joins a doc or code neuron to a code neuron. It is made when a file is opened or edited after a map was shown ([W05](workflows/W05-learning-from-use.md)). Its weight grows with each confirmation and fades with time. It is removed when it is too weak or a neuron is gone.
 
 | State | Meaning | Used in search? |
 |---|---|---|
-| New | Confirmed once (`n` = 1). | No (needs 2, R23). |
-| Confirmed | Confirmed at least twice. Its weight halves every 45 days (R23). | Yes, only to spread (R24). |
-| Faded | Weight under 0.02. | No. Removed at the next map build (R23). |
+| New | Confirmed once (`n` = 1). | No, needs 2 ([R23](02-business-rules.md#r23-a-learned-link-needs-two-confirmations-and-fades)). |
+| Confirmed | Confirmed at least twice. Its weight halves every 45 days. | Yes, only to spread ([R24](02-business-rules.md#r24-learned-links-never-start-a-search)). |
+| Faded | Weight under 0.02. | No. Removed at the next map build. |
 | Removed | Gone from `learn`. | Not stored. |
 
 Caption: the states of a learned link, from New to Confirmed, then Faded and Removed.
@@ -62,5 +59,5 @@ stateDiagram-v2
 
 Notes:
 
-- A link that is New or Confirmed is kept only when its neurons still exist (`integrate()`).
-- `brain.ts learn-show` lists the strongest links with their faded weight. `brain.ts learn-reset [name]` removes all of them, or only one doc set's with a name.
+- A New or Confirmed link is kept only while its neurons exist (`integrate()`).
+- `brain.ts learn-show` lists the strongest links with their faded weight. `brain.ts learn-reset [name]` removes all of them, or only one doc set's links.

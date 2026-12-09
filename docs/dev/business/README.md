@@ -4,7 +4,7 @@ gabriel is a Claude Code plugin. On each prompt it adds the rules and doc sectio
 
 It helps when a repo has many rule files, docs and a code graph. Without it, the model must find these by itself on every prompt.
 
-Data stays on the user's PC. After setup, gabriel's own code makes no network call while a prompt is handled. See [02-business-rules.md](02-business-rules.md#r30-nothing-leaves-the-machine-after-setup).
+Data stays on the user's PC. After setup, gabriel's own code makes no network call while a prompt is handled ([R30](02-business-rules.md#r30-nothing-leaves-the-machine-after-setup)).
 
 ## Who uses it
 

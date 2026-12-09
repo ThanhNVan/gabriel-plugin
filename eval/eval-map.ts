@@ -80,6 +80,16 @@ function rowExtra(c: EvalCase, res: Res) {
   };
 }
 
+function poolDumpRow(c: EvalCase, res: Res) {
+  const pool = res?.pool || [], code = c.code ? rx(c.code) : null, file = c.file ? rx(c.file) : null;
+  const poolSources: Record<string, number> = {};
+  const hits = pool.flatMap((item, rank) => {
+    poolSources[item.source] = (poolSources[item.source] || 0) + 1;
+    return code?.test(item.label) ? [{ rank, label: item.label, file: item.file, source: item.source, fileOk: !!file && file.test(item.file.replace(/\\/g, '/')) }] : [];
+  });
+  return { id: c.id, code: c.code, file: c.file, poolSize: pool.length, poolSources, labelInPool: hits.length, rightFileInPool: file ? hits.some((hit) => hit.fileOk) : null, hits, shown: (res?.code || []).slice(0, 8).map((x) => x.n.label) };
+}
+
 function noiseOf(c: EvalCase, res: Res) {
   if (c.none || !c.doc) return null;
   const doc = rx(c.doc);
@@ -146,11 +156,11 @@ const projectDir = (name: string): string => { const P = getProject(name); retur
 function caseCwd(c: Pick<EvalCase, 'cwd' | 'project'>, cwd: string, dirOf: (project: string) => string = projectDir): string {
   return c.cwd || (c.project ? dirOf(c.project) : '') || cwd;
 }
-type CaseOpts = { DEFAULT: string; embed: Embedder | null; rankOpt?: Partial<SearchOpts>; rr?: Rerank | null; scorer?: Scorer; route?: boolean; sessionGate?: boolean; cwd?: string; why?: boolean; noRepo?: boolean; learn?: boolean };
-async function searchCase(c: EvalCase, { DEFAULT, embed, rankOpt = {}, rr = null, scorer = null, route = false, sessionGate = false, cwd = '', why = false, noRepo = false, learn = false }: CaseOpts) {
+type CaseOpts = { DEFAULT: string; embed: Embedder | null; rankOpt?: Partial<SearchOpts>; rr?: Rerank | null; scorer?: Scorer; route?: boolean; sessionGate?: boolean; cwd?: string; why?: boolean; noRepo?: boolean; learn?: boolean; pool?: boolean };
+async function searchCase(c: EvalCase, { DEFAULT, embed, rankOpt = {}, rr = null, scorer = null, route = false, sessionGate = false, cwd = '', why = false, noRepo = false, learn = false, pool = false }: CaseOpts) {
   const pv = embed ? (await embed([c.q]))[0] ?? null : null;
   const t0 = Date.now();
-  let res0 = route ? mk.searchAll(homeDir(), c.q, { pv, learn, ...(sessionGate ? {} : { strong: 0 }), cwd: caseCwd(c, cwd), why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) }) : mk.search(homeDir(), c.q, { pv, learn, project: c.project || DEFAULT, why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr ? { pool: true } : {}) });
+  let res0 = route ? mk.searchAll(homeDir(), c.q, { pv, learn, ...(sessionGate ? {} : { strong: 0 }), cwd: caseCwd(c, cwd), why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr || pool ? { pool: true } : {}) }) : mk.search(homeDir(), c.q, { pv, learn, project: c.project || DEFAULT, why, noRepo, ...(chainOpt ? { chain: chainOpt } : {}), ...codeOpt, ...rankOpt, ...(rr || pool ? { pool: true } : {}) });
   if (rr) res0 = await rr.rerankMap(res0, c.q, scorer, 30000);
   const own = c.project || DEFAULT, res = route && res0 && !c.none ? (res0.project === own ? res0 : (res0.also || []).find((a) => a.project === own) || null) : res0;
   return { res0, res, pv, ms: Date.now() - t0 };
@@ -162,14 +172,16 @@ async function evalProject(DEFAULT: string, casesFile: string, embed: Embedder |
   const cases = loadCases(casesFile, { set: opt('--set'), tier: opt('--tier'), area: opt('--area'), half });
   if (half) console.log(`half: ${half} (${cases.length} cases)`);
   for (const [k, v] of Object.entries(codeOpt)) console.log(`${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}: ${String(v)}`);
-  const rows: Row[] = [];
+  const rows: Row[] = [], poolRows: ReturnType<typeof poolDumpRow>[] = [], poolFile = opt('--pool-dump');
   for (const c of cases) {
     const start = Date.now();
-    const { res0, res, ms: searchMs } = await searchCase(c, { DEFAULT, embed, rankOpt, rr, scorer, route: flag('--route'), sessionGate: flag('--session-gate'), cwd: opt('--cwd') || '', why: flag('--why'), noRepo: flag('--no-repo'), learn: flag('--learn') });
+    const { res0, res, ms: searchMs } = await searchCase(c, { DEFAULT, embed, rankOpt, rr, scorer, route: flag('--route'), sessionGate: flag('--session-gate'), cwd: opt('--cwd') || '', why: flag('--why'), noRepo: flag('--no-repo'), learn: flag('--learn'), pool: !!poolFile });
+    if (poolFile) poolRows.push(poolDumpRow(c, res));
     const scores = rr && res ? res.code.map((x) => (x as { rs?: number }).rs).filter((s): s is number => Number.isFinite(s)) : [];   // rerankMap adds rs
     rows.push({ c, status: judge(c, res), exact: exactOf(c, res, c.project || DEFAULT), renderedStatus: judgeRendered(c, res, res0), why: flag('--why') ? whyOf(c, res) : null, alsoN: res0 && res0.also ? res0.also.length : 0, blockN: res0 ? mk.format(res0).length : 0, ms: searchMs, totalMs: Date.now() - start, best: res ? res.best : 0, docs: res ? res.docs.map((d) => short(d.n.file) + ' > ' + ((d.n.section || '').split(' > ').at(-1) ?? '')) : [], code: res ? res.code.map((x) => x.n.label) : [], commit: res ? res.commit : null, ...rowExtra(c, res), noise: noiseOf(c, res), ...(rr ? { topScore: scores.length ? Math.max(...scores) : null } : {}) });
     if (rows.length % 25 === 0) console.log(`progress ${rows.length}/${cases.length}`);
   }
+  if (poolFile) fs.writeFileSync(poolFile, JSON.stringify(poolRows, null, 1) + '\n');
   const jsonFile = opt('--json');
   if (jsonFile) fs.writeFileSync(jsonFile, JSON.stringify(rows, null, 2) + '\n');
   const rate = (rs: Row[], f: (r: Row) => boolean) => (rs.length ? `${rs.filter(f).length}/${rs.length} (${Math.round((100 * rs.filter(f).length) / rs.length)}%)` : '-');
@@ -265,5 +277,5 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-export { judge, judgeRendered, rowExtra, noiseOf, whyOf, searchCase, caseCwd, SETS };
+export { judge, judgeRendered, rowExtra, poolDumpRow, noiseOf, whyOf, searchCase, caseCwd, SETS };
 if (import.meta.main) main().catch((e: unknown) => { console.error(e); process.exitCode = 1; });

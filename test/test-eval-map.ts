@@ -6,6 +6,7 @@ import type { EvalCase } from '../eval/cases.ts';
 type Loose<F> = F extends (c: EvalCase, res: never) => infer R ? (c: Partial<EvalCase>, res: unknown) => R : never;
 const judge = em.judge as Loose<typeof em.judge>, rowExtra = em.rowExtra as Loose<typeof em.rowExtra>;
 const noiseOf = em.noiseOf as Loose<typeof em.noiseOf>, whyOf = em.whyOf as Loose<typeof em.whyOf>;
+const poolDumpRow = em.poolDumpRow as Loose<typeof em.poolDumpRow>;
 
 const res = {
   docs: [
@@ -55,5 +56,25 @@ assert.equal(caseCwd({ cwd: 'B' }, 'A', dirOf), 'B');
 assert.equal(caseCwd({ project: 'esg' }, 'A', dirOf), 'E:/esg-docs');
 assert.equal(caseCwd({ project: 'nowhere' }, 'A', dirOf), 'A');
 assert.equal(caseCwd({}, 'A', dirOf), 'A');
+
+const dump = poolDumpRow({ id: 'case', q: 'private question', code: '^Foo$', file: 'src/foo' }, { code: [], pool: [
+  { label: 'Bar', file: 'src/bar', source: 'shown' },
+  { label: 'Foo', file: 'src\\foo', source: 'meaning' },
+  { label: 'Baz', file: 'src/baz', source: 'ranked' },
+] });
+assert.equal(dump.poolSize, 3);
+assert.deepEqual(dump.poolSources, { shown: 1, meaning: 1, ranked: 1 });
+assert.equal(dump.labelInPool, 1);
+assert.equal(dump.rightFileInPool, true);
+assert.equal(dump.hits.length, 1);
+assert.equal(dump.hits[0]?.rank, 1);
+assert.equal('q' in dump, false);
+const emptyDump = poolDumpRow({ code: '^Foo$' }, { code: [] });
+assert.equal(emptyDump.poolSize, 0);
+assert.equal(emptyDump.labelInPool, 0);
+assert.deepEqual(emptyDump.hits, []);
+const noFileDump = poolDumpRow({ code: '^Foo$' }, { code: [], pool: [{ label: 'Foo', file: 'src/foo', source: 'meaning' }] });
+assert.equal(noFileDump.labelInPool, 1);
+assert.equal(noFileDump.rightFileInPool, null);
 
 console.log('ALL PASSED');
