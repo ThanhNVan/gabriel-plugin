@@ -1,12 +1,12 @@
 // Formats a project map search result as the map text block.
 import { getProject } from '../core/projects.ts';
-import { ALSO_CHARS, MAX_CHARS, DOC_CHARS, CODE_KEEP, NB_CHARS, defaultProject } from './shared.ts';
+import { ALSO_CHARS, MAX_CHARS, ASK_CHARS, DOC_CHARS, CODE_KEEP, NB_CHARS, defaultProject } from './shared.ts';
 
 // The fields format() reads. SearchResult (src/types/domain.ts) fits this shape.
 interface FNode { id?: number | null; label?: string | null; file?: string | null; loc?: string | null; section?: string | null; text?: string | null; exact?: boolean; moved?: boolean }
 interface FNb extends FNode { w: number | null }
 interface FRes { project?: string; built: number; commit?: string | undefined; docs: { n: FNode }[]; code: { n: FNode; chain?: boolean; nb?: FNb[] }[]; also?: FRes[]; printed?: (string | null | undefined)[] }
-interface Lim { max?: number; docs?: number; code?: number; ids?: boolean | undefined }
+interface Lim { max?: number; docs?: number; code?: number; ids?: boolean | undefined; asked?: boolean | undefined }   // asked: the main block gets ASK_CHARS, not MAX_CHARS
 const line = (loc: string | null | undefined) => (loc ?? '').replace(/^L/, '');
 // The "(...)" part of a code line or a neighbour line. exact true: the line on disk, with a check mark (" moved" when the name was found in another file); exact false: the file or name is not in the repo; no exact mark: today's text.
 const where = (n: FNode, file: string, withLine: boolean) => n.exact === true ? `${file}:${line(n.loc)} ✓${n.moved ? ' moved' : ''}`
@@ -23,7 +23,7 @@ function format(res: FRes | null | undefined, lim: Lim = {}): string {   // lim:
   const codeLine = (c: FRes['code'][number]) => `- code ${String(c.n.label)} (${where(c.n, String(c.n.file), true)})${c.chain ? ' 2 links away' : ''}${tag(c.n)}`;
   const codes = res.code.slice(0, lim.code ?? 99);
   let keep = lim.max ? 0 : codes.slice(0, CODE_KEEP).reduce((s, c) => s + codeLine(c).length + 1, 0);   // room kept for the first code lines: long docs must not push out an exact code hit
-  const add = (s: string) => { if (out.length - nbUsed + s.length + 1 <= (lim.max ?? MAX_CHARS) - keep) out += s + '\n'; };
+  const add = (s: string) => { if (out.length - nbUsed + s.length + 1 <= (lim.max ?? (lim.asked ? ASK_CHARS : MAX_CHARS)) - keep) out += s + '\n'; };
   let nbUsed = 0;   // neighbor lines have their own budget, so they never push a code hit out
   const addNb = (s: string) => { if (nbUsed + s.length + 1 <= NB_CHARS) { out += s + '\n'; nbUsed += s.length + 1; } };
   for (const d of res.docs.slice(0, lim.docs ?? 99)) { const before = out.length; const text = d.n.text ?? '';

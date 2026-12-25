@@ -30,14 +30,27 @@ Known gaps, and places where the docs and the code disagree. Last checked agains
 7. **Two `build-mk` processes at once are not guarded.** Map reads now wait up to 1.5 s (`openRead()` in `src/map/shared.ts`) and `mk.db` uses WAL (`openMain()` in `src/map/build.ts`). With these, 213 of 213 test searches showed a map during a real rebuild. Two `build-mk` processes running at once is still not fixed. `test/test-read-lock.ts` covers the read side.
 8. **The full-project preset has no end-to-end test.** `test/test-full-project.ts` and `test/test-coverage.ts` test each tool alone. No test runs a mixed-language repo through all 8 steps of `skills/setup/full-project.md`, or a resume. Also open (2026-11-29 review): `check-claims.ts` skips a class name without `()` with no warning, and lets keywords like `if()` pass. Undo deletes a `generated` file even when the user edited it. Fix: one real run on a small repo first ([R42](../business/02-business-rules.md#r42-full-project-preset)).
 9. **A failed question index rebuild can keep learned vectors.** The `mistakes --forget` mode in `src/brain.ts` catches a failure from `undoLearnedDq()`. It then prints "learned questions removed" anyway. The old index can still contain learned rows until `build-dq` succeeds. See [PRIVACY](../../user/PRIVACY.md#deleting-everything).
-10. **The build mines synonym groups and layers that search does not use.**
-   - `build()` in `src/map/build.ts` fills `meta('synonyms')` and the `layers` table on each build. Search dropped both (2026-12-08).
-   - The mined groups added noise and one leak.
-   - `layerPartners()` in `src/map/search-code.ts` has no caller.
-   - A mining error shows as `synonyms 0` in `mk-status`. No test covers the `xmldoc` and `route` mining paths with a real build.
-   - Next step: remove the mining, or gate it before search uses it again.
-11. **Claude Code does not learn from files it opens, but the docs said it does.** `hooks/hooks.json` has no `PostToolUse` hook, and `test/test-setup-hosts.ts` asserts that none is set. Learning from opened files therefore runs only through `gabriel_read`. Two code comments still say a `PostToolUse` hook drives it: `touchedHook` in `src/brain.ts` and `readTouched` in `src/hosts/codex.ts`. Fix: decide whether Claude Code gets the hook, then align the comments.
-12. **`node:sqlite` is imported eagerly in map code.** `src/map/shared.ts` imports `DatabaseSync` at the top.
+10. **Claude Code does not learn from files it opens, but the docs said it does.** `hooks/hooks.json` has no `PostToolUse` hook, and `test/test-setup-hosts.ts` asserts that none is set. Learning from opened files therefore runs only through `gabriel_read`. Two code comments still say a `PostToolUse` hook drives it: `touchedHook` in `src/brain.ts` and `readTouched` in `src/hosts/codex.ts`. Fix: decide whether Claude Code gets the hook, then align the comments.
+11. **`node:sqlite` is imported eagerly in map code.** `src/map/shared.ts` imports `DatabaseSync` at the top.
    Its `sqlite()` comment says the module loads lazily, so a missing module never breaks the hook.
    Only `src/learn/graphdb.ts` loads it inside a function. Risk is low on Node 24, which always ships `node:sqlite`. Fix: none decided.
+12. **`addSenders()` sees only the list before the reranker.** It looks for senders of the top 6 code hits. Often the handler a question needs comes from the code pool, and shows only after `rerankCode()`. Then no controller is added. Fix idea: run the sender step on the reranked list.
+13. **A chain line can push out a ranked code name.** `codePool()` adds every listed code item to the pool as a `shown` item, chain lines too. The reranker can then pick a chain line over a ranked name. On the 2026-12-23 eval this caused no worse row. Fix: none decided.
+14. **The eval counts a failed search as a wrong doc.** Under low memory, a search can return no docs in a few milliseconds. `judge()` in `eval/eval-map.ts` then scores the row as a miss (wrong doc), not as an error. Fix idea: count an empty result in under 200 ms as an error, and rerun it.
+15. **`private/tests/run.js` does not run.** It uses `require`, but `package.json` has `"type": "module"`, so Node stops with `require is not defined in ES module scope`. Fix idea: rename the private test files to `.cjs`, or port them to `.ts`.
+16. **The mistakes table cannot teach the code rank.**
+   - `train-rank.ts --with-mistakes` reads mistakes only at `--min-n 2` by default. Every Makillez row had `n = 1` (2026-12-24).
+   - With `--min-n 1`, only 1 of 114 code groups had its target in the pool. A mistake is a prompt where the map missed, so the asked class is rarely among the 50. The groups also take the `unknown` rows, which have no targets.
+   - A retrain with them gave held-out 240/300 against 234 without them (7 better, 6 worse). A 41-question real set gave 33 against 34. This is churn, not a gain.
+   - Fix idea: learn pool recall from mistakes, not the order of the pool.
+17. **Past misses do not help new questions.** No path turns them into recall (checked 2026-12-24).
+   - `memorySeeds()` in `src/map/search.ts` needs a memory index from `build-memory`. That index was never built, and `build-memory` skips prompts seen fewer than 2 times.
+   - Learned links (`loadLearned()`) pass at `LEARN_MIN_N = 2` (`src/map/shared.ts`). With 2 or with 1, the held-out score and every row stayed the same as with links off.
+   - In `spread()`, learned light is capped at `LEARN_CAP` of the strongest activation from words and meaning. It is too weak to bring a missed class into the pool.
+   - Fix idea: a new path, not a setting. For example, add the targets of a near past miss to `codePool()`.
+18. **A class name on several code nodes can be described from the wrong file.** `codeLabels()` and `codeByLabel()` take the least linked node.
+   - In one large doc set, 578 of 2,316 shared class names use another file, though the class has its own file (2026-12-25).
+   - Tried: take the file named after the class, the most linked one first. Held-out fell from 233 to 225 of 300 (5 better, 13 worse), so it was reverted.
+   - Possible cause, not tested: the reranker and the code rank learned from the old class texts.
+   - Fix idea: change the choice and retrain both models in one step.
 

@@ -5,8 +5,9 @@ import { getProject } from '../core/projects.ts';
 import { openRead, dbFile, docsRoot } from './shared.ts';
 import { defLine } from './repo.ts';
 
-const CODE_MAX = 120;
+const CODE_MAX = 120, DOC_MAX = 160, TEXT_MAX = 6000, LIST_MAX = 1500;
 type Row = { kind: string | null; label: string | null; file: string | null; loc: string | null };
+type SecRow = { id: number; section: string | null };
 const lineOf = (loc: string | null) => Math.max(1, Number((loc ?? '').replace(/^L/, '')) || 1);
 
 // Doc: from the heading line to the next heading of the same or a higher level.
@@ -17,16 +18,57 @@ function docSection(lines: string[], start: number) {
   return lines.slice(start - 1, end);
 }
 
-// Code: from the definition line, at most CODE_MAX lines, cut at the first blank line after the braces close.
+// Code: from the definition line to the first blank line after braces close; without braces, stop at CODE_MAX lines.
 function codeBlock(lines: string[], start: number) {
   const out: string[] = []; let depth = 0, opened = false;
-  for (let i = start - 1; i < lines.length && out.length < CODE_MAX; i++) {
+  for (let i = start - 1; i < lines.length; i++) {
+    if (!opened && out.length >= CODE_MAX) break;
     const l = lines[i] ?? '';
     if (opened && depth <= 0 && !l.trim()) break;
     out.push(l);
     for (const ch of l) { if (ch === '{') { depth++; opened = true; } else if (ch === '}') depth--; }
   }
-  return out;   // ponytail: brace count only; a language without braces gets CODE_MAX lines
+  return out;   // ponytail: brace count only; a language without braces gets CODE_MAX lines and no note
+}
+
+// Cut one line to fit avail characters, ending with " ...".
+function cutLine(line: string, avail: number) {
+  if (avail <= 0) return '';
+  if (line.length <= avail) return line;
+  return avail <= 4 ? ' ...'.slice(0, avail) : `${line.slice(0, avail - 4)} ...`;
+}
+
+// Cap a doc or code body by lines and characters, adding one continuation note when lines are left out.
+function cutBody(header: string, lines: string[], file: string, start: number, maxLines: number, maxChars: number) {
+  if (!lines.length) return { text: `${header}\n`.slice(0, maxChars), leftOut: 0, nextLine: start };
+  const all = lines.join('\n');
+  if (lines.length <= maxLines && header.length + 1 + all.length <= maxChars) return { text: `${header}\n${all}`, leftOut: 0, nextLine: start + lines.length };
+  if (lines.length === 1) return { text: `${header}\n${cutLine(lines[0] ?? '', maxChars - header.length - 1)}`.slice(0, maxChars), leftOut: 0, nextLine: start + 1 };
+  const noteOf = (kept: number) => `... (${lines.length - kept} more lines; read ${file} from line ${start + kept} for the rest)`;
+  const cap = Math.min(lines.length - 1, maxLines);
+  let kept = 0, bodyLen = 0;
+  for (let i = 0; i < cap; i++) {
+    const nextLen = bodyLen + (i > 0 ? 1 : 0) + (lines[i]?.length ?? 0);
+    if (header.length + 1 + nextLen + 1 + noteOf(i + 1).length > maxChars) break;
+    bodyLen = nextLen; kept = i + 1;
+  }
+  const n = Math.max(1, kept), note = noteOf(n);
+  const body = kept ? lines.slice(0, kept).join('\n') : cutLine(lines[0] ?? '', maxChars - header.length - 2 - note.length);
+  return { text: `${header}\n${body}\n${note}`.slice(0, maxChars), leftOut: lines.length - n, nextLine: start + n };
+}
+
+// Later sub-sections inside the same doc section, so the agent can read them by id.
+function laterSections(home: string | undefined, project: string, file: string, from: number, to: number): string[] {
+  if (from > to) return [];
+  try {
+    const db = openRead(dbFile(home));
+    try {
+      const rows = db.prepare(
+        "SELECT MIN(id) AS id, section, CAST(SUBSTR(loc, 2) AS INTEGER) AS ln FROM nodes WHERE file = ? AND project = ? AND kind = 'doc' AND loc LIKE 'L%' AND CAST(SUBSTR(loc, 2) AS INTEGER) BETWEEN ? AND ? GROUP BY loc ORDER BY ln LIMIT 20"
+      ).all(file, project, from, to) as SecRow[];
+      return rows.map((r) => `- ${project}#${r.id} ${(r.section ?? '').split(' > ').pop() ?? ''}`);
+    } finally { db.close(); }
+  } catch { return []; }
 }
 
 function readItem(home: string | undefined, id: string): { text: string; file: string | null } {
@@ -51,7 +93,22 @@ function readItem(home: string | undefined, id: string): { text: string; file: s
   // code: the stored line when it still holds the name; else search the file (defLine can pick an import line, so it comes second)
   const start = isDoc || (label && (lines[stored - 1] ?? '').includes(label)) ? stored : (defLine(text, label) || stored);
   const body = isDoc ? docSection(lines, start) : codeBlock(lines, start);
-  return { text: `${row.file}:${start}\n${body.join('\n')}`, file: abs };
+  const header = `${row.file}:${start}`, maxLines = isDoc ? DOC_MAX : CODE_MAX;
+  let out = cutBody(header, body, row.file, start, maxLines, TEXT_MAX);
+  if (isDoc && out.leftOut > 0) {
+    const res = cutBody(header, body, row.file, start, maxLines, TEXT_MAX - LIST_MAX);
+    const list = laterSections(home, project, row.file, res.nextLine, start + body.length - 1);
+    if (list.length) {
+      const cap = Math.min(LIST_MAX, TEXT_MAX - res.text.length), kept: string[] = [];
+      for (let i = 0, used = 0; i < list.length; i++) {
+        const item = list[i] ?? '';
+        if (used + 1 + item.length > cap) break;
+        kept.push(item); used += 1 + item.length;
+      }
+      if (kept.length) out = { ...res, text: `${res.text}\n${kept.join('\n')}` };
+    }
+  }
+  return { text: out.text, file: abs };
 }
 
 export { readItem };

@@ -59,4 +59,4 @@ Rule files live in the host's rules folder, for example `~/.claude` (`CLAUDE.md`
 - The prompt hook calls the rules graph, the doc-set map and the history. Limits: [02-business-rules.md](02-business-rules.md).
 - The map and the rules graph share the meaning model. Without it, both fall back to words and synonyms.
 - Learning only changes the map. It never changes the docs or the code graph.
-- Retrain rebuilds one doc set's map. It may also replace that set's ranking weights (`rank.json`). Nothing else changes.
+- Retrain rebuilds one doc set's map. It may also replace that set's ranking weights (`rank.json`), or write suggested eval cases when none exist. Nothing else changes.

@@ -12,7 +12,7 @@ Two events, in order:
 1. **Remember the seeds.** `src/learn/mk-learn.ts` `remember()` saves the prompt's top 10 seeds for this session in the `last` table. Learning uses the first 8. A fallback doc set saves nothing.
 2. **Read the file.** `src/brain.ts` `touchedHook()` takes the path from the tool input (`src/hosts/claude.ts` `readTouched`). With no session id or no path, it stops.
 3. **Check the window.** `touched()` needs a `last` row for this session, no older than 45 minutes (`LEARN_WINDOW_MS`).
-4. **Check the file.** `mk.ts` `touched()` (defined in `src/learn/mk-learn.ts`) needs the file in that doc set's map (`mapFile()`). A file counts once per map. `isRepoCodeFile()` and `noteMiss()` in `src/brain.ts` send an unknown repo code file to the session's miss list ([R38](../02-business-rules.md#r38-miss-warning)).
+4. **Check the file.** `touched()` (in `src/learn/mk-learn.ts`, re-exported by `src/map/mk.ts`) needs the file in that doc set's map (`mapFile()`). A file counts once per map. `isRepoCodeFile()` and `noteMiss()` in `src/brain.ts` send an unknown repo code file to the session's miss list ([R38](../02-business-rules.md#r38-miss-warning)).
 5. **Pick the targets.** Up to 3 main code classes of that file (`LEARN_TARGETS`), with a degree of 600 or less (`HUB`).
 6. **Learn.** For each seed and target, the link weight grows: `w + 0.2 × activation × (1 − w)`, capped at 1. The confirmation count goes up by one ([R23](../02-business-rules.md#r23-a-learned-link-needs-two-confirmations-and-fades)).
 7. **Use the link next time.** `src/map/search.ts` `search()` reads links with at least 2 confirmations. It spreads from them and never starts from them ([R24](../02-business-rules.md#r24-learned-links-never-start-a-search)).

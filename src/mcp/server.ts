@@ -15,9 +15,9 @@ const RULE = 'Ask the user first when the request is vague. Then call gabriel_se
 // Sent in the initialize reply: Claude Code shows server instructions in every session's system prompt (tool descriptions alone were skipped).
 const INSTRUCTIONS = `gabriel holds the user's project docs and code graph. For any question about a project's code, docs, rules or behavior, call gabriel_search before Grep, Glob, Read or a subagent. ${RULE}`;
 const TOOLS = [
-  { name: 'gabriel_search', description: `Search the user's doc sets and code graph. Returns doc sections and code names, each with an id like alpha#42. ${RULE}`,
+  { name: 'gabriel_search', description: 'Search project docs and code before searching files. Returns doc sections and code names with IDs for gabriel_read.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What you need: names, behavior, error text.' }, project: { type: 'string', description: 'Optional: a doc set name, or several joined by commas.' } }, required: ['query'] } },
-  { name: 'gabriel_read', description: 'Read one item from gabriel_search in full: the whole doc section or the code block. Starts with file:line. Only items with an id can be read; rules and learned lines are already complete.',
+  { name: 'gabriel_read', description: 'Read one item from gabriel_search: the doc section or code block. A long item is cut and names the line to read on from and the ids of later sections. Starts with file:line. Only items with an id can be read; rules and learned lines are complete.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'An id from gabriel_search, like alpha#42.' } }, required: ['id'] } },
 ];
 type Msg = { jsonrpc?: string; id?: number | string; method?: string; params?: { protocolVersion?: string; name?: string; arguments?: Record<string, unknown> } };

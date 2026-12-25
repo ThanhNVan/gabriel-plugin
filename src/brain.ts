@@ -41,7 +41,7 @@ import type { Trace } from './map/search-code.ts';
 
 type Hist = ReturnType<typeof history.searchHistory>;
 type PinCmd = NonNullable<ReturnType<typeof pinMod.parsePin>>;
-interface SearchFullOpts { thesaurus?: Parameters<typeof wordScores>[2]; model?: string; embed?: Embedder | null; timeoutMs?: number }
+interface SearchFullOpts { thesaurus?: Parameters<typeof wordScores>[2]; model?: string; embed?: Embedder | null; timeoutMs?: number; withHistory?: boolean }
 interface DriftSet { changed: number; commits: number; docsBehindDays: number | null; commitsSince?: number; neverChecked?: boolean }
 interface ModeCtx { arg: string | undefined; host: HostAdapter; home: string; argv: string[] }
 
@@ -68,7 +68,7 @@ async function searchFull(home: string, text: string, opts: SearchFullOpts = {})
       if (embed) {   // pv does not need the rule vectors: the map search uses it too
         const qv = (await withTimeout(embed([text.slice(0, 500)]), opts.timeoutMs || EMBED_TIMEOUT))[0] ?? [];
         pv = qv;
-        hist = history.searchHistory(home, qv, opts.model || MODEL, { max: 2, exclude: text.trim() });
+        if (opts.withHistory !== false) hist = history.searchHistory(home, qv, opts.model || MODEL, { max: 2, exclude: text.trim() });
         if (cand && vecs) for (const n of g.nodes) {
           const v = vecs.get(ehash(n));
           if (!v || v.length !== qv.length) continue;               // vector of another size: ignore
@@ -81,7 +81,7 @@ async function searchFull(home: string, text: string, opts: SearchFullOpts = {})
       }
     } catch (e) { debug('searchFull', e); /* words and synonyms only */ }
   }
-  try { // exact rare words (ids, file names) fill the free history slots: meaning search can miss them
+  if (opts.withHistory !== false) try { // exact rare words (ids, file names) fill the free history slots: meaning search can miss them
     for (const e of graphdb.lexical(home, text, tokens, { max: 2, exclude: text.trim() })) if (hist.length < 2 && !hist.some((h) => h.p === e.p)) hist.push(e);
   } catch { /* the keyword graph is optional */ }
   return { nodes: cand ? rank(g, score) : [], hist, pv };
@@ -89,7 +89,7 @@ async function searchFull(home: string, text: string, opts: SearchFullOpts = {})
 
 // The project map (mk.ts): a spreading search over the project's docs + its code graph. Empty when there is no map or nothing fits.
 // scoreFn is for tests only: undefined = the local reranker (rerank.ts), null = no rerank.
-async function mapFor(home: string, text: string, pv: number[] | null, started: number, session: string, cwd = '', scoreFn?: unknown, opts: { pins?: string[] | undefined; ids?: boolean | undefined } = {}) {
+async function mapFor(home: string, text: string, pv: number[] | null, started: number, session: string, cwd = '', scoreFn?: unknown, opts: { pins?: string[] | undefined; ids?: boolean | undefined; asked?: boolean | undefined } = {}) {
   try {
     if (Date.now() - started > MK_BUDGET_MS) return '';
     const mk = mkMod;
@@ -98,7 +98,7 @@ async function mapFor(home: string, text: string, pv: number[] | null, started: 
     const left = () => MK_BUDGET_MS - 1500 - (Date.now() - started);
     const score = scoreFn === undefined ? (left() > 0 ? await withTimeout(rr.getReranker(), left()).catch(() => null) : null) : scoreFn;   // a slow cold load must not stall the hook
     res = await rr.rerankMap(res, text, score, left());   // the reranker keeps today's list on any problem
-    const out = mk.format(res, { ids: opts.ids });
+    const out = mk.format(res, { ids: opts.ids, asked: opts.asked });
     if (session) mk.remember(home, session, res, Date.now(), { prompt: text, printed: res ? res.printed : [], project: res ? undefined : mk.cwdProject(cwd) || undefined });   // remembers the prompt and files shown with the pre-rerank seeds
     return out;
   } catch (e) { debug('mapFor', e); return ''; }
@@ -196,7 +196,7 @@ function refreshMapInBackground(home: string) {
   } catch (e) { debug('refreshMapInBackground', e); /* never block a prompt */ }
 }
 
-async function search(home: string, text: string, opts: SearchFullOpts = {}) { return (await searchFull(home, text, opts)).nodes; }
+async function search(home: string, text: string, opts: SearchFullOpts = {}) { return (await searchFull(home, text, { withHistory: false, ...opts })).nodes; }
 
 function format(nodes: RankedRule[]) {
   let out = 'Relevant rules from the brain graph (matched to this prompt):\n';
@@ -387,7 +387,7 @@ function noteHint(sid: string) {
 
 // The items for one prompt: rules, the project map, similar earlier prompts. Logs the prompt and starts the background refreshes.
 // withMap false (hook --no-map): no map block; the agent pulls docs and code with gabriel_search. A pinned session gets one line naming the sets to pass.
-async function gather(prompt: string, sid: string, cwd: string, { withMap = true, pinned = [] as string[] } = {}) {
+async function gather(prompt: string, sid: string, cwd: string, { withMap = true, pinned = [] as string[], asked = false } = {}) {
   const started = Date.now();
   const { nodes, hist, pv } = await searchFull(homeDir(), prompt);
   try { history.append(homeDir(), prompt, cwd); } catch { /* history is optional */ }
@@ -395,18 +395,20 @@ async function gather(prompt: string, sid: string, cwd: string, { withMap = true
   refreshMapInBackground(homeDir());
   const parts: string[] = [];
   if (nodes.length) parts.push(format(nodes));
-  const map = withMap ? await mapFor(homeDir(), prompt, pv, started, sid, cwd) : '';
+  const map = withMap ? await mapFor(homeDir(), prompt, pv, started, sid, cwd, undefined, { asked }) : '';
   if (map) parts.push(map);
   // a head plus one "- " item: dedupe() keeps only blocks with items (and shows the line once per session context)
   if (!withMap && pinned.length) parts.push(`gabriel pin:\n- this session is pinned to ${pinned.join(', ')}. Pass project "${pinned.join(',')}" to gabriel_search.`);
-  if (!withMap) {   // open the PreToolUse gate: the doc set this prompt is about, routed with the meaning vector (no rerank, no map text)
+  if (!withMap) {   // open the PreToolUse gate: the doc set this prompt is about, routed with the meaning vector (no rerank, no repo reads, no map text)
     let related = '';
-    try { related = mkMod.searchAll(homeDir(), prompt, { pv, cwd, session: sid, pins: pinned, deadline: started + MK_BUDGET_MS - 1500 })?.project ?? ''; } catch (e) { debug('gate route', e); }
+    try { related = mkMod.searchAll(homeDir(), prompt, { pv, cwd, session: sid, pins: pinned, noRepo: true, deadline: started + MK_BUDGET_MS - 1500 })?.project ?? ''; } catch (e) { debug('gate route', e); }
     if (related && getProject(related)?.fallback) related = '';   // the general tech docs are internet background, not a project: warn only
     gateMod.markAsk(sid, prompt, cwd, related);
+    if (!pinned.length) {   // no map and no pin: name the routed set to match the gate, else the folder's set
+      const here = mkMod.cwdProject(cwd), target = related || here;
+      if (target) parts.push(`gabriel:\n- ${related && related !== here ? 'this question is about' : 'this folder belongs to'} ${target}. Call gabriel_search (project "${target}") before you search files.`);
+    }
   }
-  const here = !withMap && !pinned.length ? mkMod.cwdProject(cwd) : null;   // no map and no pin: point the agent at the folder's doc set
-  if (here) parts.push(`gabriel:\n- this folder belongs to ${here}. Call gabriel_search (project "${here}") before you search files.`);
   if (hist.length) parts.push(history.formatHistory(hist));
   return parts;
 }
@@ -525,7 +527,7 @@ async function hook(host: HostAdapter) {
     if (asked === '') { await hintOnly(); return; }
     if (asked === null && skipReason(prompt)) { await hintOnly(); return; }
     // --no-map: the map comes through MCP (gabriel_search); "/gabriel <question>" still shows it, since the user asked for it
-    const parts = await gather(asked ?? prompt, sid, cwd, { withMap: asked !== null || !process.argv.includes('--no-map'), pinned });
+    const parts = await gather(asked ?? prompt, sid, cwd, { withMap: asked !== null || !process.argv.includes('--no-map'), pinned, asked: asked !== null });
     if (!parts.length) { await hintOnly(); return; }
     const { text: additionalContext, skipped, save } = dedupe(homeDir(), capText(parts.join('\n'), host.maxChars), sid, transcriptPath);
     const hint = noteHint(sid);   // the setup hint first; then the warnings; then one tip per session
@@ -560,10 +562,10 @@ async function contextText(prompt: string, sid: string, host: HostAdapter, trans
 async function searchText(query: string, { project = '', session = '', cwd = '', dedupe: useDedupe = true }: { project?: string | undefined; session?: string | undefined; cwd?: string | undefined; dedupe?: boolean | undefined } = {}) {
   if (!query.trim()) return 'gabriel: empty query.';
   const started = Date.now();
-  const { nodes, pv } = await searchFull(homeDir(), query);
+  const { nodes, pv } = await searchFull(homeDir(), query, { withHistory: false });
   const parts: string[] = [];
   if (nodes.length) parts.push(format(nodes));
-  const map = await mapFor(homeDir(), query, pv, started, session, cwd, undefined, { pins: project ? project.split(',').map((p) => p.trim()).filter(Boolean) : undefined, ids: true });   // "a,b": the sets of a pinned session
+  const map = await mapFor(homeDir(), query, pv, started, session, cwd, undefined, { pins: project ? project.split(',').map((p) => p.trim()).filter(Boolean) : undefined, ids: true, asked: true });   // "a,b": the sets of a pinned session
   if (map) parts.push(map);
   if (!parts.length) return `gabriel: nothing found for "${query}".`;
   if (!useDedupe || !session) return parts.join('\n');
@@ -797,7 +799,7 @@ const MODES: Record<string, { args: string; run: (ctx: ModeCtx) => void | Promis
         names.forEach((p, i) => {
           const s = mk.status(home, p), gp = mk.graphPathOf(p), P = getProject(p), rp = P?.repo;
           const lines = statusBlock({ label: P?.label ?? p, name: p, s, graphPath: gp, graphExists: !!gp && fs.existsSync(gp), repo: rp, repoExists: !!rp && fs.existsSync(rp), fix: fixFor(p, s, gp), drift: driftSets[p] });
-          lines.forEach((l, index) => { console.log(index === 0 ? `${l}, synonyms ${s.nSyn ?? 0}, layer links ${s.nLayers ?? 0}` : l); });
+          lines.forEach((l) => { console.log(l); });
           if (i < names.length - 1) console.log('');   // one empty line between doc sets
         });
       } else {

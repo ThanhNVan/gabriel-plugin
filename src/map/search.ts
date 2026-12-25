@@ -9,7 +9,7 @@ import { rowScore, loadRank, rankDocs, gapOf } from './rank.ts';
 import { effective } from '../learn/mk-learn.ts';
 import * as Mem from '../learn/memory.ts';
 import { load } from './dq.ts';
-import { seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addExactLines, codePool, toNode, txt, n0 } from './search-code.ts';
+import { seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addSenders, addDocNamed, addExactLines, codePool, toNode, txt, n0 } from './search-code.ts';
 import type { Hit, PoolItem, Seed, Trace, SearchOpts, SearchState } from './search-code.ts';
 import { blob, num, type Row } from '../types/db.ts';
 import { isObj } from '../types/json.ts';
@@ -373,6 +373,8 @@ function search(home: string | undefined, text: string, opts: SearchOpts = {}): 
     pairHandlers(S);
     if (rankDocRows(S) !== undefined) return null;   // the nothing-to-show stop
     addNeighbours(S);
+    addSenders(S);
+    addDocNamed(S);
     addExactLines(S);
     if (opts.pool) codePool(S);
     const { docs, code, feat, why, ranked, info, best, nSeeds, seedKeys, learned, pool } = S;

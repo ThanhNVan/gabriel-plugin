@@ -4,7 +4,7 @@
 
 The user sends a prompt in a host with the gabriel hook. In Claude Code, `UserPromptSubmit` in `hooks/hooks.json` runs `node src/brain.ts hook --no-map`. With `--no-map` the hook adds no map. The agent pulls one with `gabriel_search`. `/gabriel <question>` adds the map.
 
-When the folder belongs to a doc set (`cwdProject()`) and no pin is set, the hook adds one line that names the set. The hook also saves the routing result for the `PreToolUse` gate (`src/cli/gate.ts`).
+With `--no-map` and no pin, the hook adds one line that names the set the prompt routes to, else the folder's set (`cwdProject()`). The hook also saves that routing result for the `PreToolUse` gate (`src/cli/gate.ts`), so both name the same set.
 
 ## Steps
 
@@ -18,7 +18,7 @@ When the folder belongs to a doc set (`cwdProject()`) and no pin is set, the hoo
 8. The rules block keeps at most 6 rules. `MAX_CHARS` in `src/brain.ts` cuts it at 2400 characters ([R03](../02-business-rules.md#r03-rules-block-at-most-6-rules-and-2400-characters)).
 9. `src/brain.ts` `mapFor()` calls `searchAll()` in `src/map/search.ts`, with the session pin. `src/map/repo.ts` `exactLines()` sets each code line ([R36](../02-business-rules.md#r36-exact-code-lines)).
 10. With `rerankModel` set, `src/learn/rerank.ts` `rerankMap()` reorders the code pool. On a problem the list stays.
-11. The search stops after 11 s. Limits are in `src/map/shared.ts` (`MAX_CHARS` 2200). See [R08](../02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters), [R09](../02-business-rules.md#r09-one-doc-set-leads-a-close-second-gets-a-short-block) and [R34](../02-business-rules.md#r34-two-links-away-code-names).
+11. The search stops after 11 s. Limits are in `src/map/shared.ts` (`MAX_CHARS`, `ASK_CHARS`). See [R08](../02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters), [R09](../02-business-rules.md#r09-one-doc-set-leads-a-close-second-gets-a-short-block) and [R34](../02-business-rules.md#r34-two-links-away-code-names).
 12. `format()` in `src/map/format.ts` builds the map block. `mk.remember()` (`src/learn/mk-learn.ts` `remember()`) stores the seeds for learning ([W05](W05-learning-from-use.md)).
 13. `src/learn/history.ts` `searchHistory()` adds up to 2 earlier prompts that score 0.60 or more. `src/learn/graphdb.ts` `lexical()` fills free slots with exact rare words. `formatHistory()` formats them.
 14. `src/brain.ts` `capText()` cuts the text to the host limit. Codex sets 9000 in `src/hosts/codex.ts`.

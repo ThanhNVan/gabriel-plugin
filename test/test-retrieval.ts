@@ -24,7 +24,7 @@ async function main() {
     const judge = em.judge as (c: Partial<EvalCase>, res: unknown) => string;
     const judgeRendered = em.judgeRendered as (c: Partial<EvalCase>, res: unknown, root?: unknown) => string;
     assert.equal(typeof judgeRendered, 'function', 'accuracy must also check what fits in the hook output');
-    const hidden = { project: 'alpha', built: Date.now(), docs: [{ n: { file: 'answer.md', section: 'x'.repeat(2400), text: 'answer' } }], code: [] };
+    const hidden = { project: 'alpha', built: Date.now(), docs: [{ n: { file: 'answer.md', section: 'x'.repeat(4400), text: 'answer' } }], code: [] };
     assert.equal(judge({ doc: 'answer' }, hidden), 'OK');
     assert.equal(judgeRendered({ doc: 'answer' }, hidden), 'FAIL', 'a result omitted by the character cap is not delivered');
     const doc = (file: string) => ({ n: { file, section: 'Section', text: 'A short passage about the expected topic.' } });
@@ -32,6 +32,13 @@ async function main() {
     const primary = { project: 'alpha', built: Date.now(), docs: [doc('answer.md')], code: [], also: [secondary] };
     assert.equal(judgeRendered({ doc: 'answer' }, secondary, primary), 'FAIL', 'the secondary third result is omitted, even if the primary has an identical path');
     assert.equal(judgeRendered({ doc: 'one' }, secondary, primary), 'OK', 'visible secondary results still count');
+    const withNb = { project: 'alpha', built: Date.now(), docs: [], code: [{ n: { label: 'FirstHit', file: 'a/FirstHit.cs' }, nb: [{ label: 'Helper', file: 'a/Helper.cs', w: 1 }] }, { n: { label: 'SecondHit', file: 'a/SecondHit.cs' } }] };
+    assert.equal(judgeRendered({ code: '^SecondHit$' }, withNb), 'OK', 'a code line after a neighbour line is still in its project block');
+    const longDoc = (i: number) => ({ n: { file: `d${i}.md`, section: 'S', text: 'y'.repeat(300) } });
+    const crowded = { project: 'alpha', built: Date.now(), docs: Array.from({ length: 6 }, (_, i) => longDoc(i)), code: Array.from({ length: 20 }, (_, i) => ({ n: { label: `Hit${i}Handler`, file: `src/Services/Alpha/${'Long'.repeat(15)}/Commands/Hit${i}/Hit${i}Handler.cs` } })) };   // about 2600 chars of code lines: over the hook block, under the asked one
+    const codeLines = (s: string) => s.split('\n').filter((l) => l.startsWith('- code ')).length;
+    assert.ok(codeLines(mk.format(crowded, { asked: true })) > codeLines(mk.format(crowded)), 'an asked map gives code more room than the hook block');
+    assert.equal(judgeRendered({ code: '^Hit12Handler$' }, crowded), 'OK', 'the eval scores the asked block that gabriel_search returns');
     assert.equal(typeof mk.rankDocs, 'function', 'training and runtime need one shared selector');
     const rows = Array.from({ length: 9 }, (_, i) => ({ n: { file: `${i}.md`, section: 'Section' }, f: [9 - i / 10], y: i === 5 }));
     const selected = mk.rankDocs(rows, [1]);
@@ -41,6 +48,11 @@ async function main() {
     const more = [{ n: { file: '0.md', section: 'Other' }, f: [9.9] }, { n: { file: '0.md', section: 'Third' }, f: [9.8] }];
     const got = mk.rankDocs([duplicate, ...more, ...rows, { n: { file: 'weak.md', section: '' }, f: [1] }], [1]);
     assert.equal(got.filter((r) => r.n.file === '0.md').length, 2, 'at most two sections per file');
+    const few = [{ n: { file: 'a.md', section: 'One' }, f: [10] }, { n: { file: 'a.md', section: 'Two' }, f: [9.9] }, { n: { file: 'a.md', section: 'Three' }, f: [9.8] }, { n: { file: 'b.md', section: 'One' }, f: [9.7] }];
+    const filled = mk.rankDocs(few, [1]);
+    assert.deepEqual(filled.map((r) => r.n.section + ' in ' + r.n.file), ['One in a.md', 'Two in a.md', 'One in b.md', 'Three in a.md'], 'an empty slot takes a 3rd section of a doc, after the first pass');
+    const four = [...few, { n: { file: 'a.md', section: 'Four' }, f: [9.6] }];
+    assert.equal(mk.rankDocs(four, [1]).filter((r) => r.n.file === 'a.md').length, 3, 'never more than 3 sections per file');
     assert.equal(new Set(got.map((r) => r.n.file + '::' + r.n.section)).size, got.length, 'no duplicate sections');
     assert.ok(!got.some((r) => r.n.file === 'weak.md'), 'score-gap cutoff is shared');
     assert.equal(mk.rankDocs(rows, [1], 2).length, 2, 'explicit top-k diagnostics still work');

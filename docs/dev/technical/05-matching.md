@@ -4,7 +4,7 @@ The rules graph, the map build, the search, ranking, routing and learning, step 
 
 ## How a prompt is handled
 
-The `UserPromptSubmit` hook runs `src/brain.ts hook --no-map` (`hooks/hooks.json`). It adds rules and pins only. The map search runs when the agent calls `gabriel_search`, or for `/gabriel <question>`.
+The `UserPromptSubmit` hook runs `src/brain.ts hook --no-map` (`hooks/hooks.json`). It adds rules, pins, a routing line and similar past prompts. It searches the map only to name the doc set, and adds no map text. The agent gets the map text from `gabriel_search`, or you ask for it with `/gabriel <question>`. Gemini's `BeforeAgent` hook runs the hook without `--no-map`, so Gemini gets the map in the hook (`src/hosts/gemini.ts`).
 
 ```mermaid
 flowchart TD
@@ -15,7 +15,7 @@ flowchart TD
   S -- "no" --> M["Map search over doc sets"]
   M --> RT["Route: score each project"]
   RT --> GT{"Best score passes the gate?"}
-  GT -- "yes" --> PB["Project block: doc sections and code names"]
+  GT -- "yes" --> PB["Project block: doc sections and code names. With --no-map: one line that names the doc set"]
   GT -- "no" --> FB{"Fallback project passes its own gate?"}
   FB -- "yes" --> FBB["Fallback block: background reading"]
   FB -- "no" --> NB["No map block"]
@@ -79,11 +79,12 @@ For each prompt, the map search runs four steps:
 1. **Seeds.** Doc chunks and code nodes get a score from matching words, with synonyms. Doc chunks also get a score from meaning. Up to 30 doc seeds and 30 code seeds are kept. Code nodes with more than 800 links are never seeds.
 2. **Spread.** The score moves along links for 3 rounds. Each step keeps the damping factor 0.55 and at most 300 neurons.
 3. **Gate.** The best score must reach 0.65. Otherwise the map shows nothing. A question with a meaning score of 0.52 or more against a section title passes the gate alone.
-4. **Output.** Up to 6 doc chunks and 6 code names, in at most 2200 characters.
+4. **Output.** Up to 6 doc chunks and 6 code names. A reranker shows more code names. The limits are in [R08](../business/02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters).
    - Doc lines show file, section and text, cut at 210 characters. Code lines show name, file and line.
    - For the top 3 code names, up to 4 neighbours each appear as `↔` lines. A `↔` line is one hop along a graph link. It has no direction.
    - Then up to 3 more code names two links away from the top 4 code hits, marked `2 links away`. Both links must weigh 0.6 or more. The name must contain the hit's stem: its first 3 name parts, with the leading verb and trailing role words dropped. Event handlers named `On<stem>...` are also found by name. Rules: [R34](../business/02-business-rules.md#r34-two-links-away-code-names). Per-set values: [ADDING-DOCS](../../user/ADDING-DOCS.md), section 10.
    - Named pairs: `pairHandlers()` in `src/map/search-code.ts` swaps a shown `XCommand`, `XQuery` or `XRequest` for its `XHandler` from the same folder. The handler takes the command's slot, so the block does not grow. Numbers: [R08](../business/02-business-rules.md#r08-map-block-at-most-6-doc-hits-and-6-code-hits-2200-characters).
+   - Asked class type: `addSenders()` adds the controller that sends work to a top code hit ([R43](../business/02-business-rules.md#r43-controller-of-a-shown-handler)). `addDocNamed()` adds a class of the asked type that a shown doc section names ([R44](../business/02-business-rules.md#r44-class-that-a-shown-doc-section-names)). Both run after the `↔` step, on the list before the reranker. Their chain lines also go into the code pool as `shown` items, so the reranker can pick one over a ranked name.
 
 A session gate applies only to a project with `"sessionGate": true` in `projects.json` (off by default). A weak match is a match that is not named in the prompt and is outside the project folder. For that project, it shows only when this session already had a map for it. A project that is the only pin is never gated. See [ADDING-DOCS](../../user/ADDING-DOCS.md), section 10.
 
@@ -91,7 +92,7 @@ A session gate applies only to a project with `"sessionGate": true` in `projects
 
 - **Default.** Docs are ranked by their activation score.
 - **Trained weights (optional).** If a project has `sets/<name>/rank.json`, docs are ranked with its weights (key `w`). Signals include word and meaning scores, heading match, section heading depth and the file's chunk count.
-- **Picking.** With trained weights: at most 6 docs, at most 2 per file, and one per section. Only docs within 3 points of the top score count.
+- **Picking.** With trained weights: at most 6 docs, at most 2 per file, and one per section. Only docs within 3 points of the top score count. A slot that is still empty takes a 3rd section of a file (`rankDocs()` in `src/map/rank.ts`).
   Without them: at most 6 docs, at most 2 per file, and none under 30 percent of the top score.
   Code names: at most 6, at most 2 types per file, with the same 30 percent rule.
   Then `cueSwap()` in `src/map/section-cue.ts` checks the question cue (who, trigger, never, refused).

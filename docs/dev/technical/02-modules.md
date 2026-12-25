@@ -9,7 +9,7 @@ All files are TypeScript. Node 24 runs them directly. `tsc --noEmit` checks the 
 | File | Job | Main exports | Called by |
 |------|-----|--------------|-----------|
 | `src/brain.ts` | The entry: the prompt hook, the post-tool hook, the `context` text, and the build and status modes. Handles pin commands (`pinNote`). Gathers rules, map and history, then dedupes and writes output. `refreshMapInBackground()` starts one stale map build at a time (lock `mk.lock`). It also starts the hourly `drift` mode. Modes `drift` and `docs-checked <name>` write `drift.json` and `docs-checked.json` ([R37](../business/02-business-rules.md#r37-drift-warning)). | `build`, `query`, `search`, `searchFull`, `embedNodes`, `capText`, `driftNote`, `missNote`, `readText`, `MODES` | `hooks/hooks.json`; hook commands in `hosts/codex.ts` and `hosts/gemini.ts`; `setup.ts` (runs `build-mk`); `mcp/server.ts`; `eval/eval-rules.ts`; `eval/wide-test.ts` |
-| `src/cli/gate.ts` | The `PreToolUse` gate. The prompt hook writes `seen/<session>.ask` with the doc set the prompt routes to. The first file search of that prompt is denied once when a doc set matched. It gets one warning when none did. A gabriel tool call opens it. Errors pass (fail open). | `markAsk`, `gate` | `brain.ts` |
+| `src/cli/gate.ts` | The `PreToolUse` gate. The prompt hook writes `seen/<session>.ask` with the doc set the prompt routes to. The first file search of that prompt is denied once when a doc set matched. It gets one warning when none did. After a gabriel tool call, every search of that prompt passes. Errors pass (fail open). | `markAsk`, `gate` | `brain.ts` |
 | `src/cli/pin.ts` | Reads `gabriel use ...` and keeps the session's pin list in `seen/<session>.pin` ([R35](../business/02-business-rules.md#r35-session-pin)). | `parsePin`, `getPins`, `setPins`, `touchPin`, `MAX_PINS`, `getMode`, `setMode` | `brain.ts` |
 | `src/cli/tips.ts` | Picks one tip per session for the hook note. Off with `"tips": false` in `projects.json`. | `TIPS`, `tipFor` | `brain.ts` |
 | `src/cli/statusview.ts` | Builds the status block of one doc set for `mk-status all`. No file reads. | `statusBlock` | `brain.ts` |
@@ -52,11 +52,10 @@ All files are TypeScript. Node 24 runs them directly. `tsc --noEmit` checks the 
 | `src/map/search-code.ts` | The code steps of the search: code seeds by meaning, named code, handler pairs, neighbours, exact lines and the reranker pool. | `search.ts`, `mk.ts`, `brain.ts` |
 | `src/map/section-cue.ts` | Picks the section kind the question asks for (who, trigger, never, refused). `cueSwap()` puts that section first. | `search.ts` |
 | `src/map/code-kind.ts` | The class type a question asks for, and the type of a class name. `typeMatch()` feeds the code ranker. | `build.ts`, `search-code.ts` |
-| `src/map/mine-synonyms.ts` | Mines synonym groups from headings, tables and class comments. Search does not use them ([findings](findings.md)). | `build.ts`, `shared.ts` |
 | `src/map/rank.ts` | Loads the learned rank files and scores and picks the doc rows. | `learn/mk-learn.ts`, `learn/rerank.ts`, `learn/retrain.ts`, `learn/train-rank.ts`, `mk.ts`, `search.ts`, `search-code.ts` |
 | `src/map/code-text.ts` | Makes the text of a code node: label words, doc comments, descriptions. | `learn/rerank.ts`, `build.ts`, `mk.ts`, `tune/` pair scripts, `tune/code-desc.ts` |
 | `src/map/format.ts` | Formats a search result as the map text block. | `mk.ts` |
-| `src/map/read.ts` | Reads an id as a whole doc section or code block. | `mk.ts` (`gabriel_read` reaches it through `brain.ts` `readText`) |
+| `src/map/read.ts` | Reads an id as a doc section (at most 160 lines) or a code block (at most 120 lines), at most 6,000 characters. | `mk.ts` (`gabriel_read` reaches it through `brain.ts` `readText`) |
 | `src/map/shared.ts` | Shared constants (scores, limits, relation weights), project helpers and word helpers of the map. | most `map/`, `learn/` and `tune/` modules |
 | `src/map/repo.ts` | Checks a doc set's code folder against its graph (`checkRepo()`, at `add-docs --repo`). At prompt time, finds where each code name is defined (`exactLines()`). `graphDrift()` counts commits a graph is behind. Fails open. | `brain.ts`, `setup.ts`, `map/search-code.ts`, `map/read.ts`, `map/code-text.ts`, `learn/rerank.ts`, `tune/code-desc.ts`, `eval/eval-map.ts` |
 | `src/map/repo-files.ts` | Lists repo files with `git ls-files`, or a folder walk when git finds none. Holds the source type lists. | `tools/check-claims.ts`, `tools/project-coverage.ts` |
@@ -128,7 +127,7 @@ The questions live in each project's private folder, not in git.
 
 | File | Job |
 |------|-----|
-| `hooks/hooks.json` | `UserPromptSubmit` runs `brain.ts hook --no-map` (60 s): rules and pins only. `PreToolUse` runs `brain.ts gate` (10 s). |
+| `hooks/hooks.json` | `UserPromptSubmit` runs `brain.ts hook --no-map` (60 s): no map text. `PreToolUse` runs `brain.ts gate` (10 s). |
 | `.claude-plugin/plugin.json` | Plugin name and version. The version must match `package.json`. |
 | `.claude-plugin/marketplace.json` | Marketplace entry. Has no version field. |
 | `.mcp.json` | Starts the gabriel MCP server for Claude Code. |

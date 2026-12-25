@@ -25,7 +25,7 @@ Gabriel reads Markdown, plain text, reStructuredText, AsciiDoc, Org, HTML, Word 
 
 ## Data folder
 
-Your data folder is `~/.gabriel/`. On Windows that is `C:\Users\<you>\.gabriel\`. Older installs use `~/.claude/gabriel-data/` while that folder exists. The examples below use `~/.gabriel/`.
+Your data folder is `~/.gabriel/`. On Windows that is `%USERPROFILE%\.gabriel\`. Older installs use `~/.claude/gabriel-data/` while that folder exists. The examples below use `~/.gabriel/`.
 
 The plugin folder holds gabriel's code. From a marketplace install, it is `~/.claude/plugins/cache/<marketplace>/gabriel/<version>/`. Edits in a local folder reach Claude Code only after a plugin update and a restart.
 
@@ -55,7 +55,7 @@ The last line is `added <name>: <n> docs`. Add `--copy` to copy the files into t
 /gabriel:setup
 ```
 
-Setup prints one line for each set: `<name>: map built in <s> s: ...`. Changed docs rebuild in the background, at most once a minute.
+Setup prints one line for each set: `<name>: map built in <s> s: ...`. A change to the docs is checked in the background at most once a minute. A rebuild starts at most once every 10 minutes.
 
 ## 3. Ask a question
 

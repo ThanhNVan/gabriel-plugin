@@ -52,6 +52,7 @@ async function main() {
 
   // 4. status and stale do not throw; stale is false right after the build
   const st = mk.status(home, 'sample');
+  assert(!('nSyn' in st) && !('nLayers' in st));
   assert.notStrictEqual(st, null, 'status returns an object');
   assert.strictEqual(typeof st, 'object', 'status returns an object');
   assert.strictEqual(mk.stale(home, 'sample'), false, 'not stale right after the build');

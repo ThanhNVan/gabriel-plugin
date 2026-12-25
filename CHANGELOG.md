@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+- Map block: a map that is asked for (`gabriel_search`, `/gabriel <question>`) now holds 4000 characters, not 2200 (`ASK_CHARS` in `src/map/shared.ts`). Docs filled the old block, and many code names were cut. Answers that reach the agent: held-out 191 -> 229/300, tuning sets 399 -> 418/474, 0 worse. Test: `test/test-retrieval.ts`.
+- Eval: `judgeRendered()` in `eval/eval-map.ts` scores the block that `gabriel_search` returns. It no longer stops at the first `↔` line, which counted later code names as cut. Older rendered numbers are too low. Test: `test/test-retrieval.ts`.
+- Code search: a question that asks for a controller now shows the controller that sends work to a shown handler (`addSenders()` in `src/map/search-code.ts`). It follows the `handler` table, not a name guess. Held-out strict 227 -> 230/300. Test: `test/test-code-steps.ts`.
+- Doc search: a 3rd section of a doc can fill a doc slot that is still empty (`rankDocs()` in `src/map/rank.ts`). Held-out strict 230 -> 231/300, tuning sets 420 -> 427/477. Test: `test/test-retrieval.ts`.
+- Code search: when the question asks one class type, the map adds up to 2 classes of that type that a shown doc section names (`addDocNamed()` in `src/map/search-code.ts`). A shown class of that type that no shown doc names does not stop it, and a catalog file (over 2000 code links) is skipped. Held-out strict 231 -> 239/300. Test: `test/test-code-steps.ts`.
+- Eval: a section label in a case matches as a regular expression or as plain text (`secOk()` in `eval/eval-map.ts`). A heading with `(` or `[` now matches itself. Held-out strict 223 -> 227/300 with no search change. Test: `test/test-eval-map.ts`.
+
 - Doc search: a question cue (who, trigger, never, refused ...) now shows the matching section of the top doc, for example "Unhappy paths" (`cueSwap()` in `src/map/section-cue.ts`). Held-out strict 202 -> 204/300, tuning sets 385 -> 387/432. Test: `test/test-section-cue.ts`.
-- Build: the map build mines synonym groups (`src/map/mine-synonyms.ts`) and links classes of one name core across types (`layers` table). `mk-status` shows both counts and the build warns when no groups are found. Search does not use the groups: they made the held-out better but the tuning sets worse and added a leak. Tests: `test/test-mine-synonyms.ts`, `test/test-mine-build.ts`.
+- Build: removed synonym mining and the `layers` table (`mine-synonyms.ts`, `layerPartners()`, `minedGroups()`). Search never used them; the held-out score is the same without them. `mk-status` no longer shows their counts.
+- Eval: `--why` adds a miss cause to each row (`rowWhy()` in `eval/eval-map.ts`), and the pool dump now holds each item's features. Test: `test/test-eval-map.ts`.
 - Eval: a case of another project routes from that project's folder, not from `--cwd` (`caseCwd()` in `eval/eval-map.ts`). ESG 13 -> 16/16, AIPO 4 -> 5/7; older per-project numbers are not comparable. Test: `test/test-eval-map.ts`.
 
 - Mistakes: an agent job prompt (it starts with `RUN-ID:`) is no longer saved as a mistake, and a map rebuild deletes old ones (`isAgentPrompt()` in `src/learn/mk-learn.ts`). On real data, 137 of 178 distinct mistake prompts were agent jobs, not user questions. Test: `test/test-mistakes.ts`.

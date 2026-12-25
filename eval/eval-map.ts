@@ -53,6 +53,11 @@ const codeOpt = { ...(opt('--code-k') ? { codeK: Number(opt('--code-k')) } : {})
 const chainArg = opt('--chain');
 const chainOpt = chainArg ? (([seeds, max, stem]) => ({ seeds, max, stem }))(chainArg.split(',').map((s) => (s.trim() === '' ? undefined : Number(s)))) : undefined;   // --chain 4,5,3 -> opts.chain; undefined = the project's own setting
 const rx = (s: string) => new RegExp(s, 'i');
+// A section label is a regex, and plain text too: a heading with ( or [ must match itself (2026-12-23: 5 rows failed on their own heading).
+const secOk = (sec: string, section: string): boolean => {
+  try { if (rx(sec).test(section)) return true; } catch { /* not a valid regex: the text match below decides */ }
+  return section.toLowerCase().includes(sec.toLowerCase());
+};
 const SETS = ['dev', 'held', 'fresh', 'train2', 'blind', 'blind2', 'blind3', 'blind4', 'blind5', 'blind6', 'blind7', 'blind8'];   // one row each in the summary and the --report table
 const short = (f: string) => f.replace(/^technical-docs\/(for-dev\/)?/, '').replace(/\.md$/, '');
 
@@ -63,7 +68,7 @@ function judge(c: EvalCase, res: Res): Status {
   if (c.none) return (c.notProject ? showsProject(res, c.notProject) : res) ? 'LEAK' : 'OK';
   const docs = res ? res.docs : [], code = res ? res.code : [];
   const docFile = doc ? docs.some((d) => rx(doc).test(d.n.file)) : null;
-  const docSec = doc ? docs.some((d) => rx(doc).test(d.n.file) && (!sec || rx(sec).test(d.n.section || ''))) : null;
+  const docSec = doc ? docs.some((d) => rx(doc).test(d.n.file) && (!sec || secOk(sec, d.n.section || ''))) : null;
   const codeOk = codeRx ? code.some((x) => rx(codeRx).test(x.n.label)) : null;
   const strict = c.any ? (docSec || codeOk) : [docSec, codeOk].filter((v) => v !== null).every(Boolean);
   if (strict) return 'OK';
@@ -85,9 +90,11 @@ function poolDumpRow(c: EvalCase, res: Res) {
   const poolSources: Record<string, number> = {};
   const hits = pool.flatMap((item, rank) => {
     poolSources[item.source] = (poolSources[item.source] || 0) + 1;
-    return code?.test(item.label) ? [{ rank, label: item.label, file: item.file, source: item.source, fileOk: !!file && file.test(item.file.replace(/\\/g, '/')) }] : [];
+    return code?.test(item.label) ? [{ rank, label: item.label, file: item.file, source: item.source, fileOk: !!file && file.test(item.file.replace(/\\/g, '/')), g: item.g ?? [], rs: (item as { rs?: number }).rs ?? null }] : [];
   });
-  return { id: c.id, code: c.code, file: c.file, poolSize: pool.length, poolSources, labelInPool: hits.length, rightFileInPool: file ? hits.some((hit) => hit.fileOk) : null, hits, shown: (res?.code || []).slice(0, 8).map((x) => x.n.label) };
+  const shown = (res?.code || []).slice(0, 8).map((x) => x.n.label), last = shown.at(-1);
+  const lastShownG = last === undefined ? null : pool.find((item) => item.label === last)?.g ?? null;   // features of the last shown pool item, to compare with a hidden wanted class
+  return { id: c.id, code: c.code, file: c.file, poolSize: pool.length, poolSources, labelInPool: hits.length, rightFileInPool: file ? hits.some((hit) => hit.fileOk) : null, hits, shown, lastShownG };
 }
 
 function noiseOf(c: EvalCase, res: Res) {
@@ -102,7 +109,7 @@ function noiseOf(c: EvalCase, res: Res) {
 function whyOf(c: EvalCase, res: Res) {
   const { doc, sec, code: codeRx } = c;
   if (!doc) return codeRx ? ((res && res.pool || []).some((x) => rx(codeRx).test(x.label)) && !(res ? res.code : []).some((x) => rx(codeRx).test(x.n.label)) ? 'code-rank' : 'code-not-in-pool') : 'wrong-doc';
-  const isDoc = (x: { file: string }) => rx(doc).test(x.file), isSec = (x: { file: string; sec: string }) => isDoc(x) && (!sec || rx(sec).test(x.sec));
+  const isDoc = (x: { file: string }) => rx(doc).test(x.file), isSec = (x: { file: string; sec: string }) => isDoc(x) && (!sec || secOk(sec, x.sec));
   const shown = (res ? res.docs : []).map((d) => ({ file: d.n.file, sec: d.n.section || '' }));
   const cands = res && res.cands ? res.cands : [];
   const codeOk = codeRx ? (res ? res.code : []).some((x) => rx(codeRx).test(x.n.label)) : true;
@@ -110,6 +117,10 @@ function whyOf(c: EvalCase, res: Res) {
   if (cands.some(isSec)) return 'section-rank';
   if (shown.concat(cands).some(isDoc)) return 'not-in-pool';
   return 'wrong-doc';
+}
+
+function rowWhy(status: Status, c: EvalCase, res: Res): string | null {
+  return status === 'OK' ? null : whyOf(c, res);
 }
 
 // fn cases: exact when a code line for fn (in the file regex) prints the line where fn is defined on disk now in the set's repo folder. Returns { ok, why } or null.
@@ -140,8 +151,8 @@ function judgeRendered(c: EvalCase, res: Res, root: Res = res): Status {
   const heading = (P?.label || project) + (P?.fallback ? ' (' : ' map (');
   const lines: string[] = [];
   let own = false;
-  for (const line of mk.format(root).split('\n')) {
-    if (line && !line.startsWith('- ')) own = line.startsWith(heading);
+  for (const line of mk.format(root, { ids: true, asked: true }).split('\n')) {   // the block the agent gets from gabriel_search (the hook shows no map)
+    if (line && !line.startsWith('- ') && !/^\s/.test(line)) own = line.startsWith(heading);   // an indented line (a ↔ neighbour) stays in its block
     else if (own) lines.push(line);
   }
   const docs = res.docs.filter((d) => lines.some((s) => s.startsWith(`- doc ${d.n.file.replace(/^technical-docs\//, '')}${d.n.loc ? ':' + d.n.loc.replace(/^L/, '') : ''} > ${d.n.section || '(top)'}: `)));
@@ -178,7 +189,8 @@ async function evalProject(DEFAULT: string, casesFile: string, embed: Embedder |
     const { res0, res, ms: searchMs } = await searchCase(c, { DEFAULT, embed, rankOpt, rr, scorer, route: flag('--route'), sessionGate: flag('--session-gate'), cwd: opt('--cwd') || '', why: flag('--why'), noRepo: flag('--no-repo'), learn: flag('--learn'), pool: !!poolFile });
     if (poolFile) poolRows.push(poolDumpRow(c, res));
     const scores = rr && res ? res.code.map((x) => (x as { rs?: number }).rs).filter((s): s is number => Number.isFinite(s)) : [];   // rerankMap adds rs
-    rows.push({ c, status: judge(c, res), exact: exactOf(c, res, c.project || DEFAULT), renderedStatus: judgeRendered(c, res, res0), why: flag('--why') ? whyOf(c, res) : null, alsoN: res0 && res0.also ? res0.also.length : 0, blockN: res0 ? mk.format(res0).length : 0, ms: searchMs, totalMs: Date.now() - start, best: res ? res.best : 0, docs: res ? res.docs.map((d) => short(d.n.file) + ' > ' + ((d.n.section || '').split(' > ').at(-1) ?? '')) : [], code: res ? res.code.map((x) => x.n.label) : [], commit: res ? res.commit : null, ...rowExtra(c, res), noise: noiseOf(c, res), ...(rr ? { topScore: scores.length ? Math.max(...scores) : null } : {}) });
+    const status = judge(c, res);
+    rows.push({ c, status, exact: exactOf(c, res, c.project || DEFAULT), renderedStatus: judgeRendered(c, res, res0), why: flag('--why') ? rowWhy(status, c, res) : null, alsoN: res0 && res0.also ? res0.also.length : 0, blockN: res0 ? mk.format(res0).length : 0, ms: searchMs, totalMs: Date.now() - start, best: res ? res.best : 0, docs: res ? res.docs.map((d) => short(d.n.file) + ' > ' + ((d.n.section || '').split(' > ').at(-1) ?? '')) : [], code: res ? res.code.map((x) => x.n.label) : [], commit: res ? res.commit : null, ...rowExtra(c, res), noise: noiseOf(c, res), ...(rr ? { topScore: scores.length ? Math.max(...scores) : null } : {}) });
     if (rows.length % 25 === 0) console.log(`progress ${rows.length}/${cases.length}`);
   }
   if (poolFile) fs.writeFileSync(poolFile, JSON.stringify(poolRows, null, 1) + '\n');
@@ -271,11 +283,12 @@ async function main() {
   let failed = false;
   for (const name of names) {
     if (!fs.existsSync(casesOf(name))) { console.log(`no eval cases for ${name}: see docs/user/EVAL.md`); continue; }
+    if (!mk.hasMap(homeDir(), name)) { console.error(`no readable map for ${name}: run /gabriel:setup, or check that the map file can be opened`); failed = true; continue; }
     if (flag('--all')) console.log(`== project ${name}`);
     failed = (await evalProject(name, casesOf(name), embed, rankOpt, rr, scorer)) || failed;
   }
   process.exit(failed ? 1 : 0);
 }
 
-export { judge, judgeRendered, rowExtra, poolDumpRow, noiseOf, whyOf, searchCase, caseCwd, SETS };
+export { judge, judgeRendered, rowExtra, poolDumpRow, noiseOf, whyOf, rowWhy, searchCase, caseCwd, secOk, SETS };
 if (import.meta.main) main().catch((e: unknown) => { console.error(e); process.exitCode = 1; });

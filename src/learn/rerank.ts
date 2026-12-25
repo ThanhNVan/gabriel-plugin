@@ -42,7 +42,8 @@ function getReranker(model: string | null | undefined = rerankModel(), dir: stri
     const tf = await import('@huggingface/transformers');
     tf.env.cacheDir = dir; tf.env.localModelPath = dir; tf.env.allowLocalModels = true; tf.env.allowRemoteModels = false;
     const tokenizer = await tf.AutoTokenizer.from_pretrained(model);
-    const net = await tf.AutoModelForSequenceClassification.from_pretrained(model, { dtype: 'q8', local_files_only: true });
+    // The onnx memory arena keeps every batch's buffers: about 1 GB after a few reranks in a long-lived MCP server. Off = slower, but the memory goes back.
+    const net = await tf.AutoModelForSequenceClassification.from_pretrained(model, { dtype: 'q8', local_files_only: true, session_options: { enableCpuMemArena: false, enableMemPattern: false } });
     return async (q: string, texts: string[]) => {
       const inputs = tokenizer(new Array(texts.length).fill(q), { text_pair: texts, padding: true, truncation: true, max_length: 256 });
       const { logits } = (await net(inputs)) as { logits: { data: ArrayLike<number> } };   // P7 adapter: transformers types the model output as any

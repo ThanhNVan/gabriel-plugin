@@ -77,9 +77,10 @@ function rankDocs<R extends DocRow>(rows: R[], weights: Rank | number[] | null |
   const scored = rows.map((r) => ({ ...r, z: rowScore(weights, r.f) })).sort((a, b) => b.z - a.z);
   const picked: (R & { z: number })[] = [], per = new Map<string | null | undefined, number>(), sections = new Set<string>();
   const top = scored[0]?.z ?? 0;   // the loop runs only when scored is not empty
-  for (const r of scored) {
+  // pass 1: up to 2 sections per file; pass 2: a 3rd section per file, only for slots pass 1 left empty (2026-12-23: 10 section misses were the 3rd section of a shown doc)
+  for (const cap of [2, 3]) for (const r of scored) {
     const key = `${String(r.n.file)}::${String(r.n.section)}`;
-    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= 2 || r.z < top - gapOf(weights)) continue;
+    if (picked.length >= max || sections.has(key) || (per.get(r.n.file) || 0) >= cap || r.z < top - gapOf(weights)) continue;
     sections.add(key); per.set(r.n.file, (per.get(r.n.file) || 0) + 1); picked.push(r);
   }
   return picked;

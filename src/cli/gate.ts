@@ -30,17 +30,21 @@ function markAsk(sid: string, prompt: string, cwd: string, related = '') {
   } catch { /* the gate is optional */ }
 }
 
-// Paths that are never project code: the user's Claude folder, the plugin and its data.
-function outsideProject(p: unknown) {
+// Paths that are never project code: host rule/config folders, the plugin and its data.
+function outsideProject(p: unknown, cwd: string) {
   if (typeof p !== 'string' || !p) return false;
-  const lc = path.resolve(p).toLowerCase();
-  return [path.join(os.homedir(), '.claude'), paths.pluginRoot(), paths.dataDir()].some((d) => lc.startsWith(path.resolve(d).toLowerCase()));
+  const target = paths.pathKey(path.resolve(cwd, p));
+  const home = os.homedir();
+  return [paths.rulesHome(), path.join(home, '.claude'), path.join(home, '.codex'), path.join(home, '.gemini'), paths.pluginRoot(), paths.dataDir()].some((d) => {
+    const rel = path.relative(paths.pathKey(d), target);
+    return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+  });
 }
 
-function isSearch(tool: string, input: Record<string, unknown>) {
+function isSearch(tool: string, input: Record<string, unknown>, cwd: string) {
   if (SHELL_TOOLS.has(tool)) return typeof input.command === 'string' && SHELL_SEARCH.test(input.command);
   if (!SEARCH_TOOLS.has(tool)) return false;
-  return !outsideProject(input.file_path ?? input.path);
+  return !outsideProject(input.file_path ?? input.path, cwd);
 }
 
 // The hook output for one tool call, or null (print nothing).
@@ -54,7 +58,7 @@ function gate(raw: string): Record<string, unknown> | null {
   if (ask.state !== 'open') return null;
   const save = (state: Ask['state']) => { try { fs.writeFileSync(askFile(sid), JSON.stringify({ ...ask, state })); } catch { /* fail open */ } };
   if (/^mcp__(plugin_gabriel_\w+|gabriel)__/.test(tool)) { save('done'); return null; }   // Claude plugin name, or Codex's mcp__gabriel__<tool>
-  if (!isSearch(tool, inp.tool_input ?? {})) return null;
+  if (!isSearch(tool, inp.tool_input ?? {}, inp.cwd || ask.cwd || process.cwd())) return null;
   const set = ask.related;
   if (set) {
     save('blocked');

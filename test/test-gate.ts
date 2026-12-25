@@ -26,8 +26,8 @@ const BRAIN = path.join(import.meta.dirname, '..', 'src', 'brain.ts');
 const node = (args: string[], input: unknown) => spawnSync(process.execPath, [BRAIN, ...args], { input: JSON.stringify(input), env: process.env, encoding: 'utf8', timeout: 120000 });
 const prompt = (text: string, sid: string) => node(['hook', '--no-map'], { prompt: text, session_id: sid, cwd: tmp });
 type Out = { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string } };
-const gate = (sid: string, tool_name: string, tool_input: Record<string, unknown> = { pattern: 'x' }): Out => {
-  const r = node(['gate'], { session_id: sid, cwd: tmp, hook_event_name: 'PreToolUse', tool_name, tool_input });
+const gate = (sid: string, tool_name: string, tool_input: Record<string, unknown> = { pattern: 'x' }, cwd = tmp): Out => {
+  const r = node(['gate'], { session_id: sid, cwd, hook_event_name: 'PreToolUse', tool_name, tool_input });
   assert.strictEqual(r.status, 0, r.stderr);
   return r.stdout.trim() ? JSON.parse(r.stdout) as Out : {};
 };
@@ -73,5 +73,15 @@ const related = 'how does the OrderHandler save a new order';
   prompt('/gabriel:status', 'g5');
   assert.deepStrictEqual(gate('g5', 'Grep'), {}, 'a slash command is not gated');
   console.log('  ok: passes');
+}
+// 5: plugin reads use the tool's cwd, and a sibling folder with the same prefix is still gated.
+{
+  prompt(related, 'g6');
+  assert.deepStrictEqual(gate('g6', 'Read', { file_path: '../src/brain.ts' }, path.dirname(BRAIN)), {}, 'a relative read in the plugin passes');
+  assert.deepStrictEqual(gate('g6', 'Read', { file_path: path.join(os.homedir(), '.gemini', 'settings.json') }), {}, '~/.gemini is not project code');
+  assert.deepStrictEqual(gate('g6', 'Read', { file_path: path.join(os.homedir(), '.codex', 'hooks.json') }), {}, '~/.codex is not project code');
+  const sibling = gate('g6', 'Read', { file_path: path.join(DATA + '-other', 'orders.md') });
+  assert.strictEqual(sibling.hookSpecificOutput?.permissionDecision, 'deny', 'a sibling of the data folder is gated');
+  console.log('  ok: read exemptions follow folder boundaries');
 }
 console.log('ALL PASSED');

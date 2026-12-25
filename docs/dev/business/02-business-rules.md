@@ -45,11 +45,12 @@ A rule block with the word key, token, secret or password, and a 24-plus charact
 ## The map
 
 ### R08 Map block: at most 6 doc hits and 6 code hits, 2200 characters
-- At most 6 doc hits and 6 code hits (`MAX_DOCS`, `MAX_CODE`). At most 2 hits per file. No hit under 30% of the best score.
-- Each doc snippet is cut at 210 characters (`DOC_CHARS`). The block stops at 2200 characters (`MAX_CHARS`).
+- At most 6 doc hits and 6 code hits (`MAX_DOCS`, `MAX_CODE`). With a reranker (`rerankModel`), up to 8 code hits (`GABRIEL_CODE_MAX`). At most 2 hits per file. No hit under 30% of the best score.
+- Each doc snippet is cut at 210 characters (`DOC_CHARS`). The block stops at 2200 characters (`MAX_CHARS`). A map that is asked for (`gabriel_search`, `/gabriel <question>`) stops at 4000 (`ASK_CHARS`).
 - The first 2 code lines are kept (`CODE_KEEP`). A doc line that does not fit is dropped.
 - Named pairs: a shown `XCommand`, `XQuery` or `XRequest` gives its slot to its `XHandler` from the same folder, if not shown yet.
-- Where: `src/map/search.ts` `search()`; `src/map/search-code.ts` `pairHandlers()`; `src/map/format.ts` `format()`.
+- Docs always get two passes, with or without trained weights. Pass 1 takes at most 2 sections per file. Pass 2 fills an empty slot with a 3rd section of a file. The score gap (3) applies to both.
+- Where: `src/map/search.ts` `search()`; `src/map/rank.ts` `rankDocs()`; `src/map/search-code.ts` `pairHandlers()`; `src/map/format.ts` `format()`.
 
 ### R09 One doc set leads; a close second gets a short block
 - The best doc set leads. A second doc set within 0.4 points (`ALSO_CLOSE`) gets a short block: 1100 characters (`ALSO_CHARS`), 2 docs and 2 code lines.
@@ -57,13 +58,13 @@ A rule block with the word key, token, secret or password, and a 24-plus charact
 
 ### R10 General docs answer only when no doc set does
 - The fallback doc set (public background docs) is asked only when the best doc-set score is under 1.6 (`FALLBACK_IF_WEAKER_THAN`).
-- It leads only when its score is at least 0.8 above the best doc-set score (`FALLBACK_FIRST`). Otherwise it adds a short block.
+- It leads only when its score is at least 0.8 above the best doc-set score (`FALLBACK_FIRST`). At least 0.3 above (`FALLBACK_MARGIN`), it adds a short block. Otherwise it is left out.
 - The block says it is background reading, not a rule of this repo.
 - Where: `src/map/search.ts` `searchAll()`; `src/map/shared.ts` `FALLBACK_*`; `src/map/format.ts` `format()`.
 
 ### R11 Session gate (opt-in)
 - On a doc set with `"sessionGate": true`, a weak match is dropped. It is kept if the prompt names the set or the working folder contains its name.
-- The set also needs an earlier map in this session (`hadMap()`). A set that is the only pin is not gated ([R35](#r35-session-pin)).
+- The set is dropped only when this session has had no map of it yet (`hadMap()` is false). A set that is the only pin is not gated ([R35](#r35-session-pin)).
 - Default: off.
 - Where: `src/map/search.ts` `searchAll()`, `hadMap()`, `SESSION_STRONG`; `src/core/projects.ts` `DEFAULTS`.
 
@@ -141,7 +142,7 @@ Learned links only spread a search that words or meaning already started. They n
 ## Eval and tuning
 
 ### R26 Retrain keeps new weights only when the strict score does not fall
-- The new strict count must be at least the old one. `--force` keeps the new weights anyway. A replaced rank file is saved as `rank.prev.json`.
+- The new strict count must be at least the old one. `--force` keeps the new weights anyway. A replaced rank file is saved next to it as `rank.prev.json` (`code-rank.prev.json` for the code kind).
 - A missing count decides: no new count keeps the current weights; no old count keeps the new ones.
 - With no `eval-cases.json`, retrain only writes suggested cases.
 - Where: `src/learn/retrain.ts` `keepNew()`.
@@ -166,7 +167,7 @@ Learned links only spread a search that words or meaning already started. They n
 
 ### R30 Nothing leaves the machine after setup
 - A prompt loads the meaning model from local files only (`local_files_only`). It is downloaded only in setup step 5 (`fetchModel()`) and by `brain.ts build`.
-- Setup makes network calls only for `npm ci` and, for the optional tune run, pip. Stack docs are fetched only when the user picks them.
+- Setup makes network calls only for `npm ci`, the meaning model download (step 5), and, for the optional tune run, pip. Stack docs are fetched only when the user picks them.
 - Where: `src/core/embed.ts` `getEmbedder()`; `src/setup.ts` `run()`; `src/brain.ts` `build` mode.
 
 ### R31 Host hook files change only with --apply, after a backup
@@ -270,3 +271,19 @@ Setup step 6 copies data from `~/.claude/brain`, and only with `--yes`.
 - Skills: `tools/make-project-skills.ts` writes `~/.claude/skills/<name>-<kind>/`. With `--force`, an existing file is kept as `SKILL.md.bak` (then `.bak2`, `.bak3`). `--undo` runs the manifest undo.
 - Each doc gets `tools/check-docs.ts`, `tools/check-claims.ts` and `test/test-mermaid.ts`. The mermaid test prints a skip line, with exit 0, when its dev packages are missing.
 - Where: `skills/setup/full-project.md`, `src/core/manifest.ts`, `src/map/repo-files.ts`, `tools/project-coverage.ts`, `tools/make-project-skills.ts`.
+
+## Asked class type
+
+A question asks for a class type when it has a cue word, for example "endpoint" or "api" for a controller (`askedKinds()` in `src/map/code-kind.ts`). The two rules below add chain lines: a chain line follows its source hit in the map.
+
+### R43 Controller of a shown handler
+- A question that asks for a controller gets the controller whose method sends work to one of the top 6 code hits. The path is the `handler` table: a controller method sends to the hit class or to one of its methods.
+- At most 1 controller per hit and `SENDER_MAX` (2) per search. A name already in the list is not added. A node with more than `SEED_HUB` links is never added.
+- A map with no `handler` table keeps its list.
+- Where: `src/map/search-code.ts` `addSenders()`; `src/map/search.ts` `search()`.
+
+### R44 Class that a shown doc section names
+- It runs only when the question asks exactly one class type. It stops when a code line is already a class of that type that a shown doc section names. A shown class of that type that no shown doc names does not stop it.
+- It adds classes of that type that the shown doc sections link to, at most `DOC_NAMED_MAX` (2). With a prompt vector, the closest in meaning come first. Without one, doc order is kept.
+- A section that links more than `DOC_NAMED_LINKS` (300) code nodes is a catalog, and is skipped. So is every section of a file that links more than `DOC_NAMED_FILE_LINKS` (2000).
+- Where: `src/map/search-code.ts` `addDocNamed()`; `src/map/search.ts` `search()`.

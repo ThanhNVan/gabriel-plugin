@@ -49,9 +49,9 @@ Each prompt runs the hook. The rules are the same on every host. The map depends
 4. The prompt is saved to history.
 5. Every doc set is scored. The best match must reach the quiet gate, 0.65. Below it, no map is shown.
 6. A set with `sessionGate: true` needs an earlier map this session before a weak match, from outside its folder, can show.
-7. A second project block shows only when the best project is weak, under 1.6.
+7. A second project block shows when its score is within 0.4 of the best. The general-docs fallback is asked only when the best project is under 1.6.
 8. Items already sent in this session are dropped.
-9. The host receives the text. Claude Code gets the rules and not the map. Other hosts get the map too.
+9. The host receives the text. Claude Code and Codex CLI get the rules and not the map; they pull the map with `gabriel_search`. Gemini CLI and the `context` command get the map too.
 
 While a session is pinned, every note starts with `📌 pinned:`. Any error prints nothing, and the prompt goes on.
 

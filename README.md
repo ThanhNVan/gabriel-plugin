@@ -1,6 +1,6 @@
 # gabriel
 
-gabriel is for AI coding agents: Claude Code, Codex CLI, Gemini CLI, GitHub Copilot (through its instructions file), and any tool via `gabriel context`. It adds the rules and doc parts that fit each prompt you send.
+gabriel is for AI coding agents: Claude Code, Codex CLI, Gemini CLI, GitHub Copilot (through its instructions file), and any tool via `brain.ts context`. It adds the rules and doc parts that fit each prompt you send.
 
 - For each prompt, it adds the few rules and doc sections that match it.
 - It builds a local map of your doc folders. A code graph adds code names to the map.
@@ -185,7 +185,7 @@ Claude Code still sends your prompts, and the text gabriel adds, to Claude as us
 - Windows, macOS or Linux. CI tests all three.
 - Node.js 24 or newer. gabriel runs its TypeScript files directly and uses the built-in `node:sqlite` module.
 - npm.
-- One host: Claude Code with plugin support, Codex CLI, Gemini CLI or GitHub Copilot. Any other tool can call `gabriel context`. See [docs/user/HOSTS.md](docs/user/HOSTS.md).
+- One host: Claude Code with plugin support, Codex CLI, Gemini CLI or GitHub Copilot. Any other tool can call `brain.ts context`. See [docs/user/HOSTS.md](docs/user/HOSTS.md).
 
 ## Where things are
 

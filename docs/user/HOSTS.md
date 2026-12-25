@@ -29,10 +29,10 @@ The data folder is shared by all hosts. See [PRIVACY](PRIVACY.md).
 
 Install it as a plugin, as the [README](../../README.md) shows. The plugin's hooks are in `hooks/hooks.json`.
 
-- The `UserPromptSubmit` hook adds the matching rules. In a doc set's folder, it also adds one line that tells Claude to call `gabriel_search` first.
+- The `UserPromptSubmit` hook adds the matching rules. It also adds one line that tells Claude to call `gabriel_search` first, naming the doc set the prompt matches, or the folder's set. Both this line and the gate name the same set.
 - The `PreToolUse` hook is the gate. When a prompt is about a doc set, the first file search (`Grep`, `Glob`, `Read`, `Agent`, or a shell search such as `git show`) is denied once. The reason tells Claude to call `gabriel_search` first.
 - When the prompt is not about a doc set, the tool runs and Claude gets one warning.
-- Reads in `~/.claude` and in the plugin are never stopped.
+- Reads in `~/.claude`, `~/.codex`, `~/.gemini`, the plugin and its data folder are never stopped.
 
 Claude gets docs and code through the MCP tools `gabriel_search` and `gabriel_read`. Gabriel learns from the items Claude reads with `gabriel_read`. Type `/gabriel <question>` to see the map in the chat.
 

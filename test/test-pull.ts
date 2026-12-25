@@ -19,6 +19,7 @@ write(path.join(repo, 'Shop', 'late.txt'), ['import LateThing', '', '', 'LateThi
 write(path.join(tmp, 'outside.cs'), 'class Escape { }\n');   // outside the repo: must not be read
 // filler: word rarity (idf) and the search gate need many chunks and nodes, like test-map.ts
 write(path.join(root, 'filler.md'), ['# Filler', '', ...Array.from({ length: 120 }, (_, i) => `Filler note ${i} about subject${i} and gadget${i}.\n`)].join('\n'));
+write(path.join(root, 'big.md'), ['# Big section', ...Array.from({ length: 199 }, (_, i) => `Line ${i + 2} of the long section.`)].join('\n'));
 write(path.join(root, 'graphify-out', 'graph.json'), JSON.stringify({ nodes: [
   { id: 'h', label: 'OrderHandler', source_file: 'Shop/OrderHandler.cs', source_location: 'L3', community: 1, community_name: 'Shop' },
   { id: 'late', label: 'LateThing', source_file: 'Shop/late.txt', source_location: 'L4', community: 1, community_name: 'Shop' },
@@ -60,6 +61,13 @@ assert.ok(res && res.docs.length && res.code.length, 'the fixture search finds a
   assert.ok(mk.readItem(home, `alpha#${late}`).text.startsWith('Shop/late.txt:4\n'), 'the stored line wins when it holds the name');
   const out = mk.readItem(home, `alpha#${esc}`);
   assert.ok(!out.text.includes('class Escape') && out.file === null, 'a path outside the repo is not read: ' + out.text);
+  const db2 = new DatabaseSync(mk.dbFile(home), { readOnly: true });
+  const bigId = String((db2.prepare("SELECT id FROM nodes WHERE file = 'big.md' AND kind = 'doc' AND project = 'alpha' ORDER BY id LIMIT 1").get() as { id: number } | undefined)?.id);
+  db2.close();
+  const big = mk.readItem(home, `alpha#${bigId}`);
+  const bigLines = big.text.split('\n');
+  assert.strictEqual(bigLines.length, 162, 'header + 160 doc lines + 1 truncation note: ' + String(bigLines.length));
+  assert.match(bigLines[bigLines.length - 1] ?? '', /\.\.\. \(40 more lines; read big\.md from line 161 for the rest\)/);
   console.log('  ok: readItem');
 }
 // T3: the CLI

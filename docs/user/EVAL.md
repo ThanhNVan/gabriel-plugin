@@ -17,7 +17,7 @@ Cases live in `eval-cases.json`. The file holds a list. Each case is one object.
 - `id`: a short id like `E-1`. The part before the last `-` is the area.
 - `q`: the question, in your own words.
 - `doc`: a regular expression for the doc file, like `cooking\.md$`.
-- `sec`: a regular expression for the section heading. Optional.
+- `sec`: the section heading, as a regular expression or as plain text (case-insensitive). A heading with `(` or `[` matches itself. Optional.
 - `code`: a regular expression for a code name. Optional.
 - `any`: pass when the doc or the code matches.
 - `none`: the question is unrelated. The map must return nothing.
@@ -39,7 +39,7 @@ Matching ignores case.
 
 ## Score the map
 
-Run `node eval/eval-map.ts --project <name>`. It runs every case and prints a summary.
+Run `node eval/eval-map.ts --project <name>`. It runs every case and prints a summary. If the eval cannot read a map, it prints no score and exits 1.
 
 - `--all` scores every project that has a cases file.
 - `--route` lets the real router pick the project. An answer from another project counts as a miss. `--cwd <dir>` routes as if the prompt came from that folder.
@@ -76,7 +76,7 @@ The `block chars` line shows the size of the map text the hook would show.
 - Each case is searched and judged first. Only then does a missed case teach the learners. A case never sees its own lesson.
 - The learners refresh every 25 lessons by default. `--refresh <n>` changes that.
 - It works in a copy of the data folder. If a real file changes, it prints `REAL DATA CHANGED` and exits with 2.
-- It prints `replay strict`, `right doc or code`, `rendered` (the cases that show a map) and `curve`: the strict count per block of 50 cases.
+- It prints `replay strict`, `right doc or code`, `rendered` (the cases where the block from `gabriel_search` has the right doc or code) and `curve`: the strict count per block of 50 cases.
 
 ## Train the doc ranking
 

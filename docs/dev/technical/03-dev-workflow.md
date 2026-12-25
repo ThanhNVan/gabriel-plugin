@@ -16,7 +16,7 @@ They also fetch the meaning model, check old data, build the rules graph and doc
 
 ## Run the tests
 
-- `npm test` runs `node test/run-all.ts`: every `test/test-*.ts` file in name order, then the privacy scan. It prints one line per file. A failed file prints its last 20 output lines. Exit code 1 on any failure.
+- `npm test` runs `node test/run-all.ts`: a type check (`tsc --noEmit`) first, then every `test/test-*.ts` file in name order, then the privacy scan. It prints one line per file. A failed file prints its last 20 output lines. Exit code 1 on any failure.
 - A file whose last line is a skip line, such as `lint skipped (dev package eslint missing: run npm install)`, shows `SKIP`. The summary then reads `all checks passed (<n> skipped)`. A skip is not a failure.
 - One file: `node test/test-hosts.ts`.
 - One run at a time. `run-all.ts` takes the lock `gabriel-test.lock` in the system temp folder. A second run stops and names the first run's pid. Delete a stuck lock by hand.

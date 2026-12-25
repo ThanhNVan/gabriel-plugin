@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { getProject } from '../core/projects.ts';
 import { load } from './dq.ts';
-import { typeMatch, coreKey, areaOf, type CodeKind } from './code-kind.ts';
+import { typeMatch, askedKinds, kindOf } from './code-kind.ts';
 import { exactLines } from './repo.ts';
 import { HUB, SEED_HUB, CODE_VEC_FLOOR, CODE_VEC_SPAN, CODE_VEC_MAX, CODE_Q_WEIGHT, CODE_SIM, CODE_K, MAX_CODE, POOL, POOL_NEAR, GENERIC, CLASS_NAME, NB_CODE, NB_PER, CHAIN_VERBS, CHAIN_ROLES, CHAIN_DEFAULT, chainNum, f32, dot, CODE_FILLER, families } from './shared.ts';
 import { blob, num, str, type Row } from '../types/db.ts';
@@ -42,14 +42,6 @@ interface SearchState {
 // ---- row readers ----
 const txt = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? '' : str(r, k); };
 const n0 = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? 0 : num(r, k); };
-function layerPartners(db: DatabaseSync, project: string, label: string, file: string, kind: CodeKind): { id: number; label: string; file: string }[] {
-  const core = coreKey(label);
-  if (!core) return [];
-  try {
-    return db.prepare('SELECT n.id, n.label, n.file FROM layers l JOIN nodes n ON n.id = l.node WHERE l.project = ? AND l.core = ? AND l.area = ? AND l.kind = ? AND n.label != ? ORDER BY n.deg DESC LIMIT 5')
-      .all(project, core, areaOf(file), kind, label).map((r) => ({ id: num(r, 'id'), label: txt(r, 'label'), file: txt(r, 'file') }));
-  } catch { return []; }
-}
 const sOrNull = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? null : str(r, k); };
 const nOrNull = (r: Row, k: string) => { const v = r[k]; return v === null || v === undefined ? null : num(r, k); };
 // A nodes row (SELECT *) as a MapNode. Null text is '' and a null number is 0: the old comparisons give the same result.
@@ -262,6 +254,71 @@ function addNeighbours(S: SearchState): void {
   } catch { /* handler step is optional */ }
 }
 
+// search() step 9b: a question that asks for a controller gets the controller that sends work to a top hit.
+// Map path: <Controller>.<Method>() -handler table-> the hit class or one of its methods. Reverse of the "Handler table" step above.
+// A chain line: rerankCode() keeps it after its source hit, so the code ranker cannot push it out (the 2026-12-07 pool try failed there).
+const SENDER_MAX = 2;   // controllers added per search; held-out 2026-12-23: 0.78 senders per controller question on average
+function addSenders(S: Pick<SearchState, 'db' | 'project' | 'info' | 'code' | 'text'>): void {
+  const { db, project, info, code, text } = S;
+  if (!askedKinds(text).has('controller')) return;
+  try {
+    const senders = db.prepare("SELECT DISTINCT s.label AS label, s.file AS file FROM nodes m JOIN handler h ON h.b = m.id JOIN nodes s ON s.id = h.a WHERE m.project = ? AND m.kind = 'code' AND m.file = ? AND (m.id = ? OR m.label LIKE ?)");
+    const inFile = db.prepare("SELECT id FROM nodes WHERE project = ? AND kind = 'code' AND label = ? AND file = ? LIMIT 1"), byLabel = codeByLabel(db);
+    const have = new Set(code.map((c) => c.n.label));
+    let placed = 0;
+    for (const c of code.slice(0, 6)) {   // snapshot of the top 6, as in the handler table step
+      if (placed >= SENDER_MAX) break;
+      if (!c.n.file || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.n.label)) continue;
+      for (const r of senders.all(project, c.n.file, c.n.id, c.n.label + '.%')) {
+        const label = txt(r, 'label').replace(/^\./, '').split('.')[0] ?? '';
+        if (!/Controller$/.test(label) || have.has(label)) continue;
+        const row = inFile.get(project, label, txt(r, 'file')) ?? byLabel.get(label, project), n = row && info.get(num(row, 'id'));
+        if (!n || !n.file || n.deg > SEED_HUB) continue;
+        code.splice(code.indexOf(c) + 1, 0, { a: c.a, n, chain: true });
+        have.add(label); placed++;
+        break;   // one controller per hit
+      }
+    }
+  } catch { /* an old map has no handler table: the list stays */ }
+}
+
+// search() step 9c: the question asks one class type, and a shown doc section names classes of that type, but no code line is one of them.
+// A shown class of the asked type that no shown doc names does not block the step: before the rerank it is often a wrong one (2026-12-23: 3 held-out rows).
+// The build links each doc chunk to the code it names (edges a = doc chunk, b = code). A section with more links than DOC_NAMED_LINKS is a catalog: skipped.
+// Chain lines, not pool items: a new pool source took slots from ranked items (2026-12-13 Task 3).
+// A file with more links than DOC_NAMED_FILE_LINKS is a catalog too: its per-service sections are each small (2026-12-23: 11 of 17 under 300).
+const DOC_NAMED_LINKS = 300, DOC_NAMED_FILE_LINKS = 2000, DOC_NAMED_MAX = 2;   // 2026-12-23 map: the code catalog file links 5415 code nodes, the next file 1383
+function addDocNamed(S: SearchState): void {
+  const { db, project, info, code, text, docs, opts } = S;
+  const asked = [...askedKinds(text)], kind = asked[0];
+  const keys = [...new Set(docs.map((d) => `${d.n.file}\u0000${d.n.section ?? ''}`))];   // shown sections, in doc rank order
+  if (asked.length !== 1 || !kind || !keys.length) return;
+  try {
+    const pairs = keys.map((k) => k.split('\u0000'));   // one query for all shown sections
+    const rows = db.prepare(`SELECT DISTINCT d.file AS file, d.section AS section, c.id AS id, c.label AS label FROM nodes d JOIN edges e ON e.a = d.id JOIN nodes c ON c.id = e.b WHERE d.project = ? AND d.kind = 'doc' AND c.kind = 'code' AND (d.file, d.section) IN (VALUES ${pairs.map(() => '(?, ?)').join(', ')})`).all(project, ...pairs.flat());
+    const files = [...new Set(pairs.map(([f]) => f ?? ''))];
+    const big = new Set(db.prepare(`SELECT d.file AS file FROM nodes d JOIN edges e ON e.a = d.id JOIN nodes c ON c.id = e.b WHERE d.project = ? AND d.kind = 'doc' AND c.kind = 'code' AND d.file IN (${files.map(() => '?').join(', ')}) GROUP BY d.file HAVING COUNT(DISTINCT e.b) > ?`).all(project, ...files, DOC_NAMED_FILE_LINKS).map((r) => txt(r, 'file')));
+    const bySection = new Map<string, { id: number; label: string }[]>();
+    for (const r of rows) { const k = `${txt(r, 'file')}\u0000${txt(r, 'section')}`, list = bySection.get(k) ?? []; list.push({ id: num(r, 'id'), label: txt(r, 'label') }); bySection.set(k, list); }
+    const found = new Map<string, number>();   // label -> node id, in doc rank order
+    for (const k of keys) {
+      const list = bySection.get(k) ?? [];
+      if (list.length > DOC_NAMED_LINKS || big.has(k.split('\u0000')[0] ?? '')) continue;
+      for (const { id, label } of list) if (!found.has(label) && kindOf(label) === kind && CLASS_NAME.test(label)) found.set(label, id);
+    }
+    if (code.some((c) => found.has(c.n.label))) return;   // the map already shows a class of the asked type that a shown doc names
+    const sims = new Map(opts.pv ? vecSims(S) : []);
+    const order = [...found].sort((a, b) => (sims.get(b[0]) ?? -1) - (sims.get(a[0]) ?? -1));   // stable sort: no meaning keeps doc order
+    let added = 0;
+    for (const [, id] of order) {
+      if (added >= DOC_NAMED_MAX) break;
+      const n = info.get(id);
+      if (!n || !n.file || n.deg > SEED_HUB) continue;
+      code.push({ a: 0, n, chain: true }); added++;
+    }
+  } catch { /* a map without doc links: the list stays */ }
+}
+
 // search() step 10: exact lines from the repo folder.
 function addExactLines(S: SearchState): void {
   const { project, opts, code } = S;
@@ -329,4 +386,4 @@ function codePool(S: SearchState): void {
 }
 
 export type { NbRow, Hit, PoolItem, Seed, Trace, SearchOpts, SearchState };
-export { toNode, txt, n0, layerPartners, seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addExactLines, codePool };
+export { toNode, txt, n0, seedCodeByMeaning, addNamedCode, pairHandlers, addNeighbours, addSenders, addDocNamed, addExactLines, codePool };

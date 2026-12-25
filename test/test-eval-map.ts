@@ -49,6 +49,12 @@ assert.equal(whyOf({ code: '^Foo$' }, null), 'code-not-in-pool');
 assert.equal(whyOf({ doc: 'W01', code: '^Foo$' }, { docs: [{ n: { file: 'W01-a.md', section: 'S' } }], code: [], cands: [], pool: [{ label: 'Foo' }] }), 'code-only-miss');
 assert.equal(whyOf({ doc: 'Z9' }, { docs: [], code: [], cands: [] }), 'wrong-doc');
 
+const rowWhy = em.rowWhy as (status: 'OK' | 'FAIL', c: Partial<EvalCase>, res: unknown) => string | null;
+const codeCase = { id: 'X-1', q: 'q', code: '^FooController$' };
+const codeResult = { docs: [], pool: [{ label: 'FooController', file: 'src/FooController.ts', a: 1, source: 'meaning', id: 1 }], code: [] };
+assert.equal(rowWhy('FAIL', codeCase, codeResult), 'code-rank');
+assert.equal(rowWhy('OK', codeCase, { ...codeResult, code: [{ n: { label: 'FooController', file: 'src/FooController.ts', kind: 'code' }, a: 1 }] }), null);
+
 // routing folder: the case's own cwd, then its project's folder, then --cwd (an esg case must not route as makillez)
 const caseCwd = em.caseCwd as (c: Partial<EvalCase>, cwd: string, dirOf: (project: string) => string) => string;
 const dirOf = (p: string) => p === 'esg' ? 'E:/esg-docs' : '';
@@ -76,5 +82,22 @@ assert.deepEqual(emptyDump.hits, []);
 const noFileDump = poolDumpRow({ code: '^Foo$' }, { code: [], pool: [{ label: 'Foo', file: 'src/foo', source: 'meaning' }] });
 assert.equal(noFileDump.labelInPool, 1);
 assert.equal(noFileDump.rightFileInPool, null);
+const gDump = poolDumpRow({ code: '^Foo$' }, { code: [{ n: { label: 'Bar' } }], pool: [
+  { label: 'Bar', file: 'src/bar', source: 'shown', g: [0, 1], rs: 0.9 },
+  { label: 'Foo', file: 'src/foo', source: 'meaning', g: [1, 0], rs: 0.5 },
+] });
+assert.deepEqual(gDump.hits[0]?.g, [1, 0]);
+assert.equal(gDump.hits[0].rs, 0.5);
+assert.deepEqual(gDump.lastShownG, [0, 1]);
+assert.equal(emptyDump.lastShownG, null);
+
+const { secOk } = em;
+assert.equal(secOk('4. Status (`Kind`, Area)', 'Doc > 4. Status (`Kind`, Area)'), true, 'parentheses are text');
+assert.equal(secOk('3. Parts [G 3.1]', 'Doc > 3. Parts [G 3.1]'), true, 'brackets are text');
+assert.equal(secOk('Happy path|Edge cases', 'Doc > 11. Edge cases'), true, 'a regex label still works');
+assert.equal(secOk('Edge (cases', 'Doc > Edge (cases'), true, 'an invalid regex does not throw');
+assert.equal(secOk('Triggers', 'Doc > Happy path'), false);
+assert.equal(judge({ doc: 'target', sec: 'Part (A)' }, { docs: [{ n: { file: 'target.md', section: 'X > Part (A)' } }], code: [] }), 'OK');
+assert.equal(whyOf({ doc: 'target', sec: 'Part (A)' }, { docs: [], code: [], cands: [{ file: 'target.md', sec: 'X > Part (A)' }] }), 'section-rank');
 
 console.log('ALL PASSED');

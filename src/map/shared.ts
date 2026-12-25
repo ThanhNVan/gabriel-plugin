@@ -30,6 +30,8 @@ const FALLBACK_GATE = 1.7, FALLBACK_MARGIN = 0.3, FALLBACK_PROBE_ALONE = 0.5, FA
 const CODE_SIM = 0.55;  // a class name must be this close in meaning to the question to be added
 const CODE_K = 2;       // at most this many class names (closest in meaning first) are added to the code list
 const MAX_DOCS = 6, MAX_CODE = 6, MAX_CHARS = 2200, DOC_CHARS = 210, GATE = 0.65, CODE_KEEP = 2;
+// An asked map (gabriel_search, "/gabriel <question>") gets a larger block: at 2200 chars the docs fill it and code gets 2-4 lines. GABRIEL_ASK_CHARS is for evals.
+const ASK_CHARS = Number(process.env.GABRIEL_ASK_CHARS) || 4000;
 const POOL = 50;   // candidate pool size for the code reranker (search opts.pool)
 const POOL_NEAR = 20;   // pool slots for the closest class names by meaning (no score cut)
 // Learning from use: opening or editing a file soon after a map was shown strengthens the links from that prompt's strongest seeds to the file's main types.
@@ -98,12 +100,5 @@ const coreDoc = (project: string) => { const s = getProject(project)?.coreDocs; 
 const META_Q = new Set(['disagree', 'drift', 'mismatch', 'differ', 'contradict', 'bug', 'finding', 'unfixed', 'broken', 'problem', 'improve', 'suggestion', 'gap', 'wrong', 'outdated', 'stale'].map(familyOf));
 let mkSynCache: string[][] | undefined;
 const mkSynonyms = () => (mkSynCache ||= MK_SYNONYMS.map((g) => g.map((w) => [...tokens(w)][0]).filter((w): w is string => !!w)));
-function minedGroups(db: DatabaseSync, project: string): string[][] {
-  try {
-    const row = db.prepare("SELECT v FROM meta WHERE k = 'synonyms' AND project = ?").get(project);
-    const value: unknown = JSON.parse(typeof row?.v === 'string' ? row.v : '[]');
-    return Array.isArray(value) && value.every((g) => Array.isArray(g) && g.every((w) => typeof w === 'string')) ? value : [];
-  } catch { return []; }
-}
 
-export { DB_VERSION, openRead, DECAY, ROUNDS, FRONTIER, HUB, SEED_DOCS, SEED_CODE, SEED_HUB, CODE_VEC_FLOOR, CODE_VEC_SPAN, CODE_VEC_MAX, CODE_Q_WEIGHT, CODE_NAMES, NAMES, NN_GAP, MIN_SCORE, WORD_SCALE, THESAURUS_WEIGHT, SIM_FLOOR, SIM_SPAN, SIM_GATE, HEAD_GATE, ROUTE_NAMED, ALSO_CLOSE, FALLBACK_IF_WEAKER_THAN, ALSO_CHARS, FALLBACK_FIRST, FALLBACK_GATE, FALLBACK_MARGIN, FALLBACK_PROBE_ALONE, FALLBACK_PROBE_WITH_PROJECT, CODE_SIM, CODE_K, MAX_DOCS, MAX_CODE, MAX_CHARS, DOC_CHARS, GATE, CODE_KEEP, POOL, POOL_NEAR, LEARN_RATE, LEARN_MAX, LEARN_GAIN, LEARN_PRUNE, LEARN_MIN_N, LEARN_CAP, HALF_LIFE_DAYS, LEARN_WINDOW_MS, LEARN_SEEDS, LEARN_TARGETS, GENERIC, CLASS_NAME, NB_CODE, NB_PER, NB_CHARS, CHAIN_VERBS, CHAIN_ROLES, CHAIN_DEFAULT, chainNum, HANDLER_REL, REL, defaultProject, docsRoot, graphPathOf, legacyProject, isFallback, dbFile, f32, dot, sqlite, camel, nameCore, words, CODE_FILLER, families, coreDoc, META_Q, mkSynonyms, minedGroups, projectNames };
+export { DB_VERSION, openRead, DECAY, ROUNDS, FRONTIER, HUB, SEED_DOCS, SEED_CODE, SEED_HUB, CODE_VEC_FLOOR, CODE_VEC_SPAN, CODE_VEC_MAX, CODE_Q_WEIGHT, CODE_NAMES, NAMES, NN_GAP, MIN_SCORE, WORD_SCALE, THESAURUS_WEIGHT, SIM_FLOOR, SIM_SPAN, SIM_GATE, HEAD_GATE, ROUTE_NAMED, ALSO_CLOSE, FALLBACK_IF_WEAKER_THAN, ALSO_CHARS, FALLBACK_FIRST, FALLBACK_GATE, FALLBACK_MARGIN, FALLBACK_PROBE_ALONE, FALLBACK_PROBE_WITH_PROJECT, CODE_SIM, CODE_K, MAX_DOCS, MAX_CODE, MAX_CHARS, ASK_CHARS, DOC_CHARS, GATE, CODE_KEEP, POOL, POOL_NEAR, LEARN_RATE, LEARN_MAX, LEARN_GAIN, LEARN_PRUNE, LEARN_MIN_N, LEARN_CAP, HALF_LIFE_DAYS, LEARN_WINDOW_MS, LEARN_SEEDS, LEARN_TARGETS, GENERIC, CLASS_NAME, NB_CODE, NB_PER, NB_CHARS, CHAIN_VERBS, CHAIN_ROLES, CHAIN_DEFAULT, chainNum, HANDLER_REL, REL, defaultProject, docsRoot, graphPathOf, legacyProject, isFallback, dbFile, f32, dot, sqlite, camel, nameCore, words, CODE_FILLER, families, coreDoc, META_Q, mkSynonyms, projectNames };

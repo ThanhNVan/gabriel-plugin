@@ -51,7 +51,9 @@ flowchart TD
   SK["skills/*/SKILL.md: slash commands"] --> S
 ```
 
-The hook is `node src/brain.ts hook`. The plugin runs it on each prompt with `--no-map` (`hooks/hooks.json`), so it adds rules and pins only. Claude Code and Codex get the map through the MCP server (`src/mcp/server.ts`). `gabriel_read` also learns from each item it reads. Gemini runs `touched` after a file is read or edited.
+The hook is `node src/brain.ts hook`. The plugin runs it on each prompt with `--no-map` (`hooks/hooks.json`), so the hook adds no map text. It still runs `searchAll()` to name the doc set, for the routing line and the gate.
+
+Claude Code and Codex get the map through the MCP server (`src/mcp/server.ts`). Gemini's hook runs without `--no-map`, so it gets the map in the hook. `gabriel_read` also learns from each item it reads. Gemini runs `touched` after a file is read or edited.
 
 ## Data files
 
@@ -121,6 +123,7 @@ sequenceDiagram
   B->>BG: refresh or build-mk, only when due
   B->>M: searchAll (11 s budget)
   M-->>B: docs, code names, neighbours
+  Note over B: with --no-map, keep only the doc set name
   B->>B: dedupe and capText
   B->>Ad: writeOutput(text, note)
   B-->>Host: JSON on stdout
