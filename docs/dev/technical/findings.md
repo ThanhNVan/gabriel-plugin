@@ -53,4 +53,10 @@ Known gaps, and places where the docs and the code disagree. Last checked agains
    - Tried: take the file named after the class, the most linked one first. Held-out fell from 233 to 225 of 300 (5 better, 13 worse), so it was reverted.
    - Possible cause, not tested: the reranker and the code rank learned from the old class texts.
    - Fix idea: change the choice and retrain both models in one step.
+19. **The code pool often misses the asked class.** The pool has 50 items. In 26 of 181 held-out code questions, the asked class was not in it (2026-12-27).
+   - Of the 26, 18 rank below 50 by meaning, and 7 of those rank between 500 and 2,000.
+   - The questions describe a symptom in user words. The class name uses other words.
+   - Tried before, no gain: more pool slots, mined synonyms, a glossary row, class descriptions.
+   - Fix idea: train the embedder on more real pairs of a user question and a class.
+20. **A reranker that fails gives no warning.** When memory is low, the model stops with `bad allocation`. `rerankCode()` in `src/learn/rerank.ts` then returns the unranked list. The user and the eval get no warning. Seen on 2026-12-27 with several evals at once. Fix: none decided.
 

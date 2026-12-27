@@ -114,7 +114,7 @@ It adds 0.3 when the working folder contains the project name or a `cwdHints` en
 
 The top project answers. A second project within 0.4 of the top adds a short block. A session pinned to doc sets scores only those sets, and each one that matches gets a block. See [R35](../business/02-business-rules.md#r35-session-pin).
 
-A project with `fallback: true` holds the general docs. It answers only when no other project does, or when it is clearly stronger. Its block says it is background reading, not a rule of your repo. Its docs are asked only when the best project score is under 1.6. Its own stricter gate (1.7) applies.
+A project with `fallback: true` holds the general docs. It answers only when no other project does, or when it is clearly stronger and the user did not choose the project ([R10](../business/02-business-rules.md#r10-general-docs-answer-only-when-no-doc-set-does)). Its block says it is background reading, not a rule of your repo. Its docs are asked only when the best project score is under 1.6. Its own stricter gate (1.7) applies.
 
 ## Learning
 

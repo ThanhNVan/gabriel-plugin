@@ -6,6 +6,8 @@
 import { codeText, richText } from '../map/code-text.ts';
 import { mulberry32 } from '../learn/nn-rank.ts';   // the seeded random number generator
 
+export const questionKey = (q: string): string => q.toLowerCase().replace(/\s+/g, ' ').trim();
+
 // split a name into lower-case words: DeleteProjectCommandHandler -> 'delete project command handler'
 const words = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
   .replace(/[^A-Za-z0-9]+/g, ' ').trim().toLowerCase();
@@ -98,7 +100,7 @@ function codePairs(rows: { label?: string | null; file?: string | null }[], opts
     // with opts.project: the same richer text the map embeds (doc comment and body from the repo); else the name and folders only
     const positive = opts.project ? richText(label, file, opts.project, cache) : codeText(label, file);
     for (const anchor of anchorsOf(label, file, rnd, per)) {
-      if (skip.has(anchor.toLowerCase())) continue;
+      if (skip.has(questionKey(anchor))) continue;
       pairs.push({ anchor, positive });
     }
   }

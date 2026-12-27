@@ -13,7 +13,7 @@ import * as paths from '../core/paths.ts';
 import { loadProjects, getProject } from '../core/projects.ts';
 import { dbFile } from '../map/shared.ts';
 import { embedText } from '../core/embed.ts';
-import { codePairs } from './code-pairs.ts';
+import { codePairs, questionKey } from './code-pairs.ts';
 import { richText, commentOf, codeText } from '../map/code-text.ts';
 import { mulberry32 } from '../learn/nn-rank.ts';
 import { txt } from '../map/search-code.ts';
@@ -47,9 +47,11 @@ const projectsWithCases = () => loadProjects().map((p) => p.name).filter((n) => 
 function caseQuestionSkip(names: Iterable<string>) {
   const skip = new Set<string>();
   for (const name of names) {
-    for (const f of CASE_FILES) {
-      const fp = path.join(paths.privateDir(name), f);
-      if (fs.existsSync(fp)) for (const c of readCases(fp) as (TuneCase | null)[]) if (c?.q) skip.add(c.q.toLowerCase());
+    const dir = paths.privateDir(name);
+    const extra = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('-do-not-train.json')) : [];
+    for (const f of [...CASE_FILES, ...extra]) {
+      const fp = path.join(dir, f);
+      if (fs.existsSync(fp)) for (const c of readCases(fp) as (TuneCase | null)[]) if (c?.q) skip.add(questionKey(c.q));
     }
   }
   return skip;
@@ -60,7 +62,7 @@ function sdaAnchor(comment: string, label: string, skip: Set<string>) {
   const text = (comment || '').trim();
   if (text.split(/\s+/).filter(Boolean).length < 4) return null;
   const core = label.replace(/^\./, '').replace(/\(\)$/, '').toLowerCase();
-  if (text.toLowerCase().includes(core) || skip.has(text.toLowerCase())) return null;
+  if (text.toLowerCase().includes(core) || skip.has(questionKey(text))) return null;
   return text;
 }
 
@@ -120,7 +122,7 @@ function exportPairs(opts: PairOpts = {}) {
         const nodes = db.prepare("SELECT label, file FROM nodes WHERE kind = 'code' AND file != '' AND project = ? ORDER BY deg ASC").all(name).map((r) => ({ label: txt(r, 'label'), file: txt(r, 'file') }));
         for (const c of readCases(fp)) {
           const q = c.q || '';
-          if (skip.has(q.toLowerCase())) { realDropped++; continue; }
+          if (skip.has(questionKey(q))) { realDropped++; continue; }
           const codeRe = new RegExp(c.code ?? '', 'i'), fileRe = c.file ? new RegExp(c.file, 'i') : null;
           const n = nodes.find((r) => codeRe.test(r.label) && (!fileRe || fileRe.test(r.file.replace(/\\/g, '/'))));
           if (!n) { realSkipped++; continue; }
@@ -168,7 +170,7 @@ function exportPairs(opts: PairOpts = {}) {
         const file = fileOf.get(label);
         if (file === undefined || !Array.isArray(qs)) continue;
         for (const q of qs) {
-          if (typeof q !== 'string' || skip.has(q.toLowerCase())) continue;
+          if (typeof q !== 'string' || skip.has(questionKey(q))) continue;
           llmPairs.push({ anchor: q, positive: richText(label, file, name, rcache), project: name, kind: 'llm-q' });
         }
       }
@@ -186,7 +188,7 @@ function exportPairs(opts: PairOpts = {}) {
       const add = (key: string, q: unknown) => {
         if (typeof q !== 'string' || !q.trim()) return;
         const row = docs?.get(key);
-        if (!row || skip.has(q.toLowerCase()) || heldFiles.has(row.file)) { docQSkipped++; return; }
+        if (!row || skip.has(questionKey(q)) || heldFiles.has(row.file)) { docQSkipped++; return; }
         const id = JSON.stringify([name, key, q]);
         if (seen.has(id)) return;
         seen.add(id);

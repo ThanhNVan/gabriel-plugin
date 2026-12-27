@@ -12,6 +12,7 @@ Key ideas:
 ## What it does
 
 1. Makes training pairs. Each eval question is paired with the doc section that answers it. Code names add pairs too. With `--doc-q`, the doc questions of the set add pairs too. A pair equal to an eval question is dropped.
+   The skip list also includes questions in `*-do-not-train.json` files. It ignores case and extra whitespace.
 2. Trains the model on those pairs. The device is picked automatically: an Intel GPU (`xpu`), then `cuda`, then the CPU.
 3. Exports the model to ONNX, then makes it smaller (8-bit).
 4. Scores the old model and the new one on a copy of your data.

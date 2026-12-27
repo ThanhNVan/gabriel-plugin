@@ -12,8 +12,9 @@ import type { PoolItem } from '../map/search-code.ts';
 
 type Scorer = (q: string, texts: string[]) => Promise<number[]>;   // one score per text, higher = better
 // A search result as the reranker reads it. ponytail: a new pick has a short node (label, file, kind), like the JS code; format.ts reads it structurally
-interface RHit { a: number; n: { label: string; file?: string | null; kind?: string; loc?: string | null; exact?: boolean; moved?: boolean }; chain?: boolean; rs?: number }
-interface RRes { project?: string; pool?: PoolItem[] | undefined; code?: RHit[]; also?: RRes[] }
+interface RHit { a: number; n: { id?: number | null; label: string; file?: string | null; kind?: string; loc?: string | null; exact?: boolean; moved?: boolean }; chain?: boolean; rs?: number }
+interface RRes { project?: string; pool?: PoolItem[] | undefined; code?: RHit[]; more?: { label: string; id: number }[] | undefined; also?: RRes[] }
+const MORE_CODE = 12;   // class names listed after the shown code lines (ranks 9 to 20). 2026-12-27: 11 of 67 known misses sat there
 
 const envNumber = (name: string, fallback: number) => process.env[name] === undefined || Number.isNaN(Number(process.env[name])) ? fallback : Number(process.env[name]);
 const TRIM_FLOOR = envNumber('GABRIEL_TRIM_FLOOR', -Infinity);
@@ -84,12 +85,12 @@ async function rerankCode<R extends RRes | null | undefined>(res: R, q: string, 
     });
     const rank = loadCodeRank(project);
     const gOf = (i: number) => pool[i]?.g ?? [];
-    const order = pool.map((_, i) => i).sort((a, b) => rank ? (rowScore(rank, gOf(b)) - rowScore(rank, gOf(a))) || (a - b) : (at(b) - at(a)) || (a - b)).slice(0, max);   // ties keep pool order
+    const order = pool.map((_, i) => i).sort((a, b) => rank ? (rowScore(rank, gOf(b)) - rowScore(rank, gOf(a))) || (a - b) : (at(b) - at(a)) || (a - b));   // ties keep pool order
     const old = new Map((res.code || []).filter((c) => !c.chain).map((c) => [c.n.label, c]));
-    const picked = order.flatMap((i): RHit[] => {
+    const picked = order.slice(0, max).flatMap((i): RHit[] => {
       const p = pool0[i]; if (!p) return [];
       const prev = old.get(p.label);
-      return [prev ? { ...prev, a: at(i), rs: at(i) } : { a: at(i), rs: at(i), n: { label: p.label, file: p.file, kind: 'code' } }];
+      return [prev ? { ...prev, a: at(i), rs: at(i) } : { a: at(i), rs: at(i), n: { id: p.id, label: p.label, file: p.file, kind: 'code' } }];   // the id lets gabriel_read open it
     });
     // a chain item follows the hit it came after (its source) when that hit is picked; the rest go last. A picked label never shows twice.
     const pickedLabels = new Set(picked.map((c) => c.n.label)), after = new Map<string, RHit[]>(), rest: RHit[] = [];
@@ -102,7 +103,9 @@ async function rerankCode<R extends RRes | null | undefined>(res: R, q: string, 
     const code = [...picked.flatMap((c) => [c, ...(after.get(c.n.label) || [])]), ...rest];
     let trimmed = code;
     try { trimmed = trimByScore(code, { floor: TRIM_FLOOR, gap: TRIM_GAP }); } catch { /* keep the untrimmed list */ }
-    return { ...res, code: trimmed, pool };
+    const shown = new Set(trimmed.map((c) => c.n.label));
+    const more = order.slice(max).flatMap((i) => { const p = pool0[i]; return p && !shown.has(p.label) ? [{ label: p.label, id: p.id }] : []; }).slice(0, MORE_CODE);
+    return { ...res, code: trimmed, pool, more };
   } catch {
     return res;
   }

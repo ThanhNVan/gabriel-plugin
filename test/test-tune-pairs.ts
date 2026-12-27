@@ -293,6 +293,17 @@ const readJson = (f: string): unknown => JSON.parse(fs.readFileSync(f, 'utf8'));
     assert.deepStrictEqual(parseArgs(['--doc-q']), { docQ: true });
     console.log('  ok: --doc-q: live questions kept, stale, eval and held-out questions skipped');
 
+    const blocked = 'Which class handles a secret question?';
+    const variant = '  WHICH  class handles a secret question?  ';
+    fs.writeFileSync(path.join(privateDir, 'x-do-not-train.json'), JSON.stringify([{ q: blocked, code: 'OrderLineSaver' }]));
+    fs.writeFileSync(path.join(DATA, 'private', 'sda', 'rerank-train-cases.json'), JSON.stringify([{ q: variant, code: '^OrderLineSaver$' }]));
+    fs.writeFileSync(path.join(DATA, 'private', 'sda', 'code-questions.json'), JSON.stringify({ OrderLineSaver: [variant] }));
+    fs.writeFileSync(path.join(privateDir, 'doc-questions.json'), JSON.stringify({ [live.key]: [variant] }));
+    const leakOut = path.join(base, 'out-leak');
+    exportPairs({ out: leakOut, seed: 42, min: 10, real: true, llmQ: true, docQ: true });
+    assert.ok(!readJsonl(path.join(leakOut, 'pairs.train.jsonl')).some((p) => p.anchor === variant), 'held-out question never becomes an anchor');
+    console.log('  ok: do-not-train questions stay out of real, llm-q and doc-q pairs');
+
     console.log('ALL PASSED');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });

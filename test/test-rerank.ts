@@ -10,6 +10,19 @@ void (async () => {
   const score = (_q: string, texts: string[]) => Promise.resolve(texts.map((t) => (t.startsWith('gamma') ? 9 : t.startsWith('delta') ? 5 : 0)));
   const out = await rerankCode(res, 'where is gamma', score, { max: 2 });
   assert.deepStrictEqual(out.code?.map((c) => c.n.label), ['Gamma', 'Delta']);
+  // a newly picked class keeps its node id (gabriel_read needs it), and the next ranked classes come back as names only
+  const withIds: RRes = { code: res.code ?? [], pool: (res.pool ?? []).map((p, i) => ({ ...p, id: i + 1 })) };
+  const ids = await rerankCode(withIds, 'where is gamma', score, { max: 1 });
+  assert.strictEqual(ids.code?.[0]?.n.id, 3, 'a picked class keeps its node id');
+  assert.deepStrictEqual(ids.more, [{ label: 'Delta', id: 4 }, { label: 'Alpha', id: 1 }, { label: 'Beta', id: 2 }], 'the classes ranked below the shown ones');
+  const { format } = await import('../src/map/format.ts');
+  const block = { project: 'alpha', built: 0, docs: [], code: ids.code ?? [], more: ids.more };
+  assert.ok(format(block, { ids: true, asked: true }).includes('- more code (names only): Delta [alpha#4], Alpha [alpha#1], Beta [alpha#2]\n'), 'an asked map ends its code with the names');
+  assert.ok(!format(block).includes('more code'), 'the hook block does not grow');
+  // ids do not use the character limit: the same lines show with and without them
+  const crowded = { project: 'alpha', built: 0, docs: [], code: Array.from({ length: 60 }, (_, i) => ({ n: { id: 1000000 + i, label: `Hit${i}Handler`, file: `src/${'Long'.repeat(20)}/Hit${i}.cs` } })) };
+  const codeCount = (s: string) => s.split('\n').filter((l) => l.startsWith('- code ')).length;
+  assert.strictEqual(codeCount(format(crowded, { ids: true, asked: true })), codeCount(format(crowded, { asked: true })), 'an id never pushes a line out');
   const same = await rerankCode(res.code ? { code: res.code } : {}, 'q', score, { max: 2 });
   assert.deepStrictEqual(same.code?.map((c) => c.n.label), ['Alpha', 'Beta'], 'no pool: unchanged');
   const bad = await rerankCode(res, 'q', () => Promise.reject(new Error('boom')), { max: 2 });

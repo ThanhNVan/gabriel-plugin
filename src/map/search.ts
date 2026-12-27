@@ -440,7 +440,8 @@ function searchAll(home: string | undefined, text: string, opts: SearchOpts = {}
       const ttr: Trace | undefined = outTrace ? {} : undefined, t = search(home, text, { ...opts, gate: FALLBACK_GATE, project: fb.name, learn: false, trace: ttr });
       if (ttr) record(fb.name, ttr);
       if (t && !top) { t.also = []; return t; }
-      if (t && top && t.best >= top.r.best + FALLBACK_FIRST) { t.also = [top.r, ...also]; return t; }   // the general docs are far stronger than a weak project match: they lead
+      const own = top && getProject(top.r.project), chosen = !!own && (pins.length > 0 || named.includes(own.name) || inCwd(own, cwd));   // a pin, a name in the prompt or the working folder: the user chose this project, so it keeps the large block (2026-12-27: 6 of 300 right answers were cut from the short second block)
+      if (t && top && !chosen && t.best >= top.r.best + FALLBACK_FIRST) { t.also = [top.r, ...also]; return t; }   // the general docs are far stronger than a weak project match: they lead
       if (t && top && t.best >= top.r.best + FALLBACK_MARGIN) also.push(t);
     }
   }
