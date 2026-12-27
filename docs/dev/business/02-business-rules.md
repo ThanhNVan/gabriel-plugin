@@ -45,12 +45,12 @@ A rule block with the word key, token, secret or password, and a 24-plus charact
 ## The map
 
 ### R08 Map block: at most 6 doc hits and 6 code hits, 2200 characters
-- At most 6 doc hits and 6 code hits (`MAX_DOCS`, `MAX_CODE`). With a reranker (`rerankModel`), up to 8 code hits (`GABRIEL_CODE_MAX`). At most 2 hits per file. No hit under 30% of the best score.
-- Each doc snippet is cut at 210 characters (`DOC_CHARS`). The block stops at 2200 characters (`MAX_CHARS`). A map that is asked for (`gabriel_search`, `/gabriel <question>`) stops at 4000 (`ASK_CHARS`). The item ids do not count.
+- At most 6 doc hits and 6 code hits (`MAX_DOCS`, `MAX_CODE`). With a reranker (`rerankModel`), up to 8 code hits (`GABRIEL_CODE_MAX`). At most 2 hits per file. No code hit under 30% of the best score.
+- Each doc snippet is cut at 210 characters (`DOC_CHARS`). The block stops at 2200 characters (`MAX_CHARS`). A map that is asked for (`gabriel_search`, `/gabriel <question>`) stops at 4000 (`ASK_CHARS`). There, each doc and code line ends with its id, `[<set>#<id>]`. Ids do not count.
 - With a reranker, an asked map ends with a `more code (names only)` line: up to 12 more class names with their ids (`MORE_CODE` in `src/learn/rerank.ts`). This line does not count either.
 - The first 2 code lines are kept (`CODE_KEEP`). A doc line that does not fit is dropped.
 - Named pairs: a shown `XCommand`, `XQuery` or `XRequest` gives its slot to its `XHandler` from the same folder, if not shown yet.
-- Docs always get two passes, with or without trained weights. Pass 1 takes at most 2 sections per file. Pass 2 fills an empty slot with a 3rd section of a file. The score gap (3) applies to both.
+- With trained weights (`rank.json`) and the prompt's meaning vector, docs get two passes. Pass 1 takes at most 2 sections per file. Pass 2 fills an empty slot with a 3rd section of a file. Only docs within 3 points of the top score count. Otherwise: at most 2 sections per file, and none under 30% of the best score.
 - Where: `src/map/search.ts` `search()`; `src/map/rank.ts` `rankDocs()`; `src/map/search-code.ts` `pairHandlers()`; `src/map/format.ts` `format()`.
 
 ### R09 One doc set leads; a close second gets a short block
@@ -59,7 +59,7 @@ A rule block with the word key, token, secret or password, and a 24-plus charact
 
 ### R10 General docs answer only when no doc set does
 - The fallback doc set (public background docs) is asked only when the best doc-set score is under 1.6 (`FALLBACK_IF_WEAKER_THAN`).
-- It leads only when its score is at least 0.8 above the best doc-set score (`FALLBACK_FIRST`), and the user did not choose that doc set. A pin, a name in the prompt or the working folder is a choice. At least 0.3 above (`FALLBACK_MARGIN`), it adds a short block. Otherwise it is left out.
+- It leads only when its score is at least 0.8 above the best doc-set score (`FALLBACK_FIRST`). A pin, a name in the prompt or the working folder is a choice, and it blocks the lead. At least 0.3 above (`FALLBACK_MARGIN`), it adds a short block. Otherwise it is left out.
 - The block says it is background reading, not a rule of this repo.
 - Where: `src/map/search.ts` `searchAll()`; `src/map/shared.ts` `FALLBACK_*`; `src/map/format.ts` `format()`.
 

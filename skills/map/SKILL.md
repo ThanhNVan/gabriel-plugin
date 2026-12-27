@@ -11,6 +11,7 @@ Read the map like this:
 - `(<file>:<line> ✓)` means the line was read from the code repo just now, so it is exact. `(<file>:<line> ✓ moved)` means the name was not in the file the map had; it was found in another file of the repo, so the code moved. Use that file and line.
 - `(<file>, not found in repo)` means the name is not in that file now. The file may be gone and the name not found elsewhere in the repo, or the name may have moved inside the repo. Search the repo for the name before you use it.
 - A code line with no `✓` may have an old line (the set has no repo folder, or the check ran out of time). Open the file and search for the name before you trust the line number.
+- `[<set>#<id>]` at the end of a line is the id for `gabriel_read`. A `more code (names only)` line lists weaker matches with their ids. Look there when the lines above do not show the class you need.
 - A fallback block holds public background docs. It is reading, not a rule of this repo. Say so when you use it.
 - The map is a lead, not proof. Its header date or commit can be old.
 - A session can be pinned to one or more doc sets. Then each note starts with `📌 pinned: <sets>` and the map searches only those sets. If the question clearly belongs to another set, tell the user to type `gabriel use auto`.

@@ -2,7 +2,7 @@
 
 Developer docs for this repo, in the layout of [DOC-LAYOUT](DOC-LAYOUT.md). Docs are a lead: the code is the proof. User guides are in [docs/user/](../user/).
 
-Checked against commit: 615d8ba5ec51cc92512dbb07726886adea783a56
+Checked against commit: c22793ec3d577445f1d7748d7b864deb0f8894de
 
 ## Which doc?
 
